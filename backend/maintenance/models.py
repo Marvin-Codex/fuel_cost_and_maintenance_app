@@ -85,6 +85,7 @@ class MaintenanceReminder(models.Model):
     service_type = models.CharField(max_length=120)
     due_date = models.DateField(null=True, blank=True)
     due_odometer_km = models.PositiveIntegerField(null=True, blank=True)
+    client_id = models.UUIDField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=OPEN)
     notes = models.TextField(blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -97,6 +98,13 @@ class MaintenanceReminder(models.Model):
             models.Index(fields=['vehicle', 'status', 'due_date'], name='reminder_vehicle_status_idx'),
             models.Index(fields=['owner', 'status'], name='reminder_owner_status_idx'),
             models.Index(fields=['organization', 'status'], name='reminder_org_status_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['owner', 'client_id'],
+                condition=models.Q(client_id__isnull=False),
+                name='reminder_owner_client_id_unique',
+            ),
         ]
 
     def __str__(self):

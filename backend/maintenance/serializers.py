@@ -65,7 +65,7 @@ class MaintenanceReminderSerializer(
         fields = [
             'id', 'vehicle', 'service_type', 'due_date', 'due_odometer_km',
             'status', 'computed_status', 'km_remaining', 'days_remaining',
-            'notes', 'completed_at', 'created_at', 'updated_at',
+            'notes', 'client_id', 'completed_at', 'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'completed_at', 'created_at', 'updated_at',

@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.urls import reverse
@@ -57,6 +58,37 @@ class MaintenanceAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(response.data['km_remaining'], 500)
         self.assertEqual(response.data['computed_status'], 'due_soon')
+
+    def test_reminder_client_id_makes_retries_idempotent(self):
+        client_id = str(uuid.uuid4())
+        payload = {
+            'vehicle': str(self.vehicle.id),
+            'service_type': 'Oil Change',
+            'due_odometer_km': 42500,
+            'client_id': client_id,
+        }
+
+        first = self.client.post(
+            reverse('maintenance:maintenance-reminder-list'),
+            payload,
+            format='json',
+        )
+        retry = self.client.post(
+            reverse('maintenance:maintenance-reminder-list'),
+            payload,
+            format='json',
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        self.assertEqual(retry.status_code, status.HTTP_201_CREATED, retry.data)
+        self.assertEqual(retry.data['id'], first.data['id'])
+        self.assertEqual(
+            MaintenanceReminder.objects.filter(
+                owner=self.owner,
+                client_id=client_id,
+            ).count(),
+            1,
+        )
 
     def test_reminder_requires_date_or_odometer(self):
         response = self.client.post(

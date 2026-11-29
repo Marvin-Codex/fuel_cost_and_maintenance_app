@@ -1,3 +1,4 @@
+from django.db import IntegrityError
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.decorators import action
@@ -66,6 +67,29 @@ class MaintenanceReminderViewSet(VehicleScopedViewSet):
         if status in MaintenanceReminder.STATUS_CHOICES_DICT:
             queryset = queryset.filter(status=status)
         return queryset
+
+    def perform_create(self, serializer):
+        client_id = serializer.validated_data.get('client_id')
+        if client_id is not None:
+            existing = self.get_queryset().filter(
+                owner=self.request.user,
+                client_id=client_id,
+            ).first()
+            if existing is not None:
+                serializer.instance = existing
+                return
+        try:
+            super().perform_create(serializer)
+        except IntegrityError:
+            if client_id is None:
+                raise
+            existing = self.get_queryset().filter(
+                owner=self.request.user,
+                client_id=client_id,
+            ).first()
+            if existing is None:
+                raise
+            serializer.instance = existing
 
     @action(detail=False, methods=['get'])
     def upcoming(self, _request):
