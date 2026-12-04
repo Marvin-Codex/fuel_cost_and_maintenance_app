@@ -12,7 +12,10 @@ def _crud(*resources):
 
 
 _FOUR = ("vehicles", "fuel", "trips", "maintenance")
-CORE = _crud(*_FOUR) + ["analytics.view", "servicecentres.view", "workspace.manage", "billing.manage"]
+CORE = _crud(*_FOUR) + [
+    "analytics.view", "telemetry.manage", "servicecentres.view",
+    "workspace.manage", "billing.manage",
+]
 PRO = CORE + ["predictions.use", "analytics.export"]
 GROUP = PRO + ["members.view", "members.invite", "members.manage"]
 ALL = sorted(ALL_CODES)

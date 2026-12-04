@@ -202,8 +202,36 @@ class ApiService {
     return data is Map<String, dynamic> ? data : null;
   }
 
-  Future<List<Map<String, dynamic>>> listVehicles() async {
-    return _list('/api/v1/vehicles/');
+  Future<List<Map<String, dynamic>>> listVehicles({
+    bool includeInactive = false,
+  }) async {
+    return _list('/api/v1/vehicles/',
+        includeInactive ? {'include_inactive': 'true'} : null);
+  }
+
+  Future<bool> deactivateVehicle(String id) =>
+      _vehicleLifecycleAction(id, 'deactivate');
+
+  Future<bool> reactivateVehicle(String id) =>
+      _vehicleLifecycleAction(id, 'reactivate');
+
+  Future<bool> _vehicleLifecycleAction(String id, String action) async {
+    final response = await _send(
+      (headers) =>
+          http.post(_uri('/api/v1/vehicles/$id/$action/'), headers: headers),
+    );
+    return response.statusCode >= 200 && response.statusCode < 300;
+  }
+
+  Future<bool> permanentlyDeleteVehicle(String id, String confirmation) async {
+    final response = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/vehicles/$id/hard_delete/'),
+        headers: headers,
+        body: jsonEncode({'confirm': confirmation}),
+      ),
+    );
+    return response.statusCode >= 200 && response.statusCode < 300;
   }
 
   Future<List<Map<String, dynamic>>> listVehiclePresets({
@@ -279,6 +307,51 @@ class ApiService {
 
   Future<Map<String, dynamic>?> createTrip(Map<String, dynamic> body) async {
     return _create('/api/v1/trips/', body);
+  }
+
+  Future<Map<String, dynamic>?> fetchLatestTelemetry(String vehicleId) async {
+    return _getObject('/api/v1/telemetry/latest/', {'vehicle': vehicleId});
+  }
+
+  Future<List<Map<String, dynamic>>> fetchTelemetryHistory({
+    required String vehicleId,
+    required Duration period,
+  }) async {
+    final until = DateTime.now().toUtc();
+    final since = until.subtract(period);
+    final result = await _getObject('/api/v1/telemetry/history/', {
+      'vehicle': vehicleId,
+      'since': since.toIso8601String(),
+      'until': until.toIso8601String(),
+      'limit': '500',
+    });
+    final rows = result?['results'];
+    return rows is List ? rows.cast<Map<String, dynamic>>() : const [];
+  }
+
+  Future<List<Map<String, dynamic>>> listTelemetryDevices(
+      String vehicleId) async {
+    return _list('/api/v1/telemetry/devices/', {'vehicle': vehicleId});
+  }
+
+  Future<Map<String, dynamic>?> registerTelemetryDevice({
+    required String vehicleId,
+    required String name,
+  }) async {
+    return _create('/api/v1/telemetry/devices/', {
+      'vehicle': vehicleId,
+      'name': name,
+    });
+  }
+
+  Future<bool> revokeTelemetryDevice(String deviceId) async {
+    final response = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/telemetry/devices/$deviceId/revoke/'),
+        headers: headers,
+      ),
+    );
+    return response.statusCode >= 200 && response.statusCode < 300;
   }
 
   Future<List<Map<String, dynamic>>> listMaintenance({String? vehicle}) async {

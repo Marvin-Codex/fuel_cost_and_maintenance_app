@@ -95,6 +95,16 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
   late final GeneratedColumn<double> payloadCapacityKg =
       GeneratedColumn<double>('payload_capacity_kg', aliasedName, true,
           type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _isActiveMeta =
+      const VerificationMeta('isActive');
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+      'is_active', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_active" IN (0, 1))'),
+      defaultValue: const Constant(true));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -108,7 +118,8 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
         tankCapacityLitres,
         referenceConsumption,
         seatingCapacity,
-        payloadCapacityKg
+        payloadCapacityKg,
+        isActive
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -197,6 +208,10 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
           payloadCapacityKg.isAcceptableOrUnknown(
               data['payload_capacity_kg']!, _payloadCapacityKgMeta));
     }
+    if (data.containsKey('is_active')) {
+      context.handle(_isActiveMeta,
+          isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta));
+    }
     return context;
   }
 
@@ -231,6 +246,8 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
           .read(DriftSqlType.int, data['${effectivePrefix}seating_capacity']),
       payloadCapacityKg: attachedDatabase.typeMapping.read(
           DriftSqlType.double, data['${effectivePrefix}payload_capacity_kg']),
+      isActive: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
     );
   }
 
@@ -253,6 +270,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
   final double referenceConsumption;
   final int? seatingCapacity;
   final double? payloadCapacityKg;
+  final bool isActive;
   const Vehicle(
       {required this.id,
       required this.name,
@@ -265,7 +283,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       required this.tankCapacityLitres,
       required this.referenceConsumption,
       this.seatingCapacity,
-      this.payloadCapacityKg});
+      this.payloadCapacityKg,
+      required this.isActive});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -285,6 +304,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     if (!nullToAbsent || payloadCapacityKg != null) {
       map['payload_capacity_kg'] = Variable<double>(payloadCapacityKg);
     }
+    map['is_active'] = Variable<bool>(isActive);
     return map;
   }
 
@@ -306,6 +326,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       payloadCapacityKg: payloadCapacityKg == null && nullToAbsent
           ? const Value.absent()
           : Value(payloadCapacityKg),
+      isActive: Value(isActive),
     );
   }
 
@@ -328,6 +349,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       seatingCapacity: serializer.fromJson<int?>(json['seatingCapacity']),
       payloadCapacityKg:
           serializer.fromJson<double?>(json['payloadCapacityKg']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
     );
   }
   @override
@@ -346,6 +368,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       'referenceConsumption': serializer.toJson<double>(referenceConsumption),
       'seatingCapacity': serializer.toJson<int?>(seatingCapacity),
       'payloadCapacityKg': serializer.toJson<double?>(payloadCapacityKg),
+      'isActive': serializer.toJson<bool>(isActive),
     };
   }
 
@@ -361,7 +384,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           double? tankCapacityLitres,
           double? referenceConsumption,
           Value<int?> seatingCapacity = const Value.absent(),
-          Value<double?> payloadCapacityKg = const Value.absent()}) =>
+          Value<double?> payloadCapacityKg = const Value.absent(),
+          bool? isActive}) =>
       Vehicle(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -379,6 +403,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
         payloadCapacityKg: payloadCapacityKg.present
             ? payloadCapacityKg.value
             : this.payloadCapacityKg,
+        isActive: isActive ?? this.isActive,
       );
   Vehicle copyWithCompanion(VehiclesCompanion data) {
     return Vehicle(
@@ -404,6 +429,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       payloadCapacityKg: data.payloadCapacityKg.present
           ? data.payloadCapacityKg.value
           : this.payloadCapacityKg,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
     );
   }
 
@@ -421,7 +447,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           ..write('tankCapacityLitres: $tankCapacityLitres, ')
           ..write('referenceConsumption: $referenceConsumption, ')
           ..write('seatingCapacity: $seatingCapacity, ')
-          ..write('payloadCapacityKg: $payloadCapacityKg')
+          ..write('payloadCapacityKg: $payloadCapacityKg, ')
+          ..write('isActive: $isActive')
           ..write(')'))
         .toString();
   }
@@ -439,7 +466,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       tankCapacityLitres,
       referenceConsumption,
       seatingCapacity,
-      payloadCapacityKg);
+      payloadCapacityKg,
+      isActive);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -455,7 +483,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           other.tankCapacityLitres == this.tankCapacityLitres &&
           other.referenceConsumption == this.referenceConsumption &&
           other.seatingCapacity == this.seatingCapacity &&
-          other.payloadCapacityKg == this.payloadCapacityKg);
+          other.payloadCapacityKg == this.payloadCapacityKg &&
+          other.isActive == this.isActive);
 }
 
 class VehiclesCompanion extends UpdateCompanion<Vehicle> {
@@ -471,6 +500,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
   final Value<double> referenceConsumption;
   final Value<int?> seatingCapacity;
   final Value<double?> payloadCapacityKg;
+  final Value<bool> isActive;
   final Value<int> rowid;
   const VehiclesCompanion({
     this.id = const Value.absent(),
@@ -485,6 +515,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     this.referenceConsumption = const Value.absent(),
     this.seatingCapacity = const Value.absent(),
     this.payloadCapacityKg = const Value.absent(),
+    this.isActive = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VehiclesCompanion.insert({
@@ -500,6 +531,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     required double referenceConsumption,
     this.seatingCapacity = const Value.absent(),
     this.payloadCapacityKg = const Value.absent(),
+    this.isActive = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         name = Value(name),
@@ -524,6 +556,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     Expression<double>? referenceConsumption,
     Expression<int>? seatingCapacity,
     Expression<double>? payloadCapacityKg,
+    Expression<bool>? isActive,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -541,6 +574,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
         'reference_consumption': referenceConsumption,
       if (seatingCapacity != null) 'seating_capacity': seatingCapacity,
       if (payloadCapacityKg != null) 'payload_capacity_kg': payloadCapacityKg,
+      if (isActive != null) 'is_active': isActive,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -558,6 +592,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       Value<double>? referenceConsumption,
       Value<int?>? seatingCapacity,
       Value<double?>? payloadCapacityKg,
+      Value<bool>? isActive,
       Value<int>? rowid}) {
     return VehiclesCompanion(
       id: id ?? this.id,
@@ -572,6 +607,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       referenceConsumption: referenceConsumption ?? this.referenceConsumption,
       seatingCapacity: seatingCapacity ?? this.seatingCapacity,
       payloadCapacityKg: payloadCapacityKg ?? this.payloadCapacityKg,
+      isActive: isActive ?? this.isActive,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -616,6 +652,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     if (payloadCapacityKg.present) {
       map['payload_capacity_kg'] = Variable<double>(payloadCapacityKg.value);
     }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -637,6 +676,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
           ..write('referenceConsumption: $referenceConsumption, ')
           ..write('seatingCapacity: $seatingCapacity, ')
           ..write('payloadCapacityKg: $payloadCapacityKg, ')
+          ..write('isActive: $isActive, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2612,6 +2652,7 @@ typedef $$VehiclesTableCreateCompanionBuilder = VehiclesCompanion Function({
   required double referenceConsumption,
   Value<int?> seatingCapacity,
   Value<double?> payloadCapacityKg,
+  Value<bool> isActive,
   Value<int> rowid,
 });
 typedef $$VehiclesTableUpdateCompanionBuilder = VehiclesCompanion Function({
@@ -2627,6 +2668,7 @@ typedef $$VehiclesTableUpdateCompanionBuilder = VehiclesCompanion Function({
   Value<double> referenceConsumption,
   Value<int?> seatingCapacity,
   Value<double?> payloadCapacityKg,
+  Value<bool> isActive,
   Value<int> rowid,
 });
 
@@ -2729,6 +2771,9 @@ class $$VehiclesTableFilterComposer
   ColumnFilters<double> get payloadCapacityKg => $composableBuilder(
       column: $table.payloadCapacityKg,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+      column: $table.isActive, builder: (column) => ColumnFilters(column));
 
   Expression<bool> fuelRecordsRefs(
       Expression<bool> Function($$FuelRecordsTableFilterComposer f) f) {
@@ -2843,6 +2888,9 @@ class $$VehiclesTableOrderingComposer
   ColumnOrderings<double> get payloadCapacityKg => $composableBuilder(
       column: $table.payloadCapacityKg,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+      column: $table.isActive, builder: (column) => ColumnOrderings(column));
 }
 
 class $$VehiclesTableAnnotationComposer
@@ -2889,6 +2937,9 @@ class $$VehiclesTableAnnotationComposer
 
   GeneratedColumn<double> get payloadCapacityKg => $composableBuilder(
       column: $table.payloadCapacityKg, builder: (column) => column);
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
 
   Expression<T> fuelRecordsRefs<T extends Object>(
       Expression<T> Function($$FuelRecordsTableAnnotationComposer a) f) {
@@ -2991,6 +3042,7 @@ class $$VehiclesTableTableManager extends RootTableManager<
             Value<double> referenceConsumption = const Value.absent(),
             Value<int?> seatingCapacity = const Value.absent(),
             Value<double?> payloadCapacityKg = const Value.absent(),
+            Value<bool> isActive = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               VehiclesCompanion(
@@ -3006,6 +3058,7 @@ class $$VehiclesTableTableManager extends RootTableManager<
             referenceConsumption: referenceConsumption,
             seatingCapacity: seatingCapacity,
             payloadCapacityKg: payloadCapacityKg,
+            isActive: isActive,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3021,6 +3074,7 @@ class $$VehiclesTableTableManager extends RootTableManager<
             required double referenceConsumption,
             Value<int?> seatingCapacity = const Value.absent(),
             Value<double?> payloadCapacityKg = const Value.absent(),
+            Value<bool> isActive = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               VehiclesCompanion.insert(
@@ -3036,6 +3090,7 @@ class $$VehiclesTableTableManager extends RootTableManager<
             referenceConsumption: referenceConsumption,
             seatingCapacity: seatingCapacity,
             payloadCapacityKg: payloadCapacityKg,
+            isActive: isActive,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

@@ -1,0 +1,58 @@
+SIGNAL_DEFINITIONS = {
+    'engine_rpm': {
+        'label': 'Engine speed',
+        'pid': '01 0C',
+        'unit': 'rpm',
+        'minimum': 0,
+        'maximum': 16384,
+    },
+    'vehicle_speed_kmh': {
+        'label': 'Vehicle speed',
+        'pid': '01 0D',
+        'unit': 'km/h',
+        'minimum': 0,
+        'maximum': 255,
+    },
+    'engine_load_percent': {
+        'label': 'Engine load',
+        'pid': '01 04',
+        'unit': '%',
+        'minimum': 0,
+        'maximum': 100,
+    },
+    'coolant_temp_c': {
+        'label': 'Coolant temperature',
+        'pid': '01 05',
+        'unit': '°C',
+        'minimum': -40,
+        'maximum': 215,
+    },
+    'intake_temp_c': {
+        'label': 'Intake temperature',
+        'pid': '01 0F',
+        'unit': '°C',
+        'minimum': -40,
+        'maximum': 215,
+    },
+    'control_module_voltage_v': {
+        'label': 'Control module voltage',
+        'pid': '01 42',
+        'unit': 'V',
+        'minimum': 0,
+        'maximum': 65.535,
+    },
+    'throttle_position_percent': {
+        'label': 'Throttle position',
+        'pid': '01 11',
+        'unit': '%',
+        'minimum': 0,
+        'maximum': 100,
+    },
+    'fuel_level_percent': {
+        'label': 'Fuel level',
+        'pid': '01 2F',
+        'unit': '%',
+        'minimum': 0,
+        'maximum': 100,
+    },
+}

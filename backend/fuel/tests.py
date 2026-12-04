@@ -72,6 +72,24 @@ class FuelRecordAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(FuelRecord.objects.exists())
 
+    def test_inactive_vehicle_cannot_receive_new_fuel_records(self):
+        self.vehicle.is_active = False
+        self.vehicle.save(update_fields=['is_active'])
+        response = self.client.post(
+            reverse('fuel:fuel-record-list'),
+            {
+                'vehicle': str(self.vehicle.id),
+                'date': date.today().isoformat(),
+                'odometer_km': 10100,
+                'quantity_liters': '10',
+                'unit_price': '5000',
+                'fuel_type': 'petrol',
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(FuelRecord.objects.exists())
+
     def test_list_and_summary_are_workspace_scoped(self):
         FuelRecord.objects.create(
             owner=self.owner, vehicle=self.vehicle, date=date.today(),

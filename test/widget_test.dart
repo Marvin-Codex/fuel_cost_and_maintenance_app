@@ -14,6 +14,7 @@ import 'package:fuel_cost_and_maintenance_app/main.dart';
 import 'package:fuel_cost_and_maintenance_app/models/fuel_record.dart';
 import 'package:fuel_cost_and_maintenance_app/models/vehicle.dart';
 import 'package:fuel_cost_and_maintenance_app/screens/plan_trip_page.dart';
+import 'package:fuel_cost_and_maintenance_app/screens/telemetry_page.dart';
 import 'package:fuel_cost_and_maintenance_app/screens/trips_page.dart';
 import 'package:fuel_cost_and_maintenance_app/services/access.dart';
 import 'package:fuel_cost_and_maintenance_app/services/api_service.dart';
@@ -71,6 +72,11 @@ void main() {
     );
   });
 
+  test('offline local owner can manage vehicle lifecycle', () {
+    expect(const Access.offlineLocal().can(Permission.delete), isTrue);
+    expect(const Access.offlineLocal().can(Permission.edit), isTrue);
+  });
+
   testWidgets('dashboard shows tracked vehicle', (WidgetTester tester) async {
     await tester.pumpWidget(const FuelMaintenanceApp());
     expect(find.text('Fuel and Maintenance'), findsOneWidget);
@@ -124,6 +130,20 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('Telemetry is available from More while offline',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const FuelMaintenanceApp());
+
+    await tester.tap(find.byTooltip('More destinations'));
+    await tester.pumpAndSettle();
+    expect(find.text('Telemetry'), findsOneWidget);
+
+    await tester.tap(find.text('Telemetry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Telemetry'), findsOneWidget);
+    expect(find.textContaining('--'), findsNothing);
+  });
+
   testWidgets('trip planner offers current location for both endpoints',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -139,6 +159,25 @@ void main() {
         find.byTooltip('Use current location as destination'), findsOneWidget);
     expect(find.text('Pick origin'), findsOneWidget);
     expect(find.text('Pick destination'), findsOneWidget);
+  });
+
+  testWidgets('telemetry requires a selected vehicle and shows no fake values',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TelemetryPage(
+            api: ApiService(baseUrl: 'http://localhost'),
+            vehicle: null,
+            access: const Access.offlineLocal(),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Telemetry'), findsOneWidget);
+    expect(find.text('Add or select a vehicle to continue.'), findsOneWidget);
+    expect(find.textContaining('--'), findsNothing);
   });
 
   testWidgets('trip history offers requested date ranges',

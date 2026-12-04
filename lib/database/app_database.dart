@@ -20,6 +20,7 @@ class Vehicles extends Table {
   RealColumn get referenceConsumption => real()();
   IntColumn get seatingCapacity => integer().nullable()();
   RealColumn get payloadCapacityKg => real().nullable()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -52,8 +53,7 @@ class Trips extends Table {
   RealColumn get fuelConsumedLiters => real().nullable()();
   RealColumn get fuelPricePerLiter => real().nullable()();
   TextColumn get notes => text().withDefault(const Constant(''))();
-  TextColumn get clientId =>
-      text().withLength(min: 0, max: 100).nullable()();
+  TextColumn get clientId => text().withLength(min: 0, max: 100).nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -96,10 +96,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (migrator, from, to) async {
+          if (from < 2) await migrator.addColumn(vehicles, vehicles.isActive);
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },

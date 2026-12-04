@@ -41,12 +41,22 @@ class SyncService {
 
     // Pull vehicles.
     try {
-      final rows = await api.listVehicles();
+      final rows = await api.listVehicles(includeInactive: true);
       final existingVehicles = vehicleStore.vehicles;
-      final existingIds = existingVehicles.map((v) => v.id).toSet();
+      final existingById = {
+        for (final vehicle in existingVehicles) vehicle.id: vehicle
+      };
       for (final row in rows) {
         final id = row['id']?.toString();
-        if (id == null || existingIds.contains(id)) continue;
+        if (id == null) continue;
+        final isActive = row['is_active'] != false;
+        final existing = existingById[id];
+        if (existing != null) {
+          if (existing.isActive != isActive) {
+            await vehicleStore.setVehicleActive(id, isActive);
+          }
+          continue;
+        }
         final v = Vehicle(
           id: id,
           name: (row['name'] ?? '').toString(),
@@ -60,9 +70,10 @@ class SyncService {
           fuelType: (row['fuel_type'] ?? 'petrol').toString(),
           tankCapacityLitres: 50,
           referenceConsumption: 6.7,
+          isActive: isActive,
         );
         await vehicleStore.upsertVehicle(v);
-        existingIds.add(id);
+        existingById[id] = v;
       }
     } catch (_) {
       // Offline: keep local data.

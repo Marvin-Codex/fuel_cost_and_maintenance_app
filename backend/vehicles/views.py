@@ -1,5 +1,6 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from preferences.models import UserPreference
@@ -24,12 +25,26 @@ class VehicleViewSet(viewsets.ModelViewSet):
         'update': 'vehicles.edit',
         'partial_update': 'vehicles.edit',
         'destroy': 'vehicles.delete',
+        'deactivate': 'vehicles.delete',
+        'reactivate': 'vehicles.edit',
         'activate': 'vehicles.view',
         'hard_delete': 'vehicles.delete',
     }
 
     def get_queryset(self):
-        return vehicles_for(self.request.access)
+        queryset = vehicles_for(self.request.access)
+        action_can_include_inactive = self.action in {'deactivate', 'reactivate', 'hard_delete'}
+        requested_inactive = self.request.query_params.get('include_inactive') == 'true'
+        if action_can_include_inactive:
+            return queryset
+        if requested_inactive:
+            if not (
+                self.request.access.can('vehicles.delete')
+                or self.request.access.can('vehicles.edit')
+            ):
+                raise PermissionDenied('You cannot manage inactive vehicles.')
+            return queryset
+        return queryset.filter(is_active=True)
 
     def perform_create(self, serializer):
         ws = self.request.workspace
@@ -43,83 +58,56 @@ class VehicleViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         vehicle = self.get_object()
-        force = request.query_params.get('force') == 'true' or request.data.get('force') is True
-        has_history = any((
-            vehicle.fuel_records.exists(),
-            vehicle.trips.exists(),
-            vehicle.maintenance_records.exists(),
-        ))
-        if has_history and not force:
-            return Response(
-                {
-                    'detail': (
-                        'This vehicle has fuel, trip, or maintenance history and '
-                        'cannot be deleted. Mark it inactive instead. To permanently remove '
-                        'it and all related records, set force=true.'
-                    )
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-        if has_history and force:
-            with transaction.atomic():
-                # Hard delete related records and vehicle
-                try:
-                    vehicle.fuel_records.all().delete()
-                except Exception:
-                    pass
-                try:
-                    vehicle.trips.all().delete()
-                except Exception:
-                    pass
-                try:
-                    vehicle.maintenance_records.all().delete()
-                except Exception:
-                    pass
-                try:
-                    vehicle.maintenance_reminders.all().delete()
-                except Exception:
-                    pass
-                try:
-                    vehicle.service_reminders.all().delete()
-                except Exception:
-                    pass
-                vehicle.delete()
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        self.perform_destroy(vehicle)
+        self._deactivate_vehicle(vehicle)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _deactivate_vehicle(self, vehicle):
+        if vehicle.is_active:
+            vehicle.is_active = False
+            vehicle.save(update_fields=['is_active', 'updated_at'])
+        UserPreference.objects.filter(active_vehicle=vehicle).update(active_vehicle=None)
+
+    @action(detail=True, methods=['post'])
+    def deactivate(self, request, pk=None):
+        vehicle = self.get_object()
+        self._deactivate_vehicle(vehicle)
+        return Response(self.get_serializer(vehicle).data)
+
+    @action(detail=True, methods=['post'])
+    def reactivate(self, request, pk=None):
+        vehicle = self.get_object()
+        if not vehicle.is_active:
+            vehicle.is_active = True
+            vehicle.save(update_fields=['is_active', 'updated_at'])
+        return Response(self.get_serializer(vehicle).data)
 
     @action(detail=True, methods=['post'])
     def hard_delete(self, request, pk=None):
         vehicle = self.get_object()
-        confirm = request.data.get('confirm')
-        if confirm not in (True, 'true', vehicle.license_plate, vehicle.name):
-            return Response({'detail': 'Confirm deletion by providing confirm=true or matching license plate/name.'}, status=status.HTTP_400_BAD_REQUEST)
+        confirm = str(request.data.get('confirm', '')).strip().casefold()
+        identifiers = {
+            identifier.strip().casefold()
+            for identifier in (vehicle.license_plate, vehicle.name)
+            if identifier and identifier.strip()
+        }
+        if not confirm or confirm not in identifiers:
+            return Response(
+                {
+                    'detail': (
+                        'Type the vehicle name or license plate exactly to '
+                        'permanently delete it and all related records.'
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         with transaction.atomic():
-            try:
-                vehicle.fuel_records.all().delete()
-            except Exception:
-                pass
-            try:
-                vehicle.trips.all().delete()
-            except Exception:
-                pass
-            try:
-                vehicle.maintenance_records.all().delete()
-            except Exception:
-                pass
-            try:
-                vehicle.maintenance_reminders.all().delete()
-            except Exception:
-                pass
-            try:
-                vehicle.service_reminders.all().delete()
-            except Exception:
-                pass
-            try:
-                from reminders.models import Reminder
-                Reminder.objects.filter(vehicle=vehicle).delete()
-            except Exception:
-                pass
+            vehicle.fuel_records.all().delete()
+            vehicle.trips.all().delete()
+            vehicle.maintenance_records.all().delete()
+            for relation_name in ('maintenance_reminders', 'service_reminders'):
+                related_records = getattr(vehicle, relation_name, None)
+                if related_records is not None:
+                    related_records.all().delete()
             vehicle.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 

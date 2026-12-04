@@ -7,6 +7,7 @@ import 'models/fuel_record.dart';
 import 'models/vehicle.dart';
 import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
+import 'screens/telemetry_page.dart';
 import 'screens/trips_page.dart';
 import 'services/access.dart';
 import 'services/api_service.dart';
@@ -196,8 +197,11 @@ class _DashboardPageState extends State<DashboardPage> {
     await _fuelStore.load();
     await _tripStore.load();
     await _maintenanceStore.load();
-    _selectedVehicleId ??=
-        _vehicleStore.vehicles.isEmpty ? null : _vehicleStore.vehicles.first.id;
+    final activeVehicles = _vehicleStore.vehicles.where((v) => v.isActive);
+    if (!_vehicleStore.vehicles.any(
+        (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive)) {
+      _selectedVehicleId = activeVehicles.firstOrNull?.id;
+    }
     if (mounted) setState(() {});
     await _loadDashboardOverview();
   }
@@ -221,16 +225,13 @@ class _DashboardPageState extends State<DashboardPage> {
         maintenanceStore: _maintenanceStore,
       );
       unawaited(_restoreRemotePreferences());
-      final selectedIsRemote = _selectedVehicleId != null &&
-          RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-              .hasMatch(_selectedVehicleId!);
-      if (!selectedIsRemote) {
-        final remoteVehicle = _vehicleStore.vehicles.where((vehicle) => RegExp(
-                r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-            .hasMatch(vehicle.id));
-        if (remoteVehicle.isNotEmpty) {
-          _selectedVehicleId = remoteVehicle.first.id;
-        }
+      final selectedIsActive = _vehicleStore.vehicles.any(
+          (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive);
+      if (!selectedIsActive) {
+        _selectedVehicleId = _vehicleStore.vehicles
+            .where((vehicle) => vehicle.isActive)
+            .firstOrNull
+            ?.id;
       }
       unawaited(_loadDashboardOverview());
     } catch (_) {
@@ -350,6 +351,15 @@ class _DashboardPageState extends State<DashboardPage> {
               onTap: () {
                 Navigator.pop(sheetContext);
                 setState(() => _selectedIndex = 4);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.sensors_outlined),
+              title: const Text('Telemetry'),
+              selected: _selectedIndex == 6,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                setState(() => _selectedIndex = 6);
               },
             ),
           ],
@@ -990,8 +1000,184 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  Future<void> _setVehicleActive(Vehicle vehicle, bool isActive) async {
+    final canChangeLifecycle = isActive
+        ? _access.can(Permission.edit) || _access.can(Permission.delete)
+        : _access.can(Permission.delete);
+    if (!canChangeLifecycle) return;
+    final isRemoteVehicle = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(vehicle.id);
+    try {
+      if (isRemoteVehicle) {
+        if (!_hasSession) {
+          throw Exception('Sign in to change this workspace vehicle.');
+        }
+        final updated = isActive
+            ? await _api.reactivateVehicle(vehicle.id)
+            : await _api.deactivateVehicle(vehicle.id);
+        if (!updated) {
+          throw Exception('The server did not update this vehicle.');
+        }
+      }
+      await _vehicleStore.setVehicleActive(vehicle.id, isActive);
+      if (_selectedVehicleId == vehicle.id && !isActive) {
+        _selectedVehicleId = _vehicleStore.vehicles
+            .where((item) => item.isActive)
+            .firstOrNull
+            ?.id;
+      } else if (_selectedVehicleId == null && isActive) {
+        _selectedVehicleId = vehicle.id;
+      }
+      if (mounted) {
+        setState(() {});
+        unawaited(_loadDashboardOverview());
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isActive
+                ? 'Vehicle reactivated. Existing logs were preserved.'
+                : 'Vehicle deactivated. Existing logs were preserved.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmVehicleDeactivation(Vehicle vehicle) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Deactivate vehicle?'),
+        content: Text(
+          '${vehicle.name} will be removed from active vehicle lists. Fuel, trip, and maintenance logs will be kept, and you can reactivate it later.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Deactivate'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _setVehicleActive(vehicle, false);
+  }
+
+  Future<void> _confirmPermanentVehicleDelete(Vehicle vehicle) async {
+    final identifier = vehicle.name.trim().isNotEmpty
+        ? vehicle.name.trim()
+        : '${vehicle.manufacturer} ${vehicle.model}';
+    final controller = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _OwnsControllers(
+        controllers: [controller],
+        child: StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Permanently delete vehicle?'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'This permanently deletes the vehicle and all attached fuel logs, trips, maintenance records, and reminders. This cannot be undone.',
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Type "$identifier" to confirm.'),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    // Rebuild so the Delete button enables as the name matches.
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration:
+                        const InputDecoration(labelText: 'Vehicle name'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: controller.text.trim().toLowerCase() ==
+                        identifier.toLowerCase()
+                    ? () => Navigator.pop(context, true)
+                    : null,
+                child: const Text('Delete all data'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Read before any frame runs; _OwnsControllers disposes the controller
+    // after the dialog's exit animation.
+    final confirmation = controller.text.trim();
+    if (confirmed != true) return;
+    final isRemoteVehicle = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(vehicle.id);
+    try {
+      if (isRemoteVehicle) {
+        if (!_hasSession) {
+          throw Exception(
+              'Sign in to permanently delete this workspace vehicle.');
+        }
+        final deleted = await _api.permanentlyDeleteVehicle(
+          vehicle.id,
+          confirmation,
+        );
+        if (!deleted) {
+          throw Exception('The server did not delete this vehicle.');
+        }
+      }
+      await _vehicleStore.permanentlyDeleteVehicle(vehicle.id);
+      await _fuelStore.load();
+      await _tripStore.load();
+      await _maintenanceStore.load();
+      if (_selectedVehicleId == vehicle.id) {
+        _selectedVehicleId = _vehicleStore.vehicles
+            .where((item) => item.isActive)
+            .firstOrNull
+            ?.id;
+      }
+      if (mounted) {
+        setState(() {});
+        unawaited(_loadDashboardOverview());
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Vehicle and attached data were deleted.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    }
+  }
+
   void _showAddFuelDialog() {
-    final vehicles = _vehicleStore.vehicles;
+    final vehicles =
+        _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     if (vehicles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Add a vehicle first.')),
@@ -1077,9 +1263,11 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final activeVehicles =
+        _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final pages = [
       _DashboardContent(
-        vehicleCount: _vehicleStore.vehicles.length,
+        vehicleCount: activeVehicles.length,
         fuelCount: _fuelStore.records
             .where((record) => record.vehicleId == _selectedVehicleId)
             .length,
@@ -1090,7 +1278,7 @@ class _DashboardPageState extends State<DashboardPage> {
             .where((record) => record.vehicleId == _selectedVehicleId)),
         currency: _currency,
         userName: _hasSession ? _userName : null,
-        vehicles: _vehicleStore.vehicles,
+        vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         onVehicleSelected: (id) {
           setState(() => _selectedVehicleId = id);
@@ -1110,10 +1298,19 @@ class _DashboardPageState extends State<DashboardPage> {
         onEdit: _access.can(Permission.edit)
             ? (vehicle) => _showVehicleEditorDialog(vehicle: vehicle)
             : null,
+        onDeactivate:
+            _access.can(Permission.delete) ? _confirmVehicleDeactivation : null,
+        onReactivate:
+            _access.can(Permission.edit) || _access.can(Permission.delete)
+                ? (vehicle) => _setVehicleActive(vehicle, true)
+                : null,
+        onPermanentDelete: _access.can(Permission.delete)
+            ? _confirmPermanentVehicleDelete
+            : null,
       ),
       _FuelContent(
         records: _fuelStore.records,
-        vehicles: _vehicleStore.vehicles,
+        vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
         access: _access,
@@ -1122,18 +1319,26 @@ class _DashboardPageState extends State<DashboardPage> {
       PlanTripPage(api: _api),
       TripsPage(
         store: _tripStore,
-        vehicles: _vehicleStore.vehicles,
+        vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         access: _access,
         onChanged: () => setState(() {}),
       ),
       MaintenancePage(
         store: _maintenanceStore,
-        vehicles: _vehicleStore.vehicles,
+        vehicles: activeVehicles,
         vehicleId: _selectedVehicleId,
         api: _api,
         access: _access,
         onChanged: () => setState(() {}),
+      ),
+      TelemetryPage(
+        api: _api,
+        vehicle: _vehicleStore.vehicles
+            .where((vehicle) =>
+                vehicle.id == _selectedVehicleId && vehicle.isActive)
+            .firstOrNull,
+        access: _access,
       ),
     ];
 
@@ -2031,6 +2236,9 @@ class _VehiclesContent extends StatelessWidget {
     required this.access,
     this.onAdd,
     this.onEdit,
+    this.onDeactivate,
+    this.onReactivate,
+    this.onPermanentDelete,
   });
   final List<Vehicle> vehicles;
   final double fuelPricePerLitre;
@@ -2040,53 +2248,133 @@ class _VehiclesContent extends StatelessWidget {
   /// Null when this user's role lacks `vehicles.add`.
   final VoidCallback? onAdd;
   final ValueChanged<Vehicle>? onEdit;
+  final Future<void> Function(Vehicle)? onDeactivate;
+  final Future<void> Function(Vehicle)? onReactivate;
+  final Future<void> Function(Vehicle)? onPermanentDelete;
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text('Vehicles',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
+  Widget build(BuildContext context) {
+    final activeVehicles = vehicles.where((vehicle) => vehicle.isActive);
+    final inactiveVehicles = vehicles.where((vehicle) => !vehicle.isActive);
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text('Vehicles',
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text('Your vehicle records.'),
+        const SizedBox(height: 16),
+        ...activeVehicles.map((vehicle) => Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  child: Icon(_vehicleIcon(vehicle.type)),
+                ),
+                title: Text(vehicle.name),
+                subtitle: Text(
+                  '${vehicle.type.label} • ${vehicle.engine}\n'
+                  '${vehicle.specificationSummary}\n'
+                  'Estimated range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
+                  '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
+                ),
+                isThreeLine: true,
+                trailing: onEdit == null && onDeactivate == null
+                    ? const Icon(Icons.chevron_right)
+                    : PopupMenuButton<String>(
+                        tooltip: 'Vehicle actions',
+                        onSelected: (action) {
+                          switch (action) {
+                            case 'edit':
+                              onEdit?.call(vehicle);
+                            case 'deactivate':
+                              if (onDeactivate != null) {
+                                unawaited(onDeactivate!(vehicle));
+                              }
+                            case 'delete':
+                              if (onPermanentDelete != null) {
+                                unawaited(onPermanentDelete!(vehicle));
+                              }
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          if (onEdit != null)
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit vehicle'),
+                            ),
+                          if (onDeactivate != null)
+                            const PopupMenuItem(
+                              value: 'deactivate',
+                              child: Text('Deactivate'),
+                            ),
+                          if (onPermanentDelete != null)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Permanently delete'),
+                            ),
+                        ],
+                      ),
+              ),
+            )),
+        if (inactiveVehicles.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text('Inactive vehicles',
+              style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
-          const Text('Your vehicle records.'),
-          const SizedBox(height: 16),
-          ...vehicles.map((vehicle) => Card(
+          const Text(
+            'Their logs are kept. Reactivate a vehicle to use it again.',
+          ),
+          const SizedBox(height: 8),
+          ...inactiveVehicles.map((vehicle) => Card(
                 child: ListTile(
-                  leading: CircleAvatar(
-                    child: Icon(_vehicleIcon(vehicle.type)),
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.directions_car_outlined),
                   ),
                   title: Text(vehicle.name),
                   subtitle: Text(
-                    '${vehicle.type.label} • ${vehicle.engine}\n'
-                    '${vehicle.specificationSummary}\n'
-                    'Estimated range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
-                    '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
+                    '${vehicle.type.label} • Inactive • history preserved',
                   ),
-                  isThreeLine: true,
-                  trailing: onEdit == null
-                      ? const Icon(Icons.chevron_right)
-                      : IconButton(
-                          tooltip: 'Edit vehicle',
-                          onPressed: () => onEdit!(vehicle),
-                          icon: const Icon(Icons.edit_outlined),
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Inactive vehicle actions',
+                    onSelected: (action) {
+                      if (action == 'restore' && onReactivate != null) {
+                        unawaited(onReactivate!(vehicle));
+                      } else if (action == 'delete' &&
+                          onPermanentDelete != null) {
+                        unawaited(onPermanentDelete!(vehicle));
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      if (onReactivate != null)
+                        const PopupMenuItem(
+                          value: 'restore',
+                          child: Text('Reactivate'),
                         ),
+                      if (onPermanentDelete != null)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Permanently delete'),
+                        ),
+                    ],
+                  ),
                 ),
               )),
-          const SizedBox(height: 12),
-          if (onAdd != null)
-            OutlinedButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                label: const Text('Add another vehicle'))
-          else
-            const _ReadOnlyMessage(
-              message: 'Your role can view vehicles but not add new ones.',
-            ),
         ],
-      );
+        const SizedBox(height: 12),
+        if (onAdd != null)
+          OutlinedButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Add another vehicle'))
+        else
+          const _ReadOnlyMessage(
+            message: 'Your role can view vehicles but not add new ones.',
+          ),
+      ],
+    );
+  }
 }
 
 /// Shown in place of an add button when the role lacks the permission, so the

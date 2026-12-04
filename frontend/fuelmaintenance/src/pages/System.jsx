@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
   createVehicle,
-  deleteVehicle,
+  deactivateVehicle,
   downloadDataExport,
   fetchPreferences,
+  permanentlyDeleteVehicle,
+  reactivateVehicle,
   updatePreferences,
   updateVehicle,
 } from '../api/resources'
@@ -71,7 +73,7 @@ function SystemSectionHeading({ eyebrow, title, action, id }) {
   )
 }
 
-export default function System({ onBack, vehicle, access, onVehiclesChanged }) {
+export default function System({ onBack, vehicle, vehicles = [], access, onVehiclesChanged }) {
   const [preferences, setPreferences] = useState(null)
   const [prefsLoading, setPrefsLoading] = useState(true)
   const [prefsError, setPrefsError] = useState(null)
@@ -85,6 +87,8 @@ export default function System({ onBack, vehicle, access, onVehiclesChanged }) {
   const canEditVehicle = Boolean(access?.can('vehicles.edit'))
   const canAddVehicle = Boolean(access?.can('vehicles.add'))
   const canDeleteVehicle = Boolean(access?.can('vehicles.delete'))
+  const canRestoreVehicles = canEditVehicle || canDeleteVehicle
+  const inactiveVehicles = vehicles.filter((item) => item.is_active === false)
   const canExport = Boolean(access?.can('analytics.export'))
 
   useEffect(() => {
@@ -168,13 +172,48 @@ export default function System({ onBack, vehicle, access, onVehiclesChanged }) {
     }
   }
 
-  async function removeVehicle() {
+  async function deactivateSelectedVehicle() {
     if (!vehicle?.rawId || !canDeleteVehicle) return
-    if (!window.confirm('Delete this vehicle? Vehicles with saved records cannot be deleted.')) return
+    const displayName = vehicle.name || vehicle.registration || 'this vehicle'
+    if (!window.confirm(`Deactivate ${displayName}? Its logs will be kept, but the vehicle will disappear from active vehicle lists. You can reactivate it later.`)) return
     setNotice('')
     try {
-      await deleteVehicle(vehicle.rawId)
-      setNotice('Vehicle deleted from your workspace.')
+      await deactivateVehicle(vehicle.rawId)
+      setNotice('Vehicle deactivated. Its fuel, trip, and service history is preserved.')
+      if (onVehiclesChanged) await onVehiclesChanged()
+    } catch (err) {
+      setNotice(err.message)
+    }
+  }
+
+  async function permanentlyRemoveVehicle(target = vehicle) {
+    if (!target?.rawId || !canDeleteVehicle) return
+    const identifier = target.registration && target.registration !== '—'
+      ? target.registration
+      : target.name
+    const confirmation = window.prompt(
+      `PERMANENTLY DELETE ${target.name || 'this vehicle'}? All associated fuel logs, trips, maintenance records, and reminders will be deleted and cannot be recovered. Type ${identifier} to confirm.`,
+    )
+    if (confirmation === null) return
+    if (confirmation.trim().toLocaleLowerCase() !== String(identifier).trim().toLocaleLowerCase()) {
+      setNotice('The typed vehicle identifier did not match. Nothing was deleted.')
+      return
+    }
+    setNotice('')
+    try {
+      await permanentlyDeleteVehicle(target.rawId, confirmation.trim())
+      setNotice('Vehicle and its associated data were permanently deleted.')
+      if (onVehiclesChanged) await onVehiclesChanged()
+    } catch (err) {
+      setNotice(err.message)
+    }
+  }
+
+  async function restoreVehicle(target) {
+    if (!target?.rawId || !canRestoreVehicles) return
+    try {
+      await reactivateVehicle(target.rawId)
+      setNotice(`${target.name || 'Vehicle'} reactivated. Its existing history is available again.`)
       if (onVehiclesChanged) await onVehiclesChanged()
     } catch (err) {
       setNotice(err.message)
@@ -277,9 +316,14 @@ export default function System({ onBack, vehicle, access, onVehiclesChanged }) {
                 </button>
               )}
               {canDeleteVehicle && vehicle && !editingVehicle && (
-                <button className="system-text-button danger-button" type="button" onClick={removeVehicle}>
-                  DELETE
-                </button>
+                <>
+                  <button className="system-text-button danger-button" type="button" onClick={deactivateSelectedVehicle}>
+                    DEACTIVATE
+                  </button>
+                  <button className="system-text-button danger-button" type="button" onClick={() => permanentlyRemoveVehicle()}>
+                    PERMANENT DELETE
+                  </button>
+                </>
               )}
               {canAddVehicle && !editingVehicle && (
                 <button
@@ -419,6 +463,43 @@ export default function System({ onBack, vehicle, access, onVehiclesChanged }) {
           </div>
         )}
       </section>
+
+      {canRestoreVehicles && inactiveVehicles.length > 0 && (
+        <section className="system-panel" aria-labelledby="inactive-vehicles-title">
+          <SystemSectionHeading
+            id="inactive-vehicles-title"
+            eyebrow="ARCHIVED VEHICLES"
+            title="Inactive vehicles"
+          />
+          <p className="system-empty">
+            Deactivated vehicles keep their fuel, trip, and service history. Reactivate one to use it again, or permanently delete it and all associated data.
+          </p>
+          {inactiveVehicles.map((item) => (
+            <div className="inactive-vehicle-row" key={item.id}>
+              <div>
+                <strong>{item.name || `${item.make ?? ''} ${item.model ?? ''}`.trim() || 'Vehicle'}</strong>
+                <span>{item.registration || item.license_plate || 'No registration'}</span>
+              </div>
+              <button
+                className="system-text-button"
+                type="button"
+                onClick={() => restoreVehicle(item)}
+              >
+                REACTIVATE
+              </button>
+              {canDeleteVehicle && (
+                <button
+                  className="system-text-button danger-button"
+                  type="button"
+                  onClick={() => permanentlyRemoveVehicle(item)}
+                >
+                  PERMANENT DELETE
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="system-panel" aria-labelledby="connection-title">
         <SystemSectionHeading id="connection-title" eyebrow="DEVICE STATUS" title="Connection" />

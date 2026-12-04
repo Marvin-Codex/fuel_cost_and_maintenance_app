@@ -27,6 +27,7 @@ class Vehicle {
     required this.referenceConsumption,
     this.seatingCapacity,
     this.payloadCapacityKg,
+    this.isActive = true,
   });
 
   final String id;
@@ -41,6 +42,23 @@ class Vehicle {
   final double referenceConsumption;
   final int? seatingCapacity;
   final double? payloadCapacityKg;
+  final bool isActive;
+
+  Vehicle copyWith({bool? isActive}) => Vehicle(
+        id: id,
+        name: name,
+        type: type,
+        manufacturer: manufacturer,
+        model: model,
+        year: year,
+        engine: engine,
+        fuelType: fuelType,
+        tankCapacityLitres: tankCapacityLitres,
+        referenceConsumption: referenceConsumption,
+        seatingCapacity: seatingCapacity,
+        payloadCapacityKg: payloadCapacityKg,
+        isActive: isActive ?? this.isActive,
+      );
 
   String get specificationSummary =>
       '$year $manufacturer $model • ${referenceConsumption.toStringAsFixed(1)} L/100 km • ${tankCapacityLitres.toStringAsFixed(0)} L tank';

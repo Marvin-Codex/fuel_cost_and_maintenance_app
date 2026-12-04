@@ -1,6 +1,7 @@
 from django.db import transaction
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import ValidationError
 
 from .odometer import advance_odometer
 from access.drf import WorkspacePermission, canonical_code
@@ -61,6 +62,10 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
         )
         if vehicle is None or not vehicles.filter(pk=vehicle.pk).exists():
             raise PermissionDenied('You cannot add records for this vehicle.')
+        if serializer.instance is None and not vehicle.is_active:
+            raise ValidationError({
+                'vehicle': 'This vehicle is inactive and cannot receive new records.'
+            })
         serializer.save(owner=self.request.user)
         reading = serializer.validated_data.get('odometer_km')
         if reading is not None:

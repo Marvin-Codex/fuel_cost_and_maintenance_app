@@ -193,7 +193,7 @@ class VehicleAPITests(APITestCase):
         listed = self.client.get(self._list_url())
         self.assertTrue(listed.data['results'][0]['is_selected'])
 
-    def test_cannot_delete_vehicle_with_trip_history(self):
+    def test_delete_deactivates_vehicle_and_preserves_trip_history(self):
         from trips.models import Trip
 
         started_at = timezone.now() - timedelta(hours=1)
@@ -213,8 +213,52 @@ class VehicleAPITests(APITestCase):
 
         response = self.client.delete(self._detail_url(vehicle.id))
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        vehicle.refresh_from_db()
+        self.assertFalse(vehicle.is_active)
         self.assertTrue(Vehicle.objects.filter(pk=vehicle.id).exists())
+        self.assertTrue(Trip.objects.filter(vehicle=vehicle).exists())
+        active_list = self.client.get(self._list_url())
+        self.assertNotIn(str(vehicle.id), [row['id'] for row in active_list.data['results']])
+        all_list = self.client.get(self._list_url(), {'include_inactive': 'true'})
+        self.assertIn(str(vehicle.id), [row['id'] for row in all_list.data['results']])
+
+        restored = self.client.post(
+            reverse('vehicles:vehicle-reactivate', args=[vehicle.id])
+        )
+        self.assertEqual(restored.status_code, status.HTTP_200_OK)
+        vehicle.refresh_from_db()
+        self.assertTrue(vehicle.is_active)
+        self.assertTrue(Trip.objects.filter(vehicle=vehicle).exists())
+
+    def test_permanent_delete_requires_matching_vehicle_identifier(self):
+        from trips.models import Trip
+
+        vehicle = self._vehicle_in(
+            self._personal_ws(self.owner), self.owner,
+            name='Delete carefully', license_plate='CONFIRM1',
+        )
+        trip = Trip.objects.create(
+            owner=self.owner,
+            vehicle=vehicle,
+            start_location='Kampala',
+            destination='Entebbe',
+        )
+        url = reverse('vehicles:vehicle-hard-delete', args=[vehicle.id])
+
+        missing_confirmation = self.client.post(url, {'confirm': True}, format='json')
+        self.assertEqual(
+            missing_confirmation.status_code, status.HTTP_400_BAD_REQUEST
+        )
+        self.assertTrue(Vehicle.objects.filter(pk=vehicle.id).exists())
+        self.assertTrue(Trip.objects.filter(pk=trip.pk).exists())
+
+        confirmed = self.client.post(
+            url, {'confirm': 'CONFIRM1'}, format='json'
+        )
+        self.assertEqual(confirmed.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Vehicle.objects.filter(pk=vehicle.id).exists())
+        self.assertFalse(Trip.objects.filter(pk=trip.pk).exists())
 
     def test_workspace_switch_excludes_other_tenant_vehicles(self):
         org_ws = self._make_org_workspace('Fleet One', self.owner)
@@ -229,6 +273,32 @@ class VehicleAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data['count'], 1)
         self.assertEqual(response.data['results'][0]['id'], str(org_vehicle.id))
+
+    def test_inactive_vehicles_are_hidden_by_default_and_manager_can_list_them(self):
+        active = self._vehicle_in(
+            self._personal_ws(self.owner), self.owner,
+            name='Active car', license_plate='ACT1',
+        )
+        inactive = self._vehicle_in(
+            self._personal_ws(self.owner), self.owner,
+            name='Archived car', license_plate='ARC1', is_active=False,
+        )
+
+        default_response = self.client.get(self._list_url())
+        all_response = self.client.get(
+            self._list_url(), {'include_inactive': 'true'}
+        )
+
+        self.assertEqual(default_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [row['id'] for row in default_response.data['results']],
+            [str(active.id)],
+        )
+        self.assertEqual(all_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            {row['id'] for row in all_response.data['results']},
+            {str(active.id), str(inactive.id)},
+        )
 
     def test_staff_sees_only_assigned_workspace_vehicles(self):
         org_ws = self._make_org_workspace('Fleet Two', self.owner)

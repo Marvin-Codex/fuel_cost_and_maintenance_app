@@ -21,6 +21,7 @@ PERMISSIONS.update(
         "analytics.view": ("Analytics", "View dashboard and charts"),
         "analytics.export": ("Analytics", "Export reports"),
         "predictions.use": ("Intelligence", "Use fuel cost / consumption predictions"),
+        "telemetry.manage": ("Telemetry", "Register and revoke vehicle gateways"),
         "servicecentres.view": ("Service centres", "Find service centres"),
         "members.view": ("People", "See who is in the workspace"),
         "members.invite": ("People", "Invite people"),

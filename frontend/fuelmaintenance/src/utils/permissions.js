@@ -41,6 +41,7 @@ export const ACTION_PERMISSIONS = {
   manageRoles: 'roles.manage',
   manageWorkspace: 'workspace.manage',
   manageBilling: 'billing.manage',
+  manageTelemetry: 'telemetry.manage',
   viewAuditLog: 'audit.view',
 }
 

@@ -184,8 +184,8 @@ function DashboardContent() {
     }
   }, [sidebarCollapsed])
   // `vehicles` is the state above (real API rows); presets stay in presetVehicles.
-  const ownedVehicles = vehicles.filter((vehicle) => !vehicle.isPreset)
-  const selectedVehicle = vehicles.find((vehicle) => String(vehicle.id) === String(selectedVehicleId)) ?? null
+  const ownedVehicles = vehicles.filter((vehicle) => !vehicle.isPreset && vehicle.is_active !== false)
+  const selectedVehicle = ownedVehicles.find((vehicle) => String(vehicle.id) === String(selectedVehicleId)) ?? null
   const consumption = consumptionChart(monthTrips)
   const consumptionAvg = (() => {
     const values = monthTrips.map(tripConsumption).filter(Number.isFinite)
@@ -305,7 +305,9 @@ function DashboardContent() {
     setVehiclesLoading(true)
     setVehiclesError(null)
     try {
-      const rows = await listVehicles()
+      const canManageVehicleLifecycle = access?.can('vehicles.delete')
+        || access?.can('vehicles.edit')
+      const rows = await listVehicles({}, { includeInactive: canManageVehicleLifecycle })
       const owned = rows.map((row) => ({
         ...row,
         id: String(row.id),
@@ -326,9 +328,10 @@ function DashboardContent() {
       } catch {
         // Vehicle selection still falls back to the server preference.
       }
-      const initialSelection = owned.find((row) => row.is_selected)
-        ?? owned.find((row) => String(row.id) === String(currentId))
-        ?? owned[0]
+      const activeVehicles = owned.filter((row) => row.is_active !== false)
+      const initialSelection = activeVehicles.find((row) => row.is_selected)
+        ?? activeVehicles.find((row) => String(row.id) === String(currentId))
+        ?? activeVehicles[0]
         ?? null
       if (initialSelection && !initialSelection.is_selected) {
         try {
@@ -515,6 +518,10 @@ function DashboardContent() {
   }
 
   async function selectVehicle(vehicle) {
+    if (vehicle.is_active === false) {
+      setVehicleSelectionError('Reactivate this vehicle before selecting it.')
+      return
+    }
     setVehicleSelectionError(null)
     try {
       await activateVehicle(vehicle.rawId ?? vehicle.id)
@@ -806,7 +813,11 @@ function DashboardContent() {
         )}
 
         {visibleTab === 'telemetry' ? (
-          <Telemetry onBack={() => setActiveTab('overview')} />
+          <Telemetry
+            onBack={() => setActiveTab('overview')}
+            vehicle={selectedVehicle}
+            access={access}
+          />
         ) : visibleTab === 'fuel' ? (
           <Fuel onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'services' ? (
@@ -814,7 +825,7 @@ function DashboardContent() {
         ) : visibleTab === 'trips' ? (
           <Trips onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'system' ? (
-          <System key={selectedVehicle ? String(selectedVehicle.id) : 'system'} onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} onVehiclesChanged={loadVehicles} />
+          <System key={selectedVehicle ? String(selectedVehicle.id) : 'system'} onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} vehicles={vehicles} access={access} onVehiclesChanged={loadVehicles} />
         ) : (
           <div className="masonry">
         <section className="metric-grid">

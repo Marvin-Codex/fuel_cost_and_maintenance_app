@@ -233,6 +233,7 @@ class LocalVehicleStore {
         referenceConsumption: row.referenceConsumption,
         seatingCapacity: row.seatingCapacity,
         payloadCapacityKg: row.payloadCapacityKg,
+        isActive: row.isActive,
       );
 
   domain.VehicleType _parseVehicleType(String value) {
@@ -257,6 +258,7 @@ class LocalVehicleStore {
         referenceConsumption: Value(vehicle.referenceConsumption),
         seatingCapacity: Value(vehicle.seatingCapacity),
         payloadCapacityKg: Value(vehicle.payloadCapacityKg),
+        isActive: Value(vehicle.isActive),
       );
 
   /// Returns all vehicles (synchronous cache). Call `load()` first.
@@ -276,6 +278,30 @@ class LocalVehicleStore {
           _vehicleCompanion(vehicle),
           mode: InsertMode.replace,
         );
+    await _loadCache();
+  }
+
+  Future<void> setVehicleActive(String id, bool isActive) async {
+    await _initialized;
+    await (_db.update(_db.vehicles)..where((row) => row.id.equals(id))).write(
+      VehiclesCompanion(isActive: Value(isActive)),
+    );
+    await _loadCache();
+  }
+
+  Future<void> permanentlyDeleteVehicle(String id) async {
+    await _initialized;
+    await _db.transaction(() async {
+      await (_db.delete(_db.fuelRecords)
+            ..where((row) => row.vehicleId.equals(id)))
+          .go();
+      await (_db.delete(_db.trips)..where((row) => row.vehicleId.equals(id)))
+          .go();
+      await (_db.delete(_db.maintenanceRecords)
+            ..where((row) => row.vehicleId.equals(id)))
+          .go();
+      await (_db.delete(_db.vehicles)..where((row) => row.id.equals(id))).go();
+    });
     await _loadCache();
   }
 

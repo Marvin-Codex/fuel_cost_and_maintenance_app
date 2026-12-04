@@ -9,6 +9,8 @@ class Permission {
 
   static const view = Permission('vehicles.view', 'View vehicles');
   static const analyticsView = Permission('analytics.view', 'View analytics');
+  static const telemetryManage =
+      Permission('telemetry.manage', 'Manage vehicle gateways');
   static const add = Permission('vehicles.add', 'Add vehicles');
   static const edit = Permission('vehicles.edit', 'Edit vehicles');
   static const delete = Permission('vehicles.delete', 'Delete vehicles');
@@ -134,6 +136,7 @@ class Access {
           'vehicles.view',
           'vehicles.add',
           'vehicles.edit',
+          'vehicles.delete',
           'fuel.view',
           'fuel.add',
           'maintenance.view',
@@ -166,6 +169,7 @@ class Access {
   bool get canLogFuel => can(Permission.fuelAdd);
   bool get canLogMaintenance => can(Permission.maintenanceAdd);
   bool get canRecordTrip => can(Permission.tripsAdd);
+  bool get canManageTelemetry => can(Permission.telemetryManage);
   bool get isRestrictedToAssigned => !isSuperuser && vehicleScope == 'assigned';
 
   /// Which of the workspace's vehicles this user may open.

@@ -78,6 +78,16 @@ class VehicleSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if self.instance is not None:
+            requested_active = attrs.get('is_active', self.instance.is_active)
+            requested_status = attrs.get('status', self.instance.status)
+            if (
+                requested_active != self.instance.is_active
+                or (requested_status == 'inactive') != (self.instance.status == 'inactive')
+            ):
+                raise serializers.ValidationError(
+                    'Use the deactivate or reactivate vehicle action to change vehicle status.'
+                )
         capacity = attrs.get('engine_capacity_cc')
         if capacity is not None and capacity <= 0:
             raise serializers.ValidationError({

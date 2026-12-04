@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'preferences',
     'dashboard',
     'routing',
+    'telemetry',
 ]
 
 MIDDLEWARE = [
@@ -149,8 +150,21 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 20,
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'access.drf.access_exception_handler',
-    'DEFAULT_THROTTLE_RATES': {'routing': '60/minute'},
+    'DEFAULT_THROTTLE_RATES': {
+        'routing': '60/minute',
+        'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
+    },
 }
+
+TELEMETRY_STALE_AFTER_SECONDS = int(
+    os.environ.get('TELEMETRY_STALE_AFTER_SECONDS', '45')
+)
+TELEMETRY_MAX_BACKFILL_DAYS = int(
+    os.environ.get('TELEMETRY_MAX_BACKFILL_DAYS', '30')
+)
+TELEMETRY_FUTURE_TOLERANCE_SECONDS = int(
+    os.environ.get('TELEMETRY_FUTURE_TOLERANCE_SECONDS', '300')
+)
 
 # JWT token lifetimes — defaults are deliberately short (5 min access / 1 day
 # refresh) in SimpleJWT, which made sessions feel like they expired instantly.

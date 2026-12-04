@@ -84,8 +84,11 @@ function query(params) {
 
 /* Vehicles */
 
-export async function listVehicles(options = {}) {
-  return unwrapList(await request('/api/v1/vehicles/', { ...options, errorMessage: 'Unable to load vehicles.' }))
+export async function listVehicles(options = {}, { includeInactive = false } = {}) {
+  const path = includeInactive
+    ? '/api/v1/vehicles/?include_inactive=true'
+    : '/api/v1/vehicles/'
+  return unwrapList(await request(path, { ...options, errorMessage: 'Unable to load vehicles.' }))
 }
 
 export function createVehicle(payload, options = {}) {
@@ -106,6 +109,23 @@ export function updateVehicle(id, payload, options = {}) {
 
 export function deleteVehicle(id, options = {}) {
   return request(`/api/v1/vehicles/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to remove the vehicle.' })
+}
+
+export function deactivateVehicle(id, options = {}) {
+  return request(`/api/v1/vehicles/${id}/deactivate/`, { ...options, method: 'POST', errorMessage: 'Unable to deactivate the vehicle.' })
+}
+
+export function reactivateVehicle(id, options = {}) {
+  return request(`/api/v1/vehicles/${id}/reactivate/`, { ...options, method: 'POST', errorMessage: 'Unable to reactivate the vehicle.' })
+}
+
+export function permanentlyDeleteVehicle(id, confirmation, options = {}) {
+  return request(`/api/v1/vehicles/${id}/hard_delete/`, {
+    ...options,
+    method: 'POST',
+    body: { confirm: confirmation },
+    errorMessage: 'Unable to permanently delete the vehicle.',
+  })
 }
 
 /* Dashboard summary (per selected vehicle, from real aggregates) */
