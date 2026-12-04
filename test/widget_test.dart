@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('UGX'), findsWidgets);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('USD').last);
     await tester.pumpAndSettle();

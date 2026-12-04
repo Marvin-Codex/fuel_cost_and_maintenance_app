@@ -119,23 +119,25 @@ const vehiclePresets = [
 /// and survive app restarts. Falls back to the in-memory preset vehicle on
 /// first launch if the database is empty.
 class LocalVehicleStore {
-  LocalVehicleStore(this._db) : _initialized = Future<void>.value() {
-    // Seed the default vehicle if the database is empty.
-    _initialized.then((_) async {
-      final existing = await _db.select(_db.vehicles).get();
-      if (existing.isEmpty) {
-        await upsertVehicle(vehiclePresets.first.toVehicle('vehicle-1'));
-      }
-      _loadCache();
-    });
+  LocalVehicleStore(this._db) {
+    _initialized = _initialize();
   }
 
   final AppDatabase _db;
-  final Future<void> _initialized;
+  late final Future<void> _initialized;
   final List<domain.Vehicle> _cache = [];
 
+  Future<void> _initialize() async {
+    final existing = await _db.select(_db.vehicles).get();
+    if (existing.isEmpty) {
+      await _db.into(_db.vehicles).insert(
+            _vehicleCompanion(vehiclePresets.first.toVehicle('vehicle-1')),
+          );
+    }
+    await _loadCache();
+  }
+
   Future<void> _loadCache() async {
-    await _initialized;
     final rows = await _db.select(_db.vehicles).get();
     _cache
       ..clear()
@@ -144,7 +146,10 @@ class LocalVehicleStore {
 
   /// Loads vehicles from the database into the synchronous cache. Call once
   /// after construction (e.g. in `State.initState`) before reading `vehicles`.
-  Future<void> load() => _loadCache();
+  Future<void> load() async {
+    await _initialized;
+    await _loadCache();
+  }
 
   domain.Vehicle _vehicleFromRow(Vehicle row) => domain.Vehicle(
         id: row.id,
@@ -199,9 +204,9 @@ class LocalVehicleStore {
   Future<void> upsertVehicle(domain.Vehicle vehicle) async {
     await _initialized;
     await _db.into(_db.vehicles).insert(
-      _vehicleCompanion(vehicle),
-      mode: InsertMode.replace,
-    );
+          _vehicleCompanion(vehicle),
+          mode: InsertMode.replace,
+        );
     await _loadCache();
   }
 

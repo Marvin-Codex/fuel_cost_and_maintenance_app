@@ -1,3 +1,5 @@
 {
-    "cmake.sourceDirectory": "C:/Users/Marvin/Documents/fuel_cost_and_maintenance_app/windows"
+    "cmake.sourceDirectory": "C:/Users/Marvin/Documents/fuel_cost_and_maintenance_app/windows",
+    "java.import.gradle.java.home": "/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home",
+    "java.configuration.updateBuildConfiguration": "interactive"
 }

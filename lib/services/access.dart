@@ -8,6 +8,7 @@ class Permission {
   final String label;
 
   static const view = Permission('vehicles.view', 'View vehicles');
+  static const analyticsView = Permission('analytics.view', 'View analytics');
   static const add = Permission('vehicles.add', 'Add vehicles');
   static const edit = Permission('vehicles.edit', 'Edit vehicles');
   static const delete = Permission('vehicles.delete', 'Delete vehicles');
@@ -125,6 +126,24 @@ class Access {
         vehicleScope = 'none',
         assignedVehicleIds = const [];
 
+  const Access.offlineLocal()
+      : workspaceName = 'On this device',
+        roleLabel = 'Offline',
+        planName = null,
+        permissions = const {
+          'vehicles.view',
+          'vehicles.add',
+          'fuel.view',
+          'fuel.add',
+          'maintenance.view',
+          'maintenance.add',
+          'trips.view',
+          'trips.add',
+        },
+        isSuperuser = false,
+        vehicleScope = 'all',
+        assignedVehicleIds = const [];
+
   final String? workspaceName;
   final String? roleLabel;
   final String? planName;
@@ -146,12 +165,13 @@ class Access {
   bool get canLogFuel => can(Permission.fuelAdd);
   bool get canLogMaintenance => can(Permission.maintenanceAdd);
   bool get canRecordTrip => can(Permission.tripsAdd);
-  bool get isRestrictedToAssigned =>
-      !isSuperuser && vehicleScope == 'assigned';
+  bool get isRestrictedToAssigned => !isSuperuser && vehicleScope == 'assigned';
 
   /// Which of the workspace's vehicles this user may open.
   List<String> visibleVehicleIds(Iterable<String> workspaceVehicleIds) {
-    if (isSuperuser || vehicleScope == 'all') return workspaceVehicleIds.toList();
+    if (isSuperuser || vehicleScope == 'all') {
+      return workspaceVehicleIds.toList();
+    }
     if (vehicleScope == 'assigned') {
       final allowed = assignedVehicleIds.toSet();
       return workspaceVehicleIds.where(allowed.contains).toList();
@@ -191,4 +211,3 @@ String accessDeniedMessage(String? code) => switch (code) {
       'invalid_workspace' => 'That workspace does not exist.',
       _ => 'Your role does not allow this action.',
     };
-

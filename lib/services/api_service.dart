@@ -4,7 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  ApiService({String? baseUrl}) : _baseUrl = (baseUrl ?? _defaultBaseUrl).replaceAll(RegExp(r'/$'), '');
+  ApiService({String? baseUrl})
+      : _baseUrl = (baseUrl ?? _defaultBaseUrl).replaceAll(RegExp(r'/$'), '');
   static const String _defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://localhost:8000',
@@ -13,6 +14,7 @@ class ApiService {
   final String _baseUrl;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   String? _activeWorkspaceId;
+  Future<bool>? _refreshing;
 
   void setActiveWorkspace(String? id) {
     _activeWorkspaceId = (id == null || id.isEmpty) ? null : id;
@@ -22,13 +24,47 @@ class ApiService {
 
   Future<String?> getToken() => _storage.read(key: 'access_token');
 
+  Future<String?> _getRefreshToken() => _storage.read(key: 'refresh_token');
+
   Future<void> setToken(String? token) async {
     if (token == null || token.isEmpty) {
       await _storage.delete(key: 'access_token');
+      await _storage.delete(key: 'refresh_token');
+      await _storage.delete(key: 'access_snapshot');
     } else {
       await _storage.write(key: 'access_token', value: token);
     }
   }
+
+  Future<void> cacheAccessSnapshot(Map<String, dynamic> snapshot) =>
+      _storage.write(key: 'access_snapshot', value: jsonEncode(snapshot));
+
+  Future<Map<String, dynamic>?> getCachedAccessSnapshot() async {
+    final value = await _storage.read(key: 'access_snapshot');
+    if (value == null) return null;
+    try {
+      final decoded = jsonDecode(value);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      await _storage.delete(key: 'access_snapshot');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> getCachedPreferences() async {
+    final value = await _storage.read(key: 'user_preferences');
+    if (value == null) return null;
+    try {
+      final decoded = jsonDecode(value);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      await _storage.delete(key: 'user_preferences');
+      return null;
+    }
+  }
+
+  Future<void> cachePreferences(Map<String, dynamic> preferences) =>
+      _storage.write(key: 'user_preferences', value: jsonEncode(preferences));
 
   Future<Map<String, String>> _headers({bool json = true}) async {
     final headers = <String, String>{};
@@ -41,6 +77,46 @@ class ApiService {
       headers['X-Workspace'] = _activeWorkspaceId!;
     }
     return headers;
+  }
+
+  Future<http.Response> _send(
+    Future<http.Response> Function(Map<String, String>) request, {
+    bool json = true,
+  }) async {
+    var response = await request(await _headers(json: json));
+    if (response.statusCode == 401 && await _refreshAccessToken()) {
+      response = await request(await _headers(json: json));
+    }
+    return response;
+  }
+
+  Future<bool> _refreshAccessToken() {
+    return _refreshing ??= _performTokenRefresh().whenComplete(() {
+      _refreshing = null;
+    });
+  }
+
+  Future<bool> _performTokenRefresh() async {
+    final refresh = await _getRefreshToken();
+    if (refresh == null || refresh.isEmpty) return false;
+    final response = await http.post(
+      _uri('/api/v1/auth/refresh/'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh': refresh}),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      await setToken(null);
+      return false;
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final access = data['access'] as String?;
+    if (access == null || access.isEmpty) return false;
+    await setToken(access);
+    final rotatedRefresh = data['refresh'] as String?;
+    if (rotatedRefresh != null && rotatedRefresh.isNotEmpty) {
+      await _storage.write(key: 'refresh_token', value: rotatedRefresh);
+    }
+    return true;
   }
 
   Uri _uri(String path, [Map<String, String>? query]) {
@@ -58,15 +134,32 @@ class ApiService {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final access = data['access'] as String?;
       if (access != null) await setToken(access);
+      final refresh = data['refresh'] as String?;
+      if (refresh != null) {
+        await _storage.write(key: 'refresh_token', value: refresh);
+      }
       return data;
     }
     return null;
   }
 
+  Future<bool> register(String username, String email, String password) async {
+    final res = await http.post(
+      _uri('/api/v1/auth/register/'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'username': username,
+        'email': email,
+        'password': password,
+      }),
+    );
+    return res.statusCode >= 200 && res.statusCode < 300;
+  }
+
   Future<Map<String, dynamic>?> getAccess() async {
-    final res = await http.get(
-      _uri('/api/v1/auth/me/access/'),
-      headers: await _headers(json: false),
+    final res = await _send(
+      (headers) => http.get(_uri('/api/v1/auth/me/access/'), headers: headers),
+      json: false,
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data = jsonDecode(res.body);
@@ -87,6 +180,30 @@ class ApiService {
     return _list('/api/v1/vehicles/');
   }
 
+  Future<Map<String, dynamic>?> fetchDashboardSummary(String vehicleId) async {
+    return _getObject('/api/v1/dashboard/summary/', {'vehicle': vehicleId});
+  }
+
+  Future<Map<String, dynamic>?> fetchPreferences() =>
+      _getObject('/api/v1/system/preferences/');
+
+  Future<Map<String, dynamic>?> updatePreferences(
+      Map<String, dynamic> patch) async {
+    final encoded = jsonEncode(patch);
+    final response = await _send(
+      (headers) => http.patch(
+        _uri('/api/v1/system/preferences/'),
+        headers: headers,
+        body: encoded,
+      ),
+    );
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) return data;
+    }
+    return null;
+  }
+
   Future<Map<String, dynamic>?> createVehicle(Map<String, dynamic> body) async {
     return _create('/api/v1/vehicles/', body);
   }
@@ -101,7 +218,8 @@ class ApiService {
   }
 
   Future<List<Map<String, dynamic>>> listTrips({String? vehicle}) async {
-    return _list('/api/v1/trips/', vehicle == null ? null : {'vehicle': vehicle});
+    return _list(
+        '/api/v1/trips/', vehicle == null ? null : {'vehicle': vehicle});
   }
 
   Future<Map<String, dynamic>?> createTrip(Map<String, dynamic> body) async {
@@ -109,21 +227,44 @@ class ApiService {
   }
 
   Future<List<Map<String, dynamic>>> listMaintenance({String? vehicle}) async {
-    return _list('/api/v1/maintenance-records/', vehicle == null ? null : {'vehicle': vehicle});
+    return _list('/api/v1/maintenance-records/',
+        vehicle == null ? null : {'vehicle': vehicle});
   }
 
-  Future<Map<String, dynamic>?> createMaintenance(Map<String, dynamic> body) async {
+  Future<List<Map<String, dynamic>>> listMaintenanceReminders(
+      {String? vehicle}) async {
+    return _list(
+      '/api/v1/maintenance-reminders/',
+      vehicle == null ? null : {'vehicle': vehicle},
+    );
+  }
+
+  Future<bool> completeMaintenanceReminder(String reminderId) async {
+    final res = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/maintenance-reminders/$reminderId/complete/'),
+        headers: headers,
+      ),
+    );
+    return res.statusCode >= 200 && res.statusCode < 300;
+  }
+
+  Future<Map<String, dynamic>?> createMaintenance(
+      Map<String, dynamic> body) async {
     return _create('/api/v1/maintenance-records/', body);
   }
 
   Future<Map<String, dynamic>?> planRoute(String coordinates,
       {bool alternatives = true}) async {
-    final res = await http.get(
-      _uri('/api/v1/route/', {
-        'coordinates': coordinates,
-        'alternatives': alternatives ? 'true' : 'false',
-      }),
-      headers: await _headers(json: false),
+    final res = await _send(
+      (headers) => http.get(
+        _uri('/api/v1/route/', {
+          'coordinates': coordinates,
+          'alternatives': alternatives ? 'true' : 'false',
+        }),
+        headers: headers,
+      ),
+      json: false,
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return jsonDecode(res.body) as Map<String, dynamic>;
@@ -133,9 +274,9 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> _list(String path,
       [Map<String, String>? query]) async {
-    final res = await http.get(
-      _uri(path, query),
-      headers: await _headers(json: false),
+    final res = await _send(
+      (headers) => http.get(_uri(path, query), headers: headers),
+      json: false,
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data = jsonDecode(res.body);
@@ -149,12 +290,28 @@ class ApiService {
     return const [];
   }
 
+  Future<Map<String, dynamic>?> _getObject(String path,
+      [Map<String, String>? query]) async {
+    final res = await _send(
+      (headers) => http.get(_uri(path, query), headers: headers),
+      json: false,
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final data = jsonDecode(res.body);
+      if (data is Map<String, dynamic>) return data;
+    }
+    return null;
+  }
+
   Future<Map<String, dynamic>?> _create(
       String path, Map<String, dynamic> body) async {
-    final res = await http.post(
-      _uri(path),
-      headers: await _headers(),
-      body: jsonEncode(body),
+    final encoded = jsonEncode(body);
+    final res = await _send(
+      (headers) => http.post(
+        _uri(path),
+        headers: headers,
+        body: encoded,
+      ),
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return jsonDecode(res.body) as Map<String, dynamic>;

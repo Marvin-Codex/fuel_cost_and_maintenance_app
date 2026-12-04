@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/maintenance_record.dart';
 import '../models/vehicle.dart';
 import '../services/access.dart';
+import '../services/api_service.dart';
 import '../services/local_maintenance_store.dart';
 
 class MaintenancePage extends StatefulWidget {
@@ -10,12 +11,16 @@ class MaintenancePage extends StatefulWidget {
     super.key,
     required this.store,
     required this.vehicles,
+    required this.vehicleId,
+    required this.api,
     required this.access,
     required this.onChanged,
   });
 
   final LocalMaintenanceStore store;
   final List<Vehicle> vehicles;
+  final String? vehicleId;
+  final ApiService api;
   final Access access;
   final VoidCallback onChanged;
 
@@ -24,13 +29,93 @@ class MaintenancePage extends StatefulWidget {
 }
 
 class _MaintenancePageState extends State<MaintenancePage> {
+  List<Map<String, dynamic>> _reminders = const [];
+  bool _loadingReminders = false;
+  String? _reminderError;
+  String? _completingReminderId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReminders();
+  }
+
+  @override
+  void didUpdateWidget(covariant MaintenancePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.vehicleId != widget.vehicleId) _loadReminders();
+  }
+
+  Future<void> _loadReminders() async {
+    final id = widget.vehicleId;
+    final isRemoteVehicle = id != null &&
+        RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+            .hasMatch(id);
+    if (!isRemoteVehicle || !widget.access.can(Permission.maintenanceView)) {
+      setState(() {
+        _reminders = const [];
+        _reminderError = null;
+      });
+      return;
+    }
+    setState(() {
+      _loadingReminders = true;
+      _reminderError = null;
+    });
+    try {
+      final reminders = await widget.api.listMaintenanceReminders(vehicle: id);
+      if (!mounted) return;
+      setState(() {
+        _reminders = reminders
+            .where((reminder) =>
+                (reminder['computed_status'] ?? reminder['status']) !=
+                'completed')
+            .toList();
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _reminderError = 'Reminders are unavailable offline.');
+      }
+    } finally {
+      if (mounted) setState(() => _loadingReminders = false);
+    }
+  }
+
+  Future<void> _completeReminder(Map<String, dynamic> reminder) async {
+    final id = reminder['id']?.toString();
+    if (id == null || !widget.access.can(Permission.maintenanceEdit)) return;
+    setState(() => _completingReminderId = id);
+    try {
+      final completed = await widget.api.completeMaintenanceReminder(id);
+      if (!mounted) return;
+      if (completed) {
+        setState(() =>
+            _reminders.removeWhere((item) => item['id'].toString() == id));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reminder marked complete.')),
+        );
+      } else {
+        setState(() =>
+            _reminderError = 'Could not complete the reminder. Try syncing.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() =>
+            _reminderError = 'Could not complete the reminder while offline.');
+      }
+    } finally {
+      if (mounted) setState(() => _completingReminderId = null);
+    }
+  }
+
   Future<void> _add() async {
     if (!widget.access.canLogMaintenance) return;
     final serviceTypeController = TextEditingController();
     final odometerController = TextEditingController();
     final costController = TextEditingController();
     final notesController = TextEditingController();
-    String? vehicleId = widget.vehicles.isNotEmpty ? widget.vehicles.first.id : null;
+    String? vehicleId =
+        widget.vehicles.isNotEmpty ? widget.vehicles.first.id : null;
     DateTime serviceDate = DateTime.now();
 
     await showDialog<void>(
@@ -46,7 +131,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
                   DropdownButtonFormField<String>(
                     value: vehicleId,
                     items: widget.vehicles
-                        .map((v) => DropdownMenuItem(value: v.id, child: Text(v.name)))
+                        .map((v) =>
+                            DropdownMenuItem(value: v.id, child: Text(v.name)))
                         .toList(),
                     onChanged: (v) => setDialogState(() => vehicleId = v),
                     decoration: const InputDecoration(labelText: 'Vehicle'),
@@ -62,7 +148,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
                 ),
                 TextField(
                   controller: costController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(labelText: 'Cost'),
                 ),
                 TextField(
@@ -73,7 +160,9 @@ class _MaintenancePageState extends State<MaintenancePage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
                 final record = MaintenanceRecord(
@@ -105,9 +194,57 @@ class _MaintenancePageState extends State<MaintenancePage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Maintenance', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Maintenance',
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         const Text('Track service history and upcoming reminders.'),
+        const SizedBox(height: 12),
+        Text('Upcoming reminders',
+            style: Theme.of(context).textTheme.titleMedium),
+        if (_loadingReminders)
+          const LinearProgressIndicator()
+        else if (_reminderError != null)
+          Text(_reminderError!)
+        else if (_reminders.isEmpty)
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.event_available_outlined),
+            title: Text('No open reminders'),
+          )
+        else
+          for (final reminder in _reminders)
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  (reminder['computed_status'] ?? reminder['status']) ==
+                          'overdue'
+                      ? Icons.warning_amber_outlined
+                      : Icons.event_note_outlined,
+                ),
+                title: Text((reminder['service_type'] ?? 'Service').toString()),
+                subtitle: Text(_reminderDetail(reminder)),
+                trailing: widget.access.can(Permission.maintenanceEdit)
+                    ? IconButton(
+                        tooltip: 'Mark complete',
+                        onPressed:
+                            _completingReminderId == reminder['id'].toString()
+                                ? null
+                                : () => _completeReminder(reminder),
+                        icon: _completingReminderId == reminder['id'].toString()
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.check_circle_outline),
+                      )
+                    : null,
+              ),
+            ),
         const SizedBox(height: 12),
         if (widget.access.canLogMaintenance)
           FilledButton.icon(
@@ -133,4 +270,15 @@ class _MaintenancePageState extends State<MaintenancePage> {
       ],
     );
   }
+}
+
+String _reminderDetail(Map<String, dynamic> reminder) {
+  final status =
+      (reminder['computed_status'] ?? reminder['status'] ?? 'upcoming')
+          .toString()
+          .replaceAll('_', ' ');
+  final km = reminder['km_remaining'];
+  final dueDate = reminder['due_date'];
+  final due = km != null ? '$km km remaining' : 'Due ${dueDate ?? 'soon'}';
+  return '$status • $due';
 }
