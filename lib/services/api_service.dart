@@ -31,8 +31,24 @@ class ApiService {
       await _storage.delete(key: 'access_token');
       await _storage.delete(key: 'refresh_token');
       await _storage.delete(key: 'access_snapshot');
+      await _storage.delete(key: 'user_profile');
     } else {
       await _storage.write(key: 'access_token', value: token);
+    }
+  }
+
+  Future<void> cacheUserProfile(Map<String, dynamic> profile) =>
+      _storage.write(key: 'user_profile', value: jsonEncode(profile));
+
+  Future<Map<String, dynamic>?> getCachedUserProfile() async {
+    final value = await _storage.read(key: 'user_profile');
+    if (value == null) return null;
+    try {
+      final decoded = jsonDecode(value);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      await _storage.delete(key: 'user_profile');
+      return null;
     }
   }
 
@@ -176,8 +192,31 @@ class ApiService {
     return null;
   }
 
+  Future<Map<String, dynamic>?> fetchUserProfile() async {
+    final response = await _send(
+      (headers) => http.get(_uri('/api/v1/auth/me/'), headers: headers),
+      json: false,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) return null;
+    final data = jsonDecode(response.body);
+    return data is Map<String, dynamic> ? data : null;
+  }
+
   Future<List<Map<String, dynamic>>> listVehicles() async {
     return _list('/api/v1/vehicles/');
+  }
+
+  Future<List<Map<String, dynamic>>> listVehiclePresets({
+    String? category,
+    String? search,
+    int page = 1,
+  }) {
+    final query = <String, String>{'page': '$page'};
+    if (category != null && category.isNotEmpty) query['category'] = category;
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    return _list('/api/v1/access/vehicle-presets/', query);
   }
 
   Future<Map<String, dynamic>?> fetchDashboardSummary(String vehicleId) async {
@@ -206,6 +245,22 @@ class ApiService {
 
   Future<Map<String, dynamic>?> createVehicle(Map<String, dynamic> body) async {
     return _create('/api/v1/vehicles/', body);
+  }
+
+  Future<Map<String, dynamic>?> updateVehicle(
+      String id, Map<String, dynamic> body) async {
+    final response = await _send(
+      (headers) => http.patch(
+        _uri('/api/v1/vehicles/$id/'),
+        headers: headers,
+        body: jsonEncode(body),
+      ),
+    );
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) return data;
+    }
+    return null;
   }
 
   Future<List<Map<String, dynamic>>> listFuel({String? vehicle}) async {

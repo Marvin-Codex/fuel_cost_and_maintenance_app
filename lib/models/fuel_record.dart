@@ -5,6 +5,7 @@ class FuelRecord {
     required this.litres,
     required this.cost,
     required this.odometer,
+    this.filledAt,
   });
 
   final String id;
@@ -12,6 +13,7 @@ class FuelRecord {
   final double litres;
   final double cost;
   final double odometer;
+  final DateTime? filledAt;
 
   double get costPerLitre => litres > 0 ? cost / litres : 0;
 

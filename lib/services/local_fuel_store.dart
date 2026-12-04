@@ -31,6 +31,7 @@ class LocalFuelStore {
         litres: row.litres,
         cost: row.cost,
         odometer: row.odometer,
+        filledAt: row.filledAt,
       );
 
   FuelRecordsCompanion _fuelCompanion(domain.FuelRecord record) =>
@@ -40,7 +41,7 @@ class LocalFuelStore {
         litres: Value(record.litres),
         cost: Value(record.cost),
         odometer: Value(record.odometer),
-        filledAt: Value(DateTime.now()),
+        filledAt: Value(record.filledAt ?? DateTime.now()),
       );
 
   /// Returns all fuel records (synchronous cache). Call `load()` first.
@@ -57,9 +58,9 @@ class LocalFuelStore {
   Future<void> upsertRecord(domain.FuelRecord record) async {
     await _initialized;
     await _db.into(_db.fuelRecords).insert(
-      _fuelCompanion(record),
-      mode: InsertMode.replace,
-    );
+          _fuelCompanion(record),
+          mode: InsertMode.replace,
+        );
     await _loadCache();
   }
 
@@ -83,15 +84,15 @@ class LocalFuelStore {
     final existing = _cache;
     final id = 'fuel-${existing.length + 1}';
     await _db.into(_db.fuelRecords).insert(
-      FuelRecordsCompanion(
-        id: Value(id),
-        vehicleId: Value(vehicleId),
-        litres: Value(litres),
-        cost: Value(cost),
-        odometer: Value(odometer),
-        filledAt: Value(DateTime.now()),
-      ),
-    );
+          FuelRecordsCompanion(
+            id: Value(id),
+            vehicleId: Value(vehicleId),
+            litres: Value(litres),
+            cost: Value(cost),
+            odometer: Value(odometer),
+            filledAt: Value(DateTime.now()),
+          ),
+        );
     await _loadCache();
   }
 }

@@ -82,6 +82,7 @@ class SyncService {
           litres: double.tryParse('${row['quantity_liters']}') ?? 0,
           cost: double.tryParse('${row['total_cost']}') ?? 0,
           odometer: double.tryParse('${row['odometer_km']}') ?? 0,
+          filledAt: DateTime.tryParse('${row['date']}')?.toLocal(),
         );
         await fuelStore.upsertRecord(r);
         existingFuelIds.add(id);
@@ -98,7 +99,10 @@ class SyncService {
         if (record.id.startsWith('fuel-')) {
           final created = await api.createFuel({
             'vehicle': record.vehicleId,
-            'date': DateTime.now().toIso8601String().split('T').first,
+            'date': (record.filledAt ?? DateTime.now())
+                .toIso8601String()
+                .split('T')
+                .first,
             'odometer_km': record.odometer.round(),
             'quantity_liters': record.litres,
             'unit_price': record.costPerLitre,
@@ -154,7 +158,8 @@ class SyncService {
       for (final row in rows) {
         final id = row['id']?.toString();
         if (id == null || existingMaintenanceIds.contains(id)) continue;
-        await maintenanceStore.upsertRecord(MaintenanceRecord.fromJson(id, row));
+        await maintenanceStore
+            .upsertRecord(MaintenanceRecord.fromJson(id, row));
         existingMaintenanceIds.add(id);
       }
     } catch (_) {

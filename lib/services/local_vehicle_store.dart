@@ -30,6 +30,55 @@ class VehiclePreset {
   final int? seatingCapacity;
   final double? payloadCapacityKg;
 
+  factory VehiclePreset.fromJson(Map<String, dynamic> json) {
+    final category = (json['category'] ?? '').toString().toLowerCase();
+    final bodyType = (json['body_type'] ?? '').toString().toLowerCase();
+    final type = switch (category) {
+      'bus' => domain.VehicleType.bus,
+      'truck' => bodyType.contains('pickup')
+          ? domain.VehicleType.pickup
+          : domain.VehicleType.truck,
+      'bike' ||
+      'scooter' ||
+      'atv' ||
+      'tricycle' =>
+        domain.VehicleType.motorcycle,
+      'car' => bodyType.contains('suv') || bodyType.contains('crossover')
+          ? domain.VehicleType.suv
+          : bodyType.contains('van')
+              ? domain.VehicleType.van
+              : bodyType.contains('pickup')
+                  ? domain.VehicleType.pickup
+                  : domain.VehicleType.car,
+      _ => domain.VehicleType.utility,
+    };
+    double? number(Object? value) =>
+        value == null ? null : double.tryParse(value.toString());
+    final tankCapacity = number(json['tank_capacity_liters']) ??
+        number(json['tank_capacity_l']) ??
+        number(json['fuel_capacity_liters']) ??
+        50;
+    final consumption = number(json['combined_fuel_consumption_l_100km']) ??
+        number(json['city_fuel_consumption_l_100km']) ??
+        number(json['highway_fuel_consumption_l_100km']) ??
+        8;
+    return VehiclePreset(
+      id: (json['id'] ??
+              'remote-${json['make']}-${json['model']}-${json['year']}')
+          .toString(),
+      type: type,
+      manufacturer: (json['make'] ?? '').toString(),
+      model: (json['model'] ?? '').toString(),
+      year: int.tryParse('${json['year']}') ?? 2024,
+      engine: (json['engine'] ?? json['engine_type'] ?? '').toString(),
+      fuelType: (json['fuel_type'] ?? 'petrol').toString(),
+      tankCapacityLitres: tankCapacity > 0 ? tankCapacity : 50,
+      referenceConsumption: consumption > 0 ? consumption : 8,
+      seatingCapacity: int.tryParse('${json['seats']}'),
+      payloadCapacityKg: number(json['gross_weight_kg']),
+    );
+  }
+
   String get label => '$manufacturer $model ($year)';
 
   domain.Vehicle toVehicle(String id, {String? name}) => domain.Vehicle(
@@ -113,6 +162,26 @@ const vehiclePresets = [
       tankCapacityLitres: 300,
       referenceConsumption: 32,
       seatingCapacity: 95),
+  VehiclePreset(
+      id: 'toyota-rav4',
+      type: domain.VehicleType.suv,
+      manufacturer: 'Toyota',
+      model: 'RAV4',
+      year: 2024,
+      engine: '2.0L petrol',
+      fuelType: 'Petrol',
+      tankCapacityLitres: 55,
+      referenceConsumption: 7.8),
+  VehiclePreset(
+      id: 'toyota-land-cruiser-utility',
+      type: domain.VehicleType.utility,
+      manufacturer: 'Toyota',
+      model: 'Land Cruiser',
+      year: 2024,
+      engine: '4.2L diesel',
+      fuelType: 'Diesel',
+      tankCapacityLitres: 130,
+      referenceConsumption: 11.5),
 ];
 
 /// Drift-backed persistent store for vehicles. All operations are asynchronous
@@ -211,16 +280,9 @@ class LocalVehicleStore {
   }
 
   /// Adds a new vehicle from a preset, generating a unique id.
-  Future<void> addVehicle(String name, {VehiclePreset? preset}) async {
+  Future<void> addVehicle({required VehiclePreset preset}) async {
     await _initialized;
-    final trimmedName = name.trim();
-    if (trimmedName.isEmpty) return;
-
     final all = _cache;
-    final selectedPreset = preset ?? vehiclePresets.first;
-    await upsertVehicle(selectedPreset.toVehicle(
-      'vehicle-${all.length + 1}',
-      name: trimmedName,
-    ));
+    await upsertVehicle(preset.toVehicle('vehicle-${all.length + 1}'));
   }
 }

@@ -133,6 +133,7 @@ class Access {
         permissions = const {
           'vehicles.view',
           'vehicles.add',
+          'vehicles.edit',
           'fuel.view',
           'fuel.add',
           'maintenance.view',

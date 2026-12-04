@@ -29,21 +29,28 @@ class MaintenancePage extends StatefulWidget {
 }
 
 class _MaintenancePageState extends State<MaintenancePage> {
+  static const _allVehicles = '__all_vehicles__';
   List<Map<String, dynamic>> _reminders = const [];
   bool _loadingReminders = false;
   String? _reminderError;
   String? _completingReminderId;
+  late String _vehicleFilterId;
+  String _periodFilter = 'all';
 
   @override
   void initState() {
     super.initState();
+    _vehicleFilterId = widget.vehicleId ?? _allVehicles;
     _loadReminders();
   }
 
   @override
   void didUpdateWidget(covariant MaintenancePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.vehicleId != widget.vehicleId) _loadReminders();
+    if (oldWidget.vehicleId != widget.vehicleId) {
+      _vehicleFilterId = widget.vehicleId ?? _allVehicles;
+      _loadReminders();
+    }
   }
 
   Future<void> _loadReminders() async {
@@ -115,7 +122,11 @@ class _MaintenancePageState extends State<MaintenancePage> {
     final costController = TextEditingController();
     final notesController = TextEditingController();
     String? vehicleId =
-        widget.vehicles.isNotEmpty ? widget.vehicles.first.id : null;
+        widget.vehicles.any((vehicle) => vehicle.id == widget.vehicleId)
+            ? widget.vehicleId
+            : widget.vehicles.isNotEmpty
+                ? widget.vehicles.first.id
+                : null;
     DateTime serviceDate = DateTime.now();
 
     await showDialog<void>(
@@ -190,7 +201,17 @@ class _MaintenancePageState extends State<MaintenancePage> {
 
   @override
   Widget build(BuildContext context) {
-    final records = widget.store.records.reversed.toList();
+    final days = int.tryParse(_periodFilter);
+    final cutoff =
+        days == null ? null : DateTime.now().subtract(Duration(days: days));
+    final records = widget.store.records.where((record) {
+      final matchesVehicle = _vehicleFilterId == _allVehicles ||
+          record.vehicleId == _vehicleFilterId;
+      final matchesPeriod =
+          cutoff == null || !record.serviceDate.isBefore(cutoff);
+      return matchesVehicle && matchesPeriod;
+    }).toList()
+      ..sort((a, b) => b.serviceDate.compareTo(a.serviceDate));
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -253,8 +274,48 @@ class _MaintenancePageState extends State<MaintenancePage> {
             label: const Text('Log service'),
           ),
         const SizedBox(height: 16),
+        Text('Service history', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value:
+              widget.vehicles.any((vehicle) => vehicle.id == _vehicleFilterId)
+                  ? _vehicleFilterId
+                  : _allVehicles,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Vehicle'),
+          items: [
+            const DropdownMenuItem(
+              value: _allVehicles,
+              child: Text('All vehicles'),
+            ),
+            ...widget.vehicles.map((vehicle) => DropdownMenuItem(
+                  value: vehicle.id,
+                  child: Text(vehicle.name),
+                )),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _vehicleFilterId = value);
+          },
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: _periodFilter,
+          decoration: const InputDecoration(labelText: 'Period'),
+          items: const [
+            DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+            DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+            DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+            DropdownMenuItem(value: 'all', child: Text('All time')),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _periodFilter = value);
+          },
+        ),
+        const SizedBox(height: 8),
         if (records.isEmpty)
-          const Text('No service records yet.')
+          Text(cutoff == null && _vehicleFilterId == _allVehicles
+              ? 'No service records yet.'
+              : 'No service records match these filters.')
         else
           for (final record in records)
             Card(
