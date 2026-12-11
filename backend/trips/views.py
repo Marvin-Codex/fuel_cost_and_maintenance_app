@@ -12,8 +12,8 @@ from vehicles.resource_api import VehicleScopedViewSet
 from vehicles.models import Vehicle
 from vehicles.odometer import advance_odometer
 
-from .models import Trip
-from .serializers import TripSerializer
+from .models import Trip, GpsPoint
+from .serializers import TripSerializer, GpsPointSerializer
 
 
 class TripViewSet(VehicleScopedViewSet):
@@ -149,3 +149,36 @@ class TripViewSet(VehicleScopedViewSet):
                 context=self.get_serializer_context(),
             ).data if most_fuel_used else None,
         })
+
+    @action(detail=True, methods=['post'], url_path='gps-points/batch')
+    def gps_points_batch(self, request, pk=None):
+        """Batch upload GPS points for a trip."""
+        trip = self.get_object()
+        points_data = request.data.get('points')
+        if not isinstance(points_data, list):
+            raise ValidationError({'points': 'Expected a list of GPS point objects under key "points".'})
+        
+        created_count = 0
+        errors = []
+        with transaction.atomic():
+            for index, item in enumerate(points_data):
+                if not isinstance(item, dict):
+                    errors.append({'index': index, 'error': 'Invalid point format.'})
+                    continue
+                data = dict(item)
+                data['trip'] = str(trip.id)
+                data['vehicle'] = str(trip.vehicle_id)
+                serializer = GpsPointSerializer(data=data)
+                if serializer.is_valid():
+                    serializer.save(trip=trip, vehicle=trip.vehicle)
+                    created_count += 1
+                else:
+                    errors.append({'index': index, 'errors': serializer.errors})
+        
+        if errors and created_count == 0:
+            return Response({'errors': errors}, status=400)
+        return Response({
+            'success': True,
+            'created_count': created_count,
+            'errors': errors,
+        }, status=201 if created_count > 0 else 200)

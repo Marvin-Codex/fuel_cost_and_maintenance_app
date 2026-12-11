@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -123,3 +123,90 @@ class Trip(models.Model):
 
     def __str__(self):
         return f'{self.start_location} to {self.destination} ({self.started_at:%Y-%m-%d})'
+
+
+
+class GpsPoint(models.Model):
+    """GPS coordinate point collected for a trip.
+    
+    Points are controlled by the client and should be batch-loaded 
+    through POST /api/v1/trips/{trip_id}/gps-points/batch/ to avoid 
+    overwhelming the database with individual point inserts.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    trip = models.ForeignKey(
+        Trip,
+        on_delete=models.CASCADE,
+        related_name='gps_points',
+    )
+    vehicle = models.ForeignKey(
+        Vehicle, 
+        on_delete=models.CASCADE, 
+        related_name='gps_points',
+    )
+    # Coordinates
+    latitude = models.DecimalField(
+        max_digits=9, decimal_places=6,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9, decimal_places=6,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+    altitude = models.DecimalField(
+        max_digits=8, decimal_places=2,
+        null=True, blank=True,
+        help_text='Altitude in metres above sea level'
+    )
+    speed_kmh = models.DecimalField(
+        max_digits=6, decimal_places=2,
+        null=True, blank=True,
+        help_text='Current speed in km/h'
+    )
+    heading = models.DecimalField(
+        max_digits=5, decimal_places=1,
+        null=True, blank=True,
+        help_text='Direction in degrees (0 = north, 90 = east)'
+    )
+    # Odometer reading at capture time
+    odometer = models.PositiveIntegerField(
+        null=True, blank=True,
+    )
+    # Quality and timing
+    speed_accuracy_kmh = models.DecimalField(
+        max_digits=6, decimal_places=2,
+        null=True, blank=True,
+        help_text='Speed measurement accuracy'
+    )
+    horizontal_accuracy = models.DecimalField(
+        max_digits=7, decimal_places=2,
+        null=True, blank=True,
+        help_text='Horizontal position error in metres'
+    )
+    timestamp = models.DateTimeField(
+        default=timezone.now,
+        db_index=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        ordering = ['timestamp']
+        indexes = [
+            models.Index(fields=['vehicle', '-timestamp'], name='gps_vehicle_time_idx'),
+            models.Index(fields=['trip', '-timestamp'], name='gps_trip_time_idx'),
+            models.Index(fields=['vehicle', 'timestamp'], name='gps_vehicle_idx'),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(latitude__gte=-90) & models.Q(latitude__lte=90),
+                name='gps_latitude_valid',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(longitude__gte=-180) & models.Q(longitude__lte=180),
+                name='gps_longitude_valid',
+            ),
+        ]
+    
+    def __str__(self):
+        return f'GPS {self.latitude},{self.longitude} [{self.timestamp:%H:%M:%S}]'
+

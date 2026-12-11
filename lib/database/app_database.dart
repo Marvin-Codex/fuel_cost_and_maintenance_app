@@ -59,6 +59,34 @@ class Trips extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Data class is named `GpsPointRecord` so the generated row type does not
+/// clash with the domain `GpsPoint` model in `lib/models/gps_point.dart`.
+@DataClassName('GpsPointRecord')
+class GpsPoints extends Table {
+  TextColumn get id => text().withLength(min: 1, max: 100)();
+  TextColumn get tripId =>
+      text().withLength(min: 1, max: 100).references(Trips, #id)();
+  TextColumn get vehicleId =>
+      text().withLength(min: 1, max: 100).references(Vehicles, #id)();
+  RealColumn get latitude => real()();
+  RealColumn get longitude => real()();
+  RealColumn get altitude => real().nullable()();
+  RealColumn get speedKmh => real().nullable()();
+  RealColumn get heading => real().nullable()();
+  IntColumn get odometer => integer().nullable()();
+  RealColumn get speedAccuracyKmh => real().nullable()();
+  RealColumn get horizontalAccuracy => real().nullable()();
+  DateTimeColumn get timestamp => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  /// Set once the point has been batch-uploaded to the server, so restarts
+  /// never re-upload the same points.
+  DateTimeColumn get syncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class MaintenanceRecords extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)();
   TextColumn get vehicleId =>
@@ -91,17 +119,18 @@ class SyncQueue extends Table {
 }
 
 @DriftDatabase(
-    tables: [Vehicles, FuelRecords, Trips, MaintenanceRecords, SyncQueue])
+    tables: [Vehicles, FuelRecords, Trips, GpsPoints, MaintenanceRecords, SyncQueue])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (migrator, from, to) async {
           if (from < 2) await migrator.addColumn(vehicles, vehicles.isActive);
+          if (from < 3) await migrator.createTable(gpsPoints);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

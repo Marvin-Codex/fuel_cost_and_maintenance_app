@@ -5,7 +5,27 @@ from rest_framework import serializers
 
 from vehicles.resource_api import VehicleScopedSerializerMixin
 
-from .models import Trip
+from .models import Trip, GpsPoint
+
+class GpsPointSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GpsPoint
+        fields = [
+            'id', 'trip', 'vehicle', 'latitude', 'longitude', 'altitude',
+            'speed_kmh', 'heading', 'odometer', 'speed_accuracy_kmh',
+            'horizontal_accuracy', 'timestamp', 'created_at',
+        ]
+        read_only_fields = ['id', 'vehicle', 'created_at']
+
+    def validate(self, attrs):
+        lat = attrs.get('latitude')
+        if lat is not None and (lat < -90 or lat > 90):
+            raise serializers.ValidationError({'latitude': 'Latitude must be between -90 and 90.'})
+        lon = attrs.get('longitude')
+        if lon is not None and (lon < -180 or lon > 180):
+            raise serializers.ValidationError({'longitude': 'Longitude must be between -180 and 180.'})
+        return attrs
+
 
 class TripSerializer(VehicleScopedSerializerMixin, serializers.ModelSerializer):
     duration_seconds = serializers.IntegerField(read_only=True)

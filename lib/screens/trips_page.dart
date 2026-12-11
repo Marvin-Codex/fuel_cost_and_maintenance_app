@@ -2,18 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:geolocator/geo.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../models/gps_point.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
 import '../services/access.dart';
+import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
 
 class TripsPage extends StatefulWidget {
   const TripsPage({
     super.key,
     required this.store,
+    required this.gpsStore,
     required this.vehicles,
     this.selectedVehicleId,
     required this.access,
@@ -21,6 +24,7 @@ class TripsPage extends StatefulWidget {
   });
 
   final LocalTripStore store;
+  final LocalGpsStore gpsStore;
   final List<Vehicle> vehicles;
   final String? selectedVehicleId;
   final Access access;
@@ -47,6 +51,15 @@ class _TripsPageState extends State<TripsPage> {
   bool _mapReady = false;
   final MapController _mapController = MapController();
   String _historyRange = '30';
+
+  final Set<String> _localTripIds = {};
+
+  // In-memory buffer of GpsPoints captured during this session
+  final List<GpsPoint> _gpsPoints = [];
+  int? _currentOdometer;
+
+  DateTime _lastPointTime = DateTime.fromMillisecondsSinceEpoch(0);
+  LatLng? _lastPoint;
 
   @override
   void dispose() {
@@ -83,11 +96,14 @@ class _TripsPageState extends State<TripsPage> {
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         setState(
-          () => _error = 'Location permission is required to record a trip.',
+          () => _error =
+              'Location permission is required to record a trip.',
         );
         return;
       }
+      // Clear state
       _points.clear();
+      _gpsPoints.clear(); // Clear local GpsPoint objects
       _originController.clear();
       _destinationController.clear();
       _currentPosition = null;
@@ -95,6 +111,7 @@ class _TripsPageState extends State<TripsPage> {
       _speedKmh = 0;
       _mapReady = false;
       _startedAt = DateTime.now();
+      _localTripIds.clear();
       setState(() {
         _tracking = true;
         _error = null;
@@ -103,44 +120,14 @@ class _TripsPageState extends State<TripsPage> {
       _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
       });
+      // Use medium accuracy for battery efficiency
       _subscription = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.best,
-          distanceFilter: 3,
+          accuracy: LocationAccuracy.medium,
+          timeInterval: 5000, // 5 seconds
+          distanceFilter: 10, // 10 meters
         ),
-      ).listen((position) {
-        if (!mounted) return;
-        setState(() {
-          _currentPosition = position;
-          _speedKmh = position.speed.isFinite && position.speed > 0
-              ? position.speed * 3.6
-              : 0;
-          if (_points.isEmpty) {
-            _points.add(position);
-            _originController.text = _formatCoordinates(position);
-          } else {
-            final previous = _points.last;
-            final segmentMeters = Geolocator.distanceBetween(
-              previous.latitude,
-              previous.longitude,
-              position.latitude,
-              position.longitude,
-            );
-            if (segmentMeters >= 3) {
-              _distanceMeters += segmentMeters;
-              _points.add(position);
-            }
-          }
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _mapReady && _tracking) {
-            _mapController.move(
-              LatLng(position.latitude, position.longitude),
-              15,
-            );
-          }
-        });
-      }, onError: (Object error) {
+      ).listen(_handlePosition, onError: (Object error) {
         if (!mounted) return;
         _elapsedTimer?.cancel();
         setState(() {
@@ -153,31 +140,98 @@ class _TripsPageState extends State<TripsPage> {
     }
   }
 
+  void _handlePosition(Position position) {
+    if (!mounted) return;
+
+    final now = DateTime.now();
+    final point = LatLng(position.latitude, position.longitude);
+
+    // "Whichever first" filter: emit if 5s OR 10m since last point
+    final timeDelta = now.difference(_lastPointTime).inSeconds;
+    final distanceDelta = _lastPoint == null
+        ? double.infinity
+        : Geolocator.distanceBetween(
+            _lastPoint!.latitude,
+            _lastPoint!.longitude,
+            point.latitude,
+            point.longitude,
+          );
+
+    final shouldEmit = timeDelta >= 5 || distanceDelta >= 10;
+
+    if (shouldEmit) {
+      setState(() {
+        _currentPosition = position;
+        _speedKmh = position.speed.isFinite && position.speed > 0
+            ? position.speed * 3.6
+            : 0;
+
+        if (_points.isEmpty || _points.last != position) {
+          _points.add(position);
+          if (_originController.text.isEmpty) {
+            _originController.text =
+                '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+          }
+        }
+
+        // Create GpsPoint for storage
+        final gpsPoint = GpsPoint(
+          latitude: point.latitude,
+          longitude: point.longitude,
+          altitude: position.altitude,
+          speedKmh: position.speed.isFinite ? position.speed * 3.6 : null,
+          heading: position.heading,
+          odometer: _currentOdometer,
+          timestamp: now,
+        );
+        _gpsPoints.add(gpsPoint);
+        _lastPointTime = now;
+        _lastPoint = point;
+      });
+    }
+  }
+
   Future<void> _stop() async {
     if (_saving) return;
     await _subscription?.cancel();
     _subscription = null;
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
+
+    // Add final position if available
     final current = _currentPosition;
-    if (current != null) {
-      if (_points.isEmpty) {
+    if (current != null && _startedAt != null) {
+      if (_points.isEmpty || _points.last != current) {
         _points.add(current);
-      } else {
-        final previous = _points.last;
-        final segmentMeters = Geolocator.distanceBetween(
-          previous.latitude,
-          previous.longitude,
-          current.latitude,
-          current.longitude,
-        );
-        if (segmentMeters > 1) {
-          _distanceMeters += segmentMeters;
-          _points.add(current);
+        // Also add to GPS points for storage
+        if (_gpsPoints.isEmpty || _gpsPoints.last.latitude != current.latitude) {
+          final gpsPoint = GpsPoint(
+            latitude: current.latitude,
+            longitude: current.longitude,
+            altitude: current.altitude,
+            speedKmh: current.speed.isFinite ? current.speed * 3.6 : null,
+            heading: current.heading,
+            odometer: _currentOdometer,
+            timestamp: DateTime.now(),
+          );
+          _gpsPoints.add(gpsPoint);
         }
       }
     }
-    if (_points.length < 2 || _distanceMeters < 10 || _startedAt == null) {
+
+    // Calculate distance from GPS points
+    if (_gpsPoints.length >= 2) {
+      for (int i = 1; i < _gpsPoints.length; i++) {
+        _distanceMeters += Geolocator.distanceBetween(
+          _gpsPoints[i - 1].latitude,
+          _gpsPoints[i - 1].longitude,
+          _gpsPoints[i].latitude,
+          _gpsPoints[i].longitude,
+        );
+      }
+    }
+
+    if (_gpsPoints.length < 2 || _distanceMeters < 10 || _startedAt == null) {
       setState(() {
         _tracking = false;
         _error =
@@ -185,28 +239,53 @@ class _TripsPageState extends State<TripsPage> {
       });
       return;
     }
+
+    final vehicle = widget.vehicles.firstWhere(
+      (v) => v.id == _activeVehicleId,
+      orElse: () => widget.vehicles.first,
+    );
+
     final trip = Trip(
       id: 'trip-${DateTime.now().millisecondsSinceEpoch}',
       vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
       startLocation: _originController.text.trim().isEmpty
-          ? _formatCoordinates(_points.first)
+          ? '${_gpsPoints.first.latitude.toStringAsFixed(6)}, ${_gpsPoints.first.longitude.toStringAsFixed(6)}'
           : _originController.text.trim(),
       destination: _destinationController.text.trim().isEmpty
-          ? _formatCoordinates(_points.last)
+          ? '${_gpsPoints.last.latitude.toStringAsFixed(6)}, ${_gpsPoints.last.longitude.toStringAsFixed(6)}'
           : _destinationController.text.trim(),
       startedAt: _startedAt!,
       endedAt: DateTime.now(),
       distanceKm: _distanceMeters / 1000.0,
-      notes: '${_points.length} GPS points recorded.',
+      startOdometerKm: _currentOdometer ?? vehicle.odometerKm,
+      endOdometerKm: _currentOdometer != null
+          ? _currentOdometer! + (_distanceMeters / 1000).round()
+          : null,
+      notes: '${_gpsPoints.length} GPS points recorded.',
+      clientId: 'trip-${DateTime.now().millisecondsSinceEpoch}',
     );
+
     setState(() => _saving = true);
+
     try {
+      // Save trip locally
       await widget.store.addTrip(trip);
+
+      // Save GPS points locally
+      final tripId = trip.id;
+      await widget.gpsStore.addPointsBatch(
+        tripId: tripId,
+        vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
+        points: _gpsPoints,
+      );
+
       widget.onChanged();
+
       if (!mounted) return;
       setState(() {
         _tracking = false;
         _points.clear();
+        _gpsPoints.clear();
         _currentPosition = null;
         _startedAt = null;
         _activeVehicleId = null;
@@ -217,7 +296,7 @@ class _TripsPageState extends State<TripsPage> {
         _error = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Trip saved to your history.')),
+        const SnackBar(content: Text('Trip saved with GPS points.')),
       );
     } catch (error) {
       if (mounted) {
@@ -252,37 +331,120 @@ class _TripsPageState extends State<TripsPage> {
   }
 
   Future<void> _showTripDetails(Trip trip) async {
-    final duration = trip.durationSeconds;
-    final averageSpeed = trip.averageSpeedKmh;
+    final List<GpsPoint>? points = await widget.gpsStore.getPointsForTrip(trip.id);
+    final hasTracks = points != null && points.length >= 2;
+
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Trip details'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${trip.startLocation} → ${trip.destination}'),
+                const SizedBox(height: 16),
+                _TripDetailRow(
+                    label: 'Started', value: _formatDateTime(trip.startedAt)),
+                _TripDetailRow(
+                    label: 'Ended', value: _formatDateTime(trip.endedAt)),
+                _TripDetailRow(
+                    label: 'Duration',
+                    value: _formatDuration(trip.durationSeconds)),
+                _TripDetailRow(
+                  label: 'Distance',
+                  value: '${trip.distanceKm.toStringAsFixed(2)} km',
+                ),
+                _TripDetailRow(
+                  label: 'Average speed',
+                  value: trip.averageSpeedKmh == null
+                      ? '—'
+                      : '${trip.averageSpeedKmh!.toStringAsFixed(1)} km/h',
+                ),
+                if (hasTracks)
+                  Text(
+                    'GPS: ${points!.length} points recorded',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (trip.notes.isNotEmpty)
+                  _TripDetailRow(label: 'Notes', value: trip.notes),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (hasTracks)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                _showPlayback(trip, points!);
+              },
+              icon: const Icon(Icons.play_circle),
+              label: const Text('View route'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showPlayback(Trip trip, List<GpsPoint> points) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Recording: ${trip.startLocation}'),
+        content: SizedBox(
+          height: 400,
+          width: double.maxFinite,
+          child: FlutterMap(
+            options: MapOptions(
+              initialCenter: LatLng(points.first.latitude, points.first.longitude),
+              initialZoom: 14,
+              maxZoom: 18,
+            ),
             children: [
-              Text('${trip.startLocation} → ${trip.destination}'),
-              const SizedBox(height: 16),
-              _TripDetailRow(
-                  label: 'Started', value: _formatDateTime(trip.startedAt)),
-              _TripDetailRow(
-                  label: 'Ended', value: _formatDateTime(trip.endedAt)),
-              _TripDetailRow(
-                  label: 'Duration', value: _formatDuration(duration)),
-              _TripDetailRow(
-                label: 'Distance',
-                value: '${trip.distanceKm.toStringAsFixed(2)} km',
+              TileLayer(
+                urlTemplate:
+                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'fuel_cost_and_maintenance_app',
               ),
-              _TripDetailRow(
-                label: 'Average speed',
-                value: averageSpeed == null
-                    ? '—'
-                    : '${averageSpeed.toStringAsFixed(1)} km/h',
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points:
+                        points.map((p) => LatLng(p.latitude, p.longitude)).toList(),
+                    strokeWidth: 4,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
               ),
-              if (trip.notes.isNotEmpty)
-                _TripDetailRow(label: 'Notes', value: trip.notes),
+              MarkerLayer(
+                markers: [
+                  // Start point
+                  Marker(
+                    point: LatLng(points.first.latitude, points.first.longitude),
+                    width: 32,
+                    height: 32,
+                    child: const Icon(Icons.trip_origin,
+                        color: Colors.green, size: 24),
+                  ),
+                  // End point
+                  Marker(
+                    point:
+                        LatLng(points.last.latitude, points.last.longitude),
+                    width: 32,
+                    height: 32,
+                    child: const Icon(Icons.flag,
+                        color: Colors.blue, size: 24),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

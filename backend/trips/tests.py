@@ -258,3 +258,112 @@ class TripAPITests(APITestCase):
         )
         response = self.client.get(reverse('trips:trip-list'))
         self.assertEqual(response.data['count'], 0)
+
+
+class GpsPointAPITests(APITestCase):
+    """Tests for GPS point batch ingestion endpoint."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username='gps-owner', password='test-pass-123')
+        self.vehicle = make_vehicle(
+            self.owner, name='Premio', license_plate='GPS1', odometer_km=10000
+        )
+        self.client.force_authenticate(user=self.owner)
+
+    def test_batch_upload_gps_points_creates_points(self):
+        from uuid import uuid4
+        trip = Trip.objects.create(
+            owner=self.owner,
+            vehicle=self.vehicle,
+            start_location='Kampala',
+            destination='Entebbe',
+            started_at=timezone.now(),
+            end_odometer_km=10050,
+            distance_km=Decimal('50.00'),
+        )
+        response = self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[trip.id]),
+            {
+                'points': [
+                    {'latitude': 0.345, 'longitude': 32.58},
+                    {'latitude': 0.346, 'longitude': 32.59},
+                ]
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['created_count'], 2)
+        from .models import GpsPoint
+        self.assertEqual(GpsPoint.objects.filter(trip=trip).count(), 2)
+
+    def test_batch_upload_rejects_invalid_latitude(self):
+        trip = Trip.objects.create(
+            owner=self.owner,
+            vehicle=self.vehicle,
+            start_location='Kampala',
+            destination='Entebbe',
+            started_at=timezone.now(),
+        )
+        response = self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[trip.id]),
+            {
+                'points': [
+                    {'latitude': 91.0, 'longitude': 32.58},  # Invalid
+                ]
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_batch_upload_rejects_invalid_longitude(self):
+        trip = Trip.objects.create(
+            owner=self.owner,
+            vehicle=self.vehicle,
+            start_location='Kampala',
+            started_at=timezone.now(),
+        )
+        response = self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[trip.id]),
+            {
+                'points': [
+                    {'latitude': 0.0, 'longitude': -200.0},  # Invalid
+                ]
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_batch_upload_requires_list(self):
+        trip = Trip.objects.create(
+            owner=self.owner,
+            vehicle=self.vehicle,
+            start_location='Kampala',
+            started_at=timezone.now(),
+        )
+        response = self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[trip.id]),
+            {'points': 'not-a-list'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_gps_point_inherits_vehicle_from_trip(self):
+        from .models import GpsPoint
+        trip = Trip.objects.create(
+            owner=self.owner,
+            vehicle=self.vehicle,
+            start_location='Kampala',
+            started_at=timezone.now(),
+        )
+        response = self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[trip.id]),
+            {
+                'points': [
+                    {'latitude': 0.0, 'longitude': 0.0},
+                ]
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        point = GpsPoint.objects.first()
+        self.assertEqual(point.vehicle.id, self.vehicle.id)

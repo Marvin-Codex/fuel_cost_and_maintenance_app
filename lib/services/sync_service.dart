@@ -1,8 +1,10 @@
 import '../models/fuel_record.dart';
+import '../models/gps_point.dart';
 import '../models/maintenance_record.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
 import '../services/local_fuel_store.dart';
+import '../services/local_gps_store.dart';
 import '../services/local_maintenance_store.dart';
 import '../services/local_trip_store.dart';
 import '../services/local_vehicle_store.dart';
@@ -22,6 +24,7 @@ class SyncService {
     required LocalVehicleStore vehicleStore,
     required LocalFuelStore fuelStore,
     required LocalTripStore tripStore,
+    required LocalGpsStore gpsStore,
     required LocalMaintenanceStore maintenanceStore,
   }) async {
     final token = await api.getToken();
@@ -154,6 +157,34 @@ class SyncService {
           if (created != null) {
             _syncedTripIds.add(trip.id);
           }
+        }
+      }
+    } catch (_) {
+      // Retry on next sync.
+    }
+
+    // Sync GPS points for trips with 'trip-' prefix (local trips not yet on server).
+    try {
+      final localTripIds = <String, String>{}; // localId -> serverId mapping
+      // First, try to match local trips with server trips via syncedTripIds
+      // (This assumes trips were already synced; if not, GPS points can still be stored locally)
+      final trips = tripStore.trips;
+      for (final trip in trips) {
+        if (!trip.id.startsWith('trip-')) continue; // Only local trips
+
+        final points = await gpsStore.getPointsForTrip(trip.id);
+        if (points.isEmpty) continue;
+
+        // Try to upload GPS points using the local trip ID; the backend may accept it
+        // or store them pending the trip's creation on the server.
+        final result = await api.uploadGpsPoints(
+          tripId: trip.id,
+          vehicleId: trip.vehicleId,
+          points: points.map((p) => p.toJson()).toList(),
+        );
+
+        if (result?['success'] == true && (result['created_count'] as int?) > 0) {
+          // Points uploaded
         }
       }
     } catch (_) {

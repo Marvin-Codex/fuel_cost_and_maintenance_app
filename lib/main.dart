@@ -12,6 +12,7 @@ import 'screens/trips_page.dart';
 import 'services/access.dart';
 import 'services/api_service.dart';
 import 'services/local_fuel_store.dart';
+import 'services/local_gps_store.dart';
 import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
@@ -87,6 +88,7 @@ class _DashboardPageState extends State<DashboardPage> {
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
   late final LocalTripStore _tripStore = LocalTripStore(_appDatabase);
+  late final LocalGpsStore _gpsStore = LocalGpsStore(_appDatabase);
   late final LocalMaintenanceStore _maintenanceStore =
       LocalMaintenanceStore(_appDatabase);
 
@@ -222,6 +224,7 @@ class _DashboardPageState extends State<DashboardPage> {
         vehicleStore: _vehicleStore,
         fuelStore: _fuelStore,
         tripStore: _tripStore,
+        gpsStore: _gpsStore,
         maintenanceStore: _maintenanceStore,
       );
       unawaited(_restoreRemotePreferences());
@@ -1319,6 +1322,7 @@ class _DashboardPageState extends State<DashboardPage> {
       PlanTripPage(api: _api),
       TripsPage(
         store: _tripStore,
+        gpsStore: _gpsStore,
         vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         access: _access,

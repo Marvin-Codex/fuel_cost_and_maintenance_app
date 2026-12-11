@@ -309,6 +309,30 @@ class ApiService {
     return _create('/api/v1/trips/', body);
   }
 
+  /// Batch upload GPS points for a completed trip.
+  /// 
+  /// [tripId] is the server-side trip UUID (if available) or local client ID.
+  /// [points] list of GpsPoint objects (converted via toJson()).
+  /// 
+  /// Returns a map with 'created_count' and optional 'errors' on success.
+  Future<Map<String, dynamic>?> uploadGpsPoints({
+    required String tripId,
+    required List<Map<String, dynamic>> points,
+  }) async {
+    final res = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/trips/$tripId/gps-points/batch/'),
+        headers: headers,
+        body: jsonEncode({'points': points}),
+      ),
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final data = jsonDecode(res.body);
+      if (data is Map<String, dynamic>) return data;
+    }
+    return null;
+  }
+
   Future<Map<String, dynamic>?> fetchLatestTelemetry(String vehicleId) async {
     return _getObject('/api/v1/telemetry/latest/', {'vehicle': vehicleId});
   }
