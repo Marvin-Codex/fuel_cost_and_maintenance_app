@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/app_theme.dart';
 import '../models/vehicle.dart';
 import '../services/access.dart';
 import '../services/api_service.dart';
@@ -243,6 +244,20 @@ class _TelemetryPageState extends State<TelemetryPage> {
     return number == null ? 'Unavailable' : number.toStringAsFixed(2);
   }
 
+  double _getFuelLevel(List<Map<String, dynamic>> readings) {
+    for (final reading in readings) {
+      final code = reading['code']?.toString().toLowerCase() ?? '';
+      if (code == 'fuel_level' || code == 'fuel' || code == 'fuel_tank_level') {
+        final value = reading['value'];
+        final numValue = value is num ? value.toDouble() : double.tryParse('$value');
+        if (numValue != null) {
+          return numValue.clamp(0.0, 1.0);
+        }
+      }
+    }
+    return 0.0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final vehicle = widget.vehicle;
@@ -275,43 +290,84 @@ class _TelemetryPageState extends State<TelemetryPage> {
         if (vehicle == null)
           const Text('Add or select a vehicle to continue.')
         else ...[
-          Card(
-            child: ListTile(
-              leading: Icon(
-                connectionStatus == 'online'
-                    ? Icons.sensors
-                    : Icons.sensors_off_outlined,
-              ),
-              title: Text(switch (connectionStatus) {
-                'online' => 'Gateway online',
-                'awaiting_data' => 'Gateway registered, awaiting first data',
-                'disconnected' => 'Gateway offline',
-                _ => 'No gateway paired',
-              }),
-              subtitle: Text(
-                'Last contact: ${_formatTime(_latest?['device']?['last_seen_at'])}',
-              ),
-              trailing: IconButton(
-                tooltip: 'Refresh telemetry',
-                onPressed: _loading
-                    ? null
-                    : () => unawaited(_load(includeHistory: true)),
-                icon: _loading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh),
-              ),
-            ),
-          ),
+          AppCard(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    connectionStatus == 'online'
+                        ? Icons.sensors
+                        : Icons.sensors_off_outlined,
+                  ),
+                  title: Text(switch (connectionStatus) {
+                    'online' => 'Gateway online',
+                    'awaiting_data' => 'Gateway registered, awaiting first data',
+                    'disconnected' => 'Gateway offline',
+                    _ => 'No gateway paired',
+                  }),
+                  subtitle: Text(
+                    'Last contact: ${_formatTime(_latest?['device']?['last_seen_at'])}',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Refresh telemetry',
+                    onPressed: _loading
+                        ? null
+                        : () => unawaited(_load(includeHistory: true)),
+                    icon: _loading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh),
+                  ),
+                ),
+                // Fuel level gauge
+                if (readings.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GaugeRing(
+                            value: _getFuelLevel(readings),
+                            centerText: '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
+                            size: 64,
+                            color: _getFuelLevel(readings) > 0.2
+                                ? AppColors.ok
+                                : AppColors.warn,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Fuel Level',
+                                  style: Theme.of(context).textTheme.labelLarge),
+                              Text(
+                                '${_getFuelLevel(readings) * 100}%',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall
+                                    ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: tabularFigures,
+                                        color: _getFuelLevel(readings) > 0.2
+                                            ? AppColors.ok
+                                            : AppColors.warn),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
           if (_error != null)
             Text(_error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           const SizedBox(height: 8),
-          Text('Latest readings',
-              style: Theme.of(context).textTheme.titleMedium),
+          SectionHeader('Latest readings'),
           if (readings.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -321,7 +377,7 @@ class _TelemetryPageState extends State<TelemetryPage> {
             )
           else
             for (final reading in readings)
-              Card(
+              AppCard(
                 child: ListTile(
                   title: Text((reading['label'] ?? reading['code']).toString()),
                   subtitle: Text(
@@ -337,8 +393,7 @@ class _TelemetryPageState extends State<TelemetryPage> {
           Row(
             children: [
               Expanded(
-                child: Text('Reading history',
-                    style: Theme.of(context).textTheme.titleMedium),
+                child: SectionHeader('Reading history'),
               ),
               DropdownButton<String>(
                 value: _periodLabel,
@@ -376,7 +431,7 @@ class _TelemetryPageState extends State<TelemetryPage> {
           const SizedBox(height: 12),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: const Text('Supported signal codes'),
+            title: const SectionHeader('Supported signal codes'),
             children: [
               for (final signal in supportedSignals)
                 ListTile(
@@ -391,13 +446,14 @@ class _TelemetryPageState extends State<TelemetryPage> {
           ),
           if (widget.access.can(Permission.telemetryManage)) ...[
             const SizedBox(height: 8),
+            SectionHeader('Gateway management'),
             FilledButton.icon(
               onPressed: _registering ? null : _registerDevice,
               icon: const Icon(Icons.add_link),
               label: Text(_registering ? 'Registering…' : 'Register gateway'),
             ),
             for (final device in activeDevices)
-              Card(
+              AppCard(
                 child: ListTile(
                   title: Text((device['name'] ?? 'Gateway').toString()),
                   subtitle: Text(

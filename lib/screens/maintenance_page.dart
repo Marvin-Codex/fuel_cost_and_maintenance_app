@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_theme.dart';
 import '../models/maintenance_record.dart';
 import '../models/vehicle.dart';
 import '../services/access.dart';
@@ -223,8 +224,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         const SizedBox(height: 4),
         const Text('Track service history and upcoming reminders.'),
         const SizedBox(height: 12),
-        Text('Upcoming reminders',
-            style: Theme.of(context).textTheme.titleMedium),
+        SectionHeader('Upcoming reminders'),
         if (_loadingReminders)
           const LinearProgressIndicator()
         else if (_reminderError != null)
@@ -237,7 +237,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
           )
         else
           for (final reminder in _reminders)
-            Card(
+            AppCard(
               child: ListTile(
                 leading: Icon(
                   (reminder['computed_status'] ?? reminder['status']) ==
@@ -276,6 +276,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         const SizedBox(height: 16),
         Text('Service history', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
+        SectionHeader('Service history'),
         DropdownButtonFormField<String>(
           value:
               widget.vehicles.any((vehicle) => vehicle.id == _vehicleFilterId)
@@ -318,7 +319,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
               : 'No service records match these filters.')
         else
           for (final record in records)
-            Card(
+            AppCard(
               child: ListTile(
                 leading: const Icon(Icons.build),
                 title: Text(record.serviceType),

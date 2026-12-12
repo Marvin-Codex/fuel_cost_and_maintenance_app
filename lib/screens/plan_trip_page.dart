@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../core/app_theme.dart';
 import '../services/api_service.dart';
 
 class PlanTripPage extends StatefulWidget {
@@ -209,83 +210,77 @@ class _PlanTripPageState extends State<PlanTripPage> {
         const SizedBox(height: 4),
         const Text('Compare routes and pick the best one.'),
         const SizedBox(height: 12),
-        TextField(
-          controller: _originController,
-          onChanged: (value) => setState(() {
-            _origin = _parse(value);
-            _routes = const [];
-          }),
-          decoration: InputDecoration(
-            labelText: 'Origin (lat, lon)',
-            hintText: 'Choose on map or enter coordinates',
-            suffixIcon: IconButton(
-              tooltip: 'Use current location as origin',
-              onPressed: _locatingOrigin
-                  ? null
-                  : () => _useCurrentLocation(origin: true),
-              icon: _locatingOrigin
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _destinationController,
-          onChanged: (value) => setState(() {
-            _destination = _parse(value);
-            _routes = const [];
-          }),
-          decoration: InputDecoration(
-            labelText: 'Destination (lat, lon)',
-            hintText: 'Choose on map or enter coordinates',
-            suffixIcon: IconButton(
-              tooltip: 'Use current location as destination',
-              onPressed: _locatingDestination
-                  ? null
-                  : () => _useCurrentLocation(origin: false),
-              icon: _locatingDestination
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-            ),
-          ),
-        ),
+        SectionHeader('Origin', action: IconButton(
+          tooltip: 'Use current location as origin',
+          onPressed: _locatingOrigin
+              ? null
+              : () => _useCurrentLocation(origin: true),
+          icon: _locatingOrigin
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.my_location),
+        )),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _consumptionController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration:
-                    const InputDecoration(labelText: 'Consumption (L/100 km)'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _priceController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Fuel price (/L)'),
-              ),
-            ),
-          ],
+        TextField(
+          controller: _consumptionController,
+          keyboardType:
+              const TextInputType.numberWithOptions(decimal: true),
+          decoration:
+              const InputDecoration(labelText: 'Consumption (L/100 km)'),
         ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-            onPressed: _loading ? null : _plan,
-            icon: const Icon(Icons.route_outlined),
-            label: Text(_loading ? 'Planning…' : 'Plan route')),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: TextField(
+          controller: _priceController,
+          keyboardType:
+              const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Fuel price (/L)'),
+        ),
+      ),
+    ],
+  ),
+  const SizedBox(height: 12),
+  SectionHeader('Destination', action: IconButton(
+    tooltip: 'Use current location as destination',
+    onPressed: _locatingDestination
+        ? null
+        : () => _useCurrentLocation(origin: false),
+    icon: _locatingDestination
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.my_location),
+  )),
+  TextField(
+    controller: _destinationController,
+    onChanged: (value) => setState(() {
+      _destination = _parse(value);
+      _routes = const [];
+    }),
+    decoration: InputDecoration(
+      labelText: 'Destination (lat, lon)',
+      hintText: 'Choose on map or enter coordinates',
+      suffixIcon: IconButton(
+        tooltip: 'Use current location as destination',
+        onPressed: _locatingDestination
+            ? null
+            : () => _useCurrentLocation(origin: false),
+        icon: _locatingDestination
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.my_location),
+      ),
+    ),
+  ),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(_error!, style: const TextStyle(color: Colors.red))
@@ -369,10 +364,10 @@ class _PlanTripPageState extends State<PlanTripPage> {
         ),
         if (_routes.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text('Alternatives', style: Theme.of(context).textTheme.titleMedium),
+          SectionHeader('Alternatives'),
           const SizedBox(height: 8),
           for (int i = 0; i < _routes.length; i++)
-            Card(
+            AppCard(
               color: i == _selectedIndex ? const Color(0xFFE6F2F0) : null,
               child: ListTile(
                 onTap: () => setState(() => _selectedIndex = i),

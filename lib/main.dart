@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'core/app_theme.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
+import 'models/maintenance_record.dart';
+import 'models/trip.dart';
 import 'models/vehicle.dart';
 import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
@@ -46,11 +49,9 @@ class FuelMaintenanceApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Fuel and Maintenance',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0C5B55)),
-          scaffoldBackgroundColor: const Color(0xFFF4F7F5),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.system,
         home: const DashboardPage(),
       );
 }
@@ -339,21 +340,21 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.route_outlined),
-              title: const Text('Plan trip'),
-              selected: _selectedIndex == 3,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                setState(() => _selectedIndex = 3);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.alt_route_outlined),
-              title: const Text('Trips'),
+              leading: const Icon(Icons.build_outlined),
+              title: const Text('Maintenance'),
               selected: _selectedIndex == 4,
               onTap: () {
                 Navigator.pop(sheetContext);
                 setState(() => _selectedIndex = 4);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.route_outlined),
+              title: const Text('Plan trip'),
+              selected: _selectedIndex == 5,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                setState(() => _selectedIndex = 5);
               },
             ),
             ListTile(
@@ -1269,6 +1270,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final activeVehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final pages = [
+      // 0: Overview (Dashboard)
       _DashboardContent(
         vehicleCount: activeVehicles.length,
         fuelCount: _fuelStore.records
@@ -1292,6 +1294,7 @@ class _DashboardPageState extends State<DashboardPage> {
         loading: _dashboardLoading,
         error: _dashboardError,
       ),
+      // 1: Vehicles
       _VehiclesContent(
         vehicles: _vehicleStore.vehicles,
         fuelPricePerLitre: _fuelPricePerLitre,
@@ -1311,15 +1314,16 @@ class _DashboardPageState extends State<DashboardPage> {
             ? _confirmPermanentVehicleDelete
             : null,
       ),
-      _FuelContent(
-        records: _fuelStore.records,
+      // 2: Fuel
+      _FuelPage(
+        store: _fuelStore,
         vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
         access: _access,
         onAdd: _access.canLogFuel ? _showAddFuelDialog : null,
       ),
-      PlanTripPage(api: _api),
+      // 3: Trips
       TripsPage(
         store: _tripStore,
         gpsStore: _gpsStore,
@@ -1328,6 +1332,7 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         onChanged: () => setState(() {}),
       ),
+      // 4: More - Maintenance
       MaintenancePage(
         store: _maintenanceStore,
         vehicles: activeVehicles,
@@ -1336,6 +1341,9 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         onChanged: () => setState(() {}),
       ),
+      // 5: More - Plan trip
+      PlanTripPage(api: _api),
+      // 6: More - Telemetry
       TelemetryPage(
         api: _api,
         vehicle: _vehicleStore.vehicles
@@ -1368,12 +1376,14 @@ class _DashboardPageState extends State<DashboardPage> {
           IconButton(
               tooltip: 'Sync',
               onPressed: _syncing ? null : _syncNow,
-              icon: _syncing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.sync_outlined)),
+              icon: SyncPill(
+                state: _syncing
+                    ? SyncState.syncing
+                    : _hasSession
+                        ? SyncState.synced
+                        : SyncState.offline,
+              ),
+            ),
           IconButton(
             tooltip: _hasSession ? 'Sign out' : 'Sign in',
             onPressed: _showAccountDialog,
@@ -1411,6 +1421,16 @@ class _DashboardPageState extends State<DashboardPage> {
                   label: 'Vehicles',
                   icon: Icons.directions_car_outlined,
                 ),
+                _buildNavDestination(
+                  pageIndex: 2,
+                  label: 'Fuel',
+                  icon: Icons.local_gas_station_outlined,
+                ),
+                _buildNavDestination(
+                  pageIndex: 3,
+                  label: 'Trips',
+                  icon: Icons.alt_route_outlined,
+                ),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1419,7 +1439,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         width: 42,
                         height: 42,
                         child: IconButton.filledTonal(
-                          tooltip: 'More destinations',
+                          tooltip: 'More',
                           onPressed: _showMoreDestinations,
                           icon: const Icon(Icons.more_horiz),
                           padding: EdgeInsets.zero,
@@ -1428,16 +1448,6 @@ class _DashboardPageState extends State<DashboardPage> {
                       const Text('More', style: TextStyle(fontSize: 12)),
                     ],
                   ),
-                ),
-                _buildNavDestination(
-                  pageIndex: 2,
-                  label: 'Fuel',
-                  icon: Icons.local_gas_station_outlined,
-                ),
-                _buildNavDestination(
-                  pageIndex: 5,
-                  label: 'Maintenance',
-                  icon: Icons.build_outlined,
                 ),
               ],
             ),
@@ -1463,10 +1473,481 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-/// Disposes controllers when the dialog is really unmounted (after its exit
-/// animation), not when showDialog's future completes.
-class _OwnsControllers extends StatefulWidget {
-  const _OwnsControllers({required this.controllers, required this.child});
+  }
+}
+
+/// Dashboard overview tab content
+class _DashboardContent extends StatelessWidget {
+  const _DashboardContent({
+    required this.vehicleCount,
+    required this.fuelCount,
+    required this.totalFuelCost,
+    required this.averageFuelCostPerLitre,
+    required this.currency,
+    required this.userName,
+    required this.vehicles,
+    required this.selectedVehicleId,
+    required this.onVehicleSelected,
+    this.summary,
+    this.reminders,
+    this.loading,
+    this.error,
+  });
+
+  final int vehicleCount;
+  final int fuelCount;
+  final double totalFuelCost;
+  final double? averageFuelCostPerLitre;
+  final String currency;
+  final String? userName;
+  final List<Vehicle> vehicles;
+  final String? selectedVehicleId;
+  final void Function(String) onVehicleSelected;
+  final Map<String, dynamic>? summary;
+  final List<Map<String, dynamic>>? reminders;
+  final bool? loading;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          HeroCard(
+            eyebrow: 'Fuel cost this month',
+            title: '${currency} ${totalFuelCost.toStringAsFixed(2)}',
+            caption: '$vehicleCount vehicle${vehicleCount == 1 ? '' : 's'} tracked',
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: StatTile(
+                  label: 'Total Fuel',
+                  value: fuelCount.toString(),
+                  icon: Icons.local_gas_station,
+                  tint: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              Expanded(
+                child: StatTile(
+                  label: 'Avg Cost/L',
+                  value: averageFuelCostPerLitre != null
+                      ? '${currency} ${averageFuelCostPerLitre!.toStringAsFixed(2)}'
+                      : '—',
+                  icon: Icons.attach_money,
+                  tint: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (reminders != null && reminders!.isNotEmpty) ...[
+            SectionHeader('Upcoming Maintenance'),
+            for (final reminder in reminders!.take(3))
+              AppCard(
+                child: ListTile(
+                  leading: Icon(
+                    (reminder['computed_status'] ?? reminder['status']) == 'overdue'
+                        ? Icons.warning_amber_outlined
+                        : Icons.event_note_outlined,
+                    color: (reminder['computed_status'] ?? reminder['status']) == 'overdue'
+                        ? AppColors.warn
+                        : null,
+                  ),
+                  title: Text((reminder['service_type'] ?? 'Service').toString()),
+                  subtitle: Text(_reminderDetail(reminder)),
+                  trailing: IconButton(
+                    tooltip: 'Mark complete',
+                    onPressed: () {},
+                    icon: const Icon(Icons.check_circle_outline),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+          ],
+          if (summary != null) ...[
+            SectionHeader('Summary'),
+            Row(
+              children: [
+                Expanded(
+                  child: StatTile(
+                    label: 'Distance',
+                    value: '${summary!['distance_km']?.toStringAsFixed(1) ?? 0} km',
+                    icon: Icons.route,
+                  ),
+                ),
+                Expanded(
+                  child: StatTile(
+                    label: 'Fuel Cost',
+                    value: '${currency} ${summary!['fuel_cost']?.toStringAsFixed(2) ?? 0}',
+                    icon: Icons.attach_money,
+                  ),
+                ),
+                Expanded(
+                  child: StatTile(
+                    label: 'Trips',
+                    value: summary!['trip_count']?.toString() ?? '0',
+                    icon: Icons.alt_route,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          SectionHeader('Vehicles', action: TextButton(
+            onPressed: () {},
+            child: const Text('Manage'),
+          )),
+          if (vehicles.isEmpty)
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 48),
+                  const Icon(Icons.directions_car_outlined, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text('No vehicles yet', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  const Text('Add a vehicle to start tracking.'),
+                ],
+              )
+          else
+            Column(
+              children: [
+                for (final vehicle in vehicles)
+                  _VehicleItemTile(
+                    vehicle: vehicle,
+                    isSelected: vehicle.id == selectedVehicleId,
+                    onTap: () => onVehicleSelected(vehicle.id),
+                    onEdit: null,
+                    onDeactivate: null,
+                    onReactivate: null,
+                    onPermanentDelete: null,
+                    access: Access.offlineLocal(),
+                  ),
+              ],
+            ),
+        ],
+      );
+  }
+
+  String _reminderDetail(Map<String, dynamic> reminder) {
+    final status = (reminder['computed_status'] ?? reminder['status'] ?? 'upcoming')
+        .toString()
+        .replaceAll('_', ' ');
+    final km = reminder['km_remaining'];
+    final dueDate = reminder['due_date'];
+    final due = km != null ? '$km km remaining' : 'Due ${dueDate ?? 'soon'}';
+    return '$status • $due';
+  }
+}
+
+};
+      );
+    }
+  }
+
+  /// Simple fuel record item tile for the Fuel tab
+  class _FuelRecordItemTile extends StatelessWidget {
+    const _FuelRecordItemTile({
+      required this.record,
+      required this.currency,
+    });
+
+    final FuelRecord record;
+    final String currency;
+
+    @override
+    Widget build(BuildContext context) => AppCard(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(Icons.local_gas_station,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer),
+            ),
+            title: Text('${record.litres.toStringAsFixed(1)} L'),
+            subtitle: Text(
+                '${_formatCurrency(record.cost, currency)} • ${record.odometer.toStringAsFixed(0)} km'),
+            trailing: Text(
+              '${record.costPerLitre.toStringAsFixed(2)} $currency/L',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+        );
+
+    String _formatCurrency(double value, String currency) {
+      final formatted = value.toStringAsFixed(2);
+      return '$currency $formatted';
+    }
+  }
+
+  /// Vehicles tab content (inline in main.dart)
+class _VehiclesContent extends StatelessWidget {
+  const _VehiclesContent({
+    required this.vehicles,
+    required this.selectedVehicleId,
+    required this.access,
+    this.onAddVehicle,
+    this.onEditVehicle,
+    this.onDeactivateVehicle,
+    this.onReactivateVehicle,
+    this.onPermanentDeleteVehicle,
+  });
+
+  final List<Vehicle> vehicles;
+  final String? selectedVehicleId;
+  final Access access;
+  final VoidCallback? onAddVehicle;
+  final void Function(Vehicle)? onEditVehicle;
+  final void Function(Vehicle)? onDeactivateVehicle;
+  final void Function(Vehicle)? onReactivateVehicle;
+  final void Function(Vehicle)? onPermanentDeleteVehicle;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Vehicles',
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text('Manage your vehicles and track their details.'),
+          const SizedBox(height: 12),
+          SectionHeader('Vehicles'),
+          if (vehicles.isEmpty)
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 48),
+                  const Icon(Icons.directions_car_outlined,
+                      size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text('No vehicles yet',
+                      style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  const Text('Add a vehicle to start tracking.'),
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: onAddVehicle,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add vehicle'),
+                  ),
+                ],
+              )
+          else
+            Column(
+              children: [
+                for (final vehicle in vehicles)
+                  _VehicleItemTile(
+                    vehicle: vehicle,
+                    isSelected: vehicle.id == selectedVehicleId,
+                    onTap: () {
+                      // Selection handled by parent
+                    },
+                    onEdit: onEditVehicle,
+                    onDeactivate: onDeactivateVehicle,
+                    onReactivate: onReactivateVehicle,
+                    onPermanentDelete: onPermanentDeleteVehicle,
+                    access: access,
+                  ),
+                const SizedBox(height: 12),
+                if (onAddVehicle != null)
+                  FilledButton.icon(
+                    onPressed: onAddVehicle,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add vehicle'),
+                  ),
+              ],
+            ),
+        ],
+      );
+}
+
+/// Fuel tab content
+class _FuelPage extends StatelessWidget {
+  const _FuelPage({
+    required this.store,
+    required this.vehicles,
+    required this.selectedVehicleId,
+    required this.currency,
+    required this.access,
+    this.onAdd,
+  });
+
+  final LocalFuelStore store;
+  final List<Vehicle> vehicles;
+  final String? selectedVehicleId;
+  final String currency;
+  final Access access;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Fuel',
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text('Log fuel purchases and track consumption.'),
+          const SizedBox(height: 12),
+          SectionHeader('Fuel Records'),
+          if (store.records.isEmpty)
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 48),
+                  const Icon(Icons.local_gas_station_outlined,
+                      size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text('No fuel records yet',
+                      style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  const Text('Add a fuel purchase to start tracking.'),
+                  const SizedBox(height: 24),
+                  if (onAdd != null)
+                    FilledButton.icon(
+                      onPressed: onAdd,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Log fuel'),
+                    ),
+                ],
+              )
+          else
+            Column(
+              children: [
+                for (final record in store.records)
+                  _FuelRecordItemTile(record: record, currency: currency),
+                const SizedBox(height: 12),
+                if (onAdd != null)
+                  FilledButton.icon(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Log fuel'),
+                  ),
+              ],
+            ),
+        ],
+      );
+      );
+    }
+  }
+
+  /// Simple vehicle item tile for the Vehicles tab
+  class _VehicleItemTile extends StatelessWidget {
+    const _VehicleItemTile({
+      required this.vehicle,
+      required this.isSelected,
+      required this.onTap,
+      required this.onEdit,
+      required this.onDeactivate,
+      required this.onReactivate,
+      required this.onPermanentDelete,
+      required this.access,
+    });
+
+    final Vehicle vehicle;
+    final bool isSelected;
+    final VoidCallback onTap;
+    final void Function(Vehicle)? onEdit;
+    final void Function(Vehicle)? onDeactivate;
+    final void Function(Vehicle)? onReactivate;
+    final void Function(Vehicle)? onPermanentDelete;
+    final Access access;
+
+    @override
+    Widget build(BuildContext context) => AppCard(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(Icons.directions_car,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer),
+            ),
+            title: Text(vehicle.name),
+            subtitle: Text(
+                '${vehicle.manufacturer} ${vehicle.model} (${vehicle.year})'),
+            trailing: PopupMenuButton<String>(
+              onSelected: (value) {
+                switch (value) {
+                  case 'edit':
+                    onEdit?.call(vehicle);
+                    break;
+                  case 'deactivate':
+                    onDeactivate?.call(vehicle);
+                    break;
+                  case 'reactivate':
+                    onReactivate?.call(vehicle);
+                    break;
+                  case 'delete':
+                    onPermanentDelete?.call(vehicle);
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                if (onEdit != null)
+                  const PopupMenuItem(
+                      value: 'edit', child: Text('Edit')),
+                if (vehicle.isActive && onDeactivate != null)
+                  const PopupMenuItem(
+                      value: 'deactivate', child: Text('Deactivate')),
+                if (!vehicle.isActive && onReactivate != null)
+                  const PopupMenuItem(
+                      value: 'reactivate', child: Text('Reactivate')),
+                if (onPermanentDelete != null)
+                  const PopupMenuItem(
+                      value: 'delete', child: Text('Delete')),
+              ],
+            ),
+          ),
+        );
+  }
+
+  /// Simple fuel record item tile for the Fuel tab
+  class _FuelRecordItemTile extends StatelessWidget {
+    const _FuelRecordItemTile({
+      required this.record,
+      required this.currency,
+    });
+
+    final FuelRecord record;
+    final String currency;
+
+    @override
+    Widget build(BuildContext context) => Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(Icons.local_gas_station,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer),
+            ),
+            title: Text('${record.litres.toStringAsFixed(1)} L'),
+            subtitle: Text(
+                '${_formatCurrency(record.cost, currency)} • ${record.odometer.toStringAsFixed(0)} km'),
+            trailing: Text(
+              '${record.costPerLitre.toStringAsFixed(2)} $currency/L',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+        );
+
+    String _formatCurrency(double value, String currency) {
+      final formatted = value.toStringAsFixed(2);
+      return '$currency $formatted';
+    }
+  }
   final List<TextEditingController> controllers;
   final Widget child;
 

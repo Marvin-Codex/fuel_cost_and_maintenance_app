@@ -1,0 +1,718 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../core/app_theme.dart';
+import '../models/gps_point.dart';
+import '../models/trip.dart';
+import '../models/vehicle.dart';
+import '../services/access.dart';
+import '../services/local_gps_store.dart';
+import '../services/local_trip_store.dart';
+
+class TripsPage extends StatefulWidget {
+  const TripsPage({
+    super.key,
+    required this.store,
+    required this.gpsStore,
+    required this.vehicles,
+    this.selectedVehicleId,
+    required this.access,
+    required this.onChanged,
+  });
+
+  final LocalTripStore store;
+  final LocalGpsStore gpsStore;
+  final List<Vehicle> vehicles;
+  final String? selectedVehicleId;
+  final Access access;
+  final VoidCallback onChanged;
+
+  @override
+  State<TripsPage> createState() => _TripsPageState();
+}
+
+class _TripsPageState extends State<TripsPage> {
+  bool _tracking = false;
+  bool _saving = false;
+  String? _error;
+  final List<Position> _points = [];
+  final TextEditingController _originController = TextEditingController();
+  final TextEditingController _destinationController = TextEditingController();
+  DateTime? _startedAt;
+  String? _activeVehicleId;
+  StreamSubscription<Position>? _subscription;
+  Timer? _elapsedTimer;
+  Position? _currentPosition;
+  double _distanceMeters = 0;
+  double _speedKmh = 0;
+  bool _mapReady = false;
+  final MapController _mapController = MapController();
+  String _historyRange = '30';
+
+  final Set<String> _localTripIds = {};
+
+  // In-memory buffer of GpsPoints captured during this session
+  final List<GpsPoint> _gpsPoints = [];
+  int? _currentOdometer;
+
+  DateTime _lastPointTime = DateTime.fromMillisecondsSinceEpoch(0);
+  LatLng? _lastPoint;
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _elapsedTimer?.cancel();
+    _originController.dispose();
+    _destinationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    if (!widget.access.canRecordTrip) {
+      setState(() => _error = 'Your role cannot record trips.');
+      return;
+    }
+    if (widget.vehicles.isEmpty) {
+      setState(() => _error = 'Add a vehicle before recording a trip.');
+      return;
+    }
+    final selectedVehicles = widget.vehicles
+        .where((vehicle) => vehicle.id == widget.selectedVehicleId);
+    _activeVehicleId = selectedVehicles.isEmpty
+        ? widget.vehicles.first.id
+        : selectedVehicles.first.id;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        setState(() => _error = 'Turn on location services to record a trip.');
+        return;
+      }
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        setState(
+          () => _error =
+              'Location permission is required to record a trip.',
+        );
+        return;
+      }
+      // Clear state
+      _points.clear();
+      _gpsPoints.clear(); // Clear local GpsPoint objects
+      _originController.clear();
+      _destinationController.clear();
+      _currentPosition = null;
+      _distanceMeters = 0;
+      _speedKmh = 0;
+      _mapReady = false;
+      _startedAt = DateTime.now();
+      _localTripIds.clear();
+      setState(() {
+        _tracking = true;
+        _error = null;
+      });
+      _elapsedTimer?.cancel();
+      _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+      // Use medium accuracy for battery efficiency
+      _subscription = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeInterval: 5000, // 5 seconds
+          distanceFilter: 10, // 10 meters
+        ),
+      ).listen(_handlePosition, onError: (Object error) {
+        if (!mounted) return;
+        _elapsedTimer?.cancel();
+        setState(() {
+          _tracking = false;
+          _error = 'Location tracking stopped: $error';
+        });
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not start tracking: $e');
+    }
+  }
+
+  void _handlePosition(Position position) {
+    if (!mounted) return;
+
+    final now = DateTime.now();
+    final point = LatLng(position.latitude, position.longitude);
+
+    // "Whichever first" filter: emit if 5s OR 10m since last point
+    final timeDelta = now.difference(_lastPointTime).inSeconds;
+    final distanceDelta = _lastPoint == null
+        ? double.infinity
+        : Geolocator.distanceBetween(
+            _lastPoint!.latitude,
+            _lastPoint!.longitude,
+            point.latitude,
+            point.longitude,
+          );
+
+    final shouldEmit = timeDelta >= 5 || distanceDelta >= 10;
+
+    if (shouldEmit) {
+      setState(() {
+        _currentPosition = position;
+        _speedKmh = position.speed.isFinite && position.speed > 0
+            ? position.speed * 3.6
+            : 0;
+
+        if (_points.isEmpty || _points.last != position) {
+          _points.add(position);
+          if (_originController.text.isEmpty) {
+            _originController.text =
+                '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+          }
+        }
+
+        // Create GpsPoint for storage
+        final gpsPoint = GpsPoint(
+          latitude: point.latitude,
+          longitude: point.longitude,
+          altitude: position.altitude,
+          speedKmh: position.speed.isFinite ? position.speed * 3.6 : null,
+          heading: position.heading,
+          odometer: _currentOdometer,
+          timestamp: now,
+        );
+        _gpsPoints.add(gpsPoint);
+        _lastPointTime = now;
+        _lastPoint = point;
+      });
+    }
+  }
+
+  Future<void> _stop() async {
+    if (_saving) return;
+    await _subscription?.cancel();
+    _subscription = null;
+    _elapsedTimer?.cancel();
+    _elapsedTimer = null;
+
+    // Add final position if available
+    final current = _currentPosition;
+    if (current != null && _startedAt != null) {
+      if (_points.isEmpty || _points.last != current) {
+        _points.add(current);
+        // Also add to GPS points for storage
+        if (_gpsPoints.isEmpty || _gpsPoints.last.latitude != current.latitude) {
+          final gpsPoint = GpsPoint(
+            latitude: current.latitude,
+            longitude: current.longitude,
+            altitude: current.altitude,
+            speedKmh: current.speed.isFinite ? current.speed * 3.6 : null,
+            heading: current.heading,
+            odometer: _currentOdometer,
+            timestamp: DateTime.now(),
+          );
+          _gpsPoints.add(gpsPoint);
+        }
+      }
+    }
+
+    // Calculate distance from GPS points
+    if (_gpsPoints.length >= 2) {
+      for (int i = 1; i < _gpsPoints.length; i++) {
+        _distanceMeters += Geolocator.distanceBetween(
+          _gpsPoints[i - 1].latitude,
+          _gpsPoints[i - 1].longitude,
+          _gpsPoints[i].latitude,
+          _gpsPoints[i].longitude,
+        );
+      }
+    }
+
+    if (_gpsPoints.length < 2 || _distanceMeters < 10 || _startedAt == null) {
+      setState(() {
+        _tracking = false;
+        _error =
+            'Not enough movement recorded to save this trip. Travel at least 10 m before stopping.';
+      });
+      return;
+    }
+
+    final vehicle = widget.vehicles.firstWhere(
+      (v) => v.id == _activeVehicleId,
+      orElse: () => widget.vehicles.first,
+    );
+
+    final trip = Trip(
+      id: 'trip-${DateTime.now().millisecondsSinceEpoch}',
+      vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
+      startLocation: _originController.text.trim().isEmpty
+          ? '${_gpsPoints.first.latitude.toStringAsFixed(6)}, ${_gpsPoints.first.longitude.toStringAsFixed(6)}'
+          : _originController.text.trim(),
+      destination: _destinationController.text.trim().isEmpty
+          ? '${_gpsPoints.last.latitude.toStringAsFixed(6)}, ${_gpsPoints.last.longitude.toStringAsFixed(6)}'
+          : _destinationController.text.trim(),
+      startedAt: _startedAt!,
+      endedAt: DateTime.now(),
+      distanceKm: _distanceMeters / 1000.0,
+      startOdometerKm: _currentOdometer ?? vehicle.odometerKm,
+      endOdometerKm: _currentOdometer != null
+          ? _currentOdometer! + (_distanceMeters / 1000).round()
+          : null,
+      notes: '${_gpsPoints.length} GPS points recorded.',
+      clientId: 'trip-${DateTime.now().millisecondsSinceEpoch}',
+    );
+
+    setState(() => _saving = true);
+
+    try {
+      // Save trip locally
+      await widget.store.addTrip(trip);
+
+      // Save GPS points locally
+      final tripId = trip.id;
+      await widget.gpsStore.addPointsBatch(
+        tripId: tripId,
+        vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
+        points: _gpsPoints,
+      );
+
+      widget.onChanged();
+
+      if (!mounted) return;
+      setState(() {
+        _tracking = false;
+        _points.clear();
+        _gpsPoints.clear();
+        _currentPosition = null;
+        _startedAt = null;
+        _activeVehicleId = null;
+        _distanceMeters = 0;
+        _speedKmh = 0;
+        _originController.clear();
+        _destinationController.clear();
+        _error = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Trip saved with GPS points.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _tracking = false;
+          _error = 'Could not save trip locally: $error';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _formatCoordinates(Position position) =>
+      '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
+
+  String _formatDuration(int seconds) {
+    final duration = Duration(seconds: seconds < 0 ? 0 : seconds);
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    final remainingSeconds = duration.inSeconds.remainder(60);
+    if (hours > 0) return '${hours}h ${minutes}m';
+    if (minutes > 0) return '${minutes}m ${remainingSeconds}s';
+    return '${remainingSeconds}s';
+  }
+
+  String _formatDateTime(DateTime value) {
+    final local = value.toLocal();
+    String twoDigits(int number) => number.toString().padLeft(2, '0');
+    return '${twoDigits(local.day)}/${twoDigits(local.month)}/${local.year} '
+        '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
+  }
+
+  Future<void> _showTripDetails(Trip trip) async {
+    final List<GpsPoint>? points = await widget.gpsStore.getPointsForTrip(trip.id);
+    final hasTracks = points != null && points.length >= 2;
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Trip details'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${trip.startLocation} → ${trip.destination}'),
+                const SizedBox(height: 16),
+                _TripDetailRow(
+                    label: 'Started', value: _formatDateTime(trip.startedAt)),
+                _TripDetailRow(
+                    label: 'Ended', value: _formatDateTime(trip.endedAt)),
+                _TripDetailRow(
+                    label: 'Duration',
+                    value: _formatDuration(trip.durationSeconds)),
+                _TripDetailRow(
+                  label: 'Distance',
+                  value: '${trip.distanceKm.toStringAsFixed(2)} km',
+                ),
+                _TripDetailRow(
+                  label: 'Average speed',
+                  value: trip.averageSpeedKmh == null
+                      ? '—'
+                      : '${trip.averageSpeedKmh!.toStringAsFixed(1)} km/h',
+                ),
+                if (hasTracks)
+                  Text(
+                    'GPS: ${points!.length} points recorded',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (trip.notes.isNotEmpty)
+                  _TripDetailRow(label: 'Notes', value: trip.notes),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (hasTracks)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                _showPlayback(trip, points!);
+              },
+              icon: const Icon(Icons.play_circle),
+              label: const Text('View route'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showPlayback(Trip trip, List<GpsPoint> points) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Recording: ${trip.startLocation}'),
+        content: SizedBox(
+          height: 400,
+          width: double.maxFinite,
+          child: FlutterMap(
+            options: MapOptions(
+              initialCenter: LatLng(points.first.latitude, points.first.longitude),
+              initialZoom: 14,
+              maxZoom: 18,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate:
+                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'fuel_cost_and_maintenance_app',
+              ),
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points:
+                        points.map((p) => LatLng(p.latitude, p.longitude)).toList(),
+                    strokeWidth: 4,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
+              ),
+              MarkerLayer(
+                markers: [
+                  // Start point
+                  Marker(
+                    point: LatLng(points.first.latitude, points.first.longitude),
+                    width: 32,
+                    height: 32,
+                    child: const Icon(Icons.trip_origin,
+                        color: Colors.green, size: 24),
+                  ),
+                  // End point
+                  Marker(
+                    point:
+                        LatLng(points.last.latitude, points.last.longitude),
+                    width: 32,
+                    height: 32,
+                    child: const Icon(Icons.flag,
+                        color: Colors.blue, size: 24),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allTrips = widget.store.trips.toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final days = int.tryParse(_historyRange);
+    final cutoff =
+        days == null ? null : DateTime.now().subtract(Duration(days: days));
+    final trips = cutoff == null
+        ? allTrips
+        : allTrips.where((trip) => !trip.startedAt.isBefore(cutoff)).toList();
+    final elapsedSeconds = _startedAt == null
+        ? 0
+        : DateTime.now().difference(_startedAt!).inSeconds;
+    final currentPoint = _currentPosition;
+    final mapCenter = currentPoint == null
+        ? const LatLng(0.3476, 32.5825)
+        : LatLng(currentPoint.latitude, currentPoint.longitude);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Trips',
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        const Text('Record journeys with GPS and review history.'),
+        const SizedBox(height: 12),
+        if (_error != null) ...[
+          Text(_error!, style: const TextStyle(color: Colors.red)),
+          const SizedBox(height: 8),
+        ],
+        if (_tracking) ...[
+          Text('Trip in progress',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 280,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: mapCenter,
+                  initialZoom: 15,
+                  onMapReady: () {
+                    _mapReady = true;
+                    if (currentPoint != null) {
+                      _mapController.move(mapCenter, 15);
+                    }
+                  },
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'fuel_cost_and_maintenance_app',
+                  ),
+                  if (_points.isNotEmpty)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: _points
+                              .map((point) =>
+                                  LatLng(point.latitude, point.longitude))
+                              .toList(),
+                          strokeWidth: 5,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  if (_points.isNotEmpty || currentPoint != null)
+                    MarkerLayer(
+                      markers: [
+                        if (_points.isNotEmpty)
+                          Marker(
+                            point: LatLng(
+                              _points.first.latitude,
+                              _points.first.longitude,
+                            ),
+                            width: 40,
+                            height: 40,
+                            child: const Icon(
+                              Icons.trip_origin,
+                              color: Colors.green,
+                              size: 28,
+                            ),
+                          ),
+                        if (currentPoint != null)
+                          Marker(
+                            point: mapCenter,
+                            width: 44,
+                            height: 44,
+                            child: const Icon(
+                              Icons.my_location,
+                              color: Colors.red,
+                              size: 30,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _LiveMetric(
+                  label: 'Distance',
+                  value: '${(_distanceMeters / 1000).toStringAsFixed(2)} km'),
+              _LiveMetric(
+                  label: 'Duration', value: _formatDuration(elapsedSeconds)),
+              _LiveMetric(
+                  label: 'Speed',
+                  value: '${_speedKmh.toStringAsFixed(0)} km/h'),
+              _LiveMetric(label: 'GPS fixes', value: '${_points.length}'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _originController,
+            decoration: const InputDecoration(
+              labelText: 'Origin (editable)',
+              prefixIcon: Icon(Icons.trip_origin),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _destinationController,
+            decoration: const InputDecoration(
+              labelText: 'Destination (blank uses stop location)',
+              prefixIcon: Icon(Icons.flag_outlined),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            currentPoint == null
+                ? 'Locating current position…'
+                : 'Current location: ${_formatCoordinates(currentPoint)}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+        FilledButton.icon(
+          onPressed: _saving
+              ? null
+              : _tracking
+                  ? _stop
+                  : (_points.length >= 2 ? _stop : _start),
+          icon: Icon(_saving
+              ? Icons.hourglass_top
+              : _tracking
+                  ? Icons.stop
+                  : Icons.play_arrow),
+          label: Text(_saving
+              ? 'Saving trip…'
+              : _tracking
+                  ? 'Stop trip and save'
+                  : _points.length >= 2
+                      ? 'Save trip'
+                      : 'Start trip'),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text('History',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+            DropdownButton<String>(
+              value: _historyRange,
+              onChanged: (value) {
+                if (value != null) setState(() => _historyRange = value);
+              },
+              items: const [
+                DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                DropdownMenuItem(value: 'all', child: Text('All time')),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (trips.isEmpty)
+          Text(cutoff == null
+              ? 'No trips recorded yet.'
+              : 'No trips in this period.')
+        else
+          for (final trip in trips)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.alt_route),
+                title: Text('${trip.startLocation} → ${trip.destination}'),
+                subtitle: Text(
+                  '${_formatDateTime(trip.startedAt)} · '
+                  '${trip.distanceKm.toStringAsFixed(2)} km · '
+                  '${_formatDuration(trip.durationSeconds)}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showTripDetails(trip),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _LiveMetric extends StatelessWidget {
+  const _LiveMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minWidth: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+            Text(value, style: Theme.of(context).textTheme.titleMedium),
+          ],
+        ),
+      );
+}
+
+class _TripDetailRow extends StatelessWidget {
+  const _TripDetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 112,
+              child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+            ),
+            Expanded(child: Text(value)),
+          ],
+        ),
+      );
+}

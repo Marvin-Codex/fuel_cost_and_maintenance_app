@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geo.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../core/app_theme.dart';
 import '../models/gps_point.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
@@ -488,8 +489,12 @@ class _TripsPageState extends State<TripsPage> {
         const SizedBox(height: 4),
         const Text('Record journeys with GPS and review history.'),
         const SizedBox(height: 12),
+        SectionHeader('Live Trip', action: TextButton(
+          onPressed: _points.length >= 2 ? _stop : _start,
+          child: Text(_tracking ? 'Stop trip' : 'Start trip'),
+        )),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: Colors.red)),
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           const SizedBox(height: 8),
         ],
         if (_tracking) ...[
@@ -625,26 +630,18 @@ class _TripsPageState extends State<TripsPage> {
                       : 'Start trip'),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Text('History',
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-            DropdownButton<String>(
-              value: _historyRange,
-              onChanged: (value) {
-                if (value != null) setState(() => _historyRange = value);
-              },
-              items: const [
-                DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-                DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-                DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-                DropdownMenuItem(value: 'all', child: Text('All time')),
-              ],
-            ),
+        SectionHeader('History', action: DropdownButton<String>(
+          value: _historyRange,
+          onChanged: (value) {
+            if (value != null) setState(() => _historyRange = value);
+          },
+          items: const [
+            DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+            DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+            DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+            DropdownMenuItem(value: 'all', child: Text('All time')),
           ],
-        ),
+        )),
         const SizedBox(height: 8),
         if (trips.isEmpty)
           Text(cutoff == null
