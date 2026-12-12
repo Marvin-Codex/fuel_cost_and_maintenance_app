@@ -1722,6 +1722,711 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   }
 }
 
+class $GpsPointsTable extends GpsPoints
+    with TableInfo<$GpsPointsTable, GpsPointRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GpsPointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      additionalChecks:
+          GeneratedColumn.checkTextLength(minTextLength: 1, maxTextLength: 100),
+      type: DriftSqlType.string,
+      requiredDuringInsert: true);
+  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
+  @override
+  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
+      'trip_id', aliasedName, false,
+      additionalChecks:
+          GeneratedColumn.checkTextLength(minTextLength: 1, maxTextLength: 100),
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES trips (id)'));
+  static const VerificationMeta _vehicleIdMeta =
+      const VerificationMeta('vehicleId');
+  @override
+  late final GeneratedColumn<String> vehicleId = GeneratedColumn<String>(
+      'vehicle_id', aliasedName, false,
+      additionalChecks:
+          GeneratedColumn.checkTextLength(minTextLength: 1, maxTextLength: 100),
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES vehicles (id)'));
+  static const VerificationMeta _latitudeMeta =
+      const VerificationMeta('latitude');
+  @override
+  late final GeneratedColumn<double> latitude = GeneratedColumn<double>(
+      'latitude', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _longitudeMeta =
+      const VerificationMeta('longitude');
+  @override
+  late final GeneratedColumn<double> longitude = GeneratedColumn<double>(
+      'longitude', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _altitudeMeta =
+      const VerificationMeta('altitude');
+  @override
+  late final GeneratedColumn<double> altitude = GeneratedColumn<double>(
+      'altitude', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _speedKmhMeta =
+      const VerificationMeta('speedKmh');
+  @override
+  late final GeneratedColumn<double> speedKmh = GeneratedColumn<double>(
+      'speed_kmh', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _headingMeta =
+      const VerificationMeta('heading');
+  @override
+  late final GeneratedColumn<double> heading = GeneratedColumn<double>(
+      'heading', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _odometerMeta =
+      const VerificationMeta('odometer');
+  @override
+  late final GeneratedColumn<int> odometer = GeneratedColumn<int>(
+      'odometer', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _speedAccuracyKmhMeta =
+      const VerificationMeta('speedAccuracyKmh');
+  @override
+  late final GeneratedColumn<double> speedAccuracyKmh = GeneratedColumn<double>(
+      'speed_accuracy_kmh', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _horizontalAccuracyMeta =
+      const VerificationMeta('horizontalAccuracy');
+  @override
+  late final GeneratedColumn<double> horizontalAccuracy =
+      GeneratedColumn<double>('horizontal_accuracy', aliasedName, true,
+          type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _timestampMeta =
+      const VerificationMeta('timestamp');
+  @override
+  late final GeneratedColumn<DateTime> timestamp = GeneratedColumn<DateTime>(
+      'timestamp', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        tripId,
+        vehicleId,
+        latitude,
+        longitude,
+        altitude,
+        speedKmh,
+        heading,
+        odometer,
+        speedAccuracyKmh,
+        horizontalAccuracy,
+        timestamp,
+        createdAt,
+        syncedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'gps_points';
+  @override
+  VerificationContext validateIntegrity(Insertable<GpsPointRecord> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('trip_id')) {
+      context.handle(_tripIdMeta,
+          tripId.isAcceptableOrUnknown(data['trip_id']!, _tripIdMeta));
+    } else if (isInserting) {
+      context.missing(_tripIdMeta);
+    }
+    if (data.containsKey('vehicle_id')) {
+      context.handle(_vehicleIdMeta,
+          vehicleId.isAcceptableOrUnknown(data['vehicle_id']!, _vehicleIdMeta));
+    } else if (isInserting) {
+      context.missing(_vehicleIdMeta);
+    }
+    if (data.containsKey('latitude')) {
+      context.handle(_latitudeMeta,
+          latitude.isAcceptableOrUnknown(data['latitude']!, _latitudeMeta));
+    } else if (isInserting) {
+      context.missing(_latitudeMeta);
+    }
+    if (data.containsKey('longitude')) {
+      context.handle(_longitudeMeta,
+          longitude.isAcceptableOrUnknown(data['longitude']!, _longitudeMeta));
+    } else if (isInserting) {
+      context.missing(_longitudeMeta);
+    }
+    if (data.containsKey('altitude')) {
+      context.handle(_altitudeMeta,
+          altitude.isAcceptableOrUnknown(data['altitude']!, _altitudeMeta));
+    }
+    if (data.containsKey('speed_kmh')) {
+      context.handle(_speedKmhMeta,
+          speedKmh.isAcceptableOrUnknown(data['speed_kmh']!, _speedKmhMeta));
+    }
+    if (data.containsKey('heading')) {
+      context.handle(_headingMeta,
+          heading.isAcceptableOrUnknown(data['heading']!, _headingMeta));
+    }
+    if (data.containsKey('odometer')) {
+      context.handle(_odometerMeta,
+          odometer.isAcceptableOrUnknown(data['odometer']!, _odometerMeta));
+    }
+    if (data.containsKey('speed_accuracy_kmh')) {
+      context.handle(
+          _speedAccuracyKmhMeta,
+          speedAccuracyKmh.isAcceptableOrUnknown(
+              data['speed_accuracy_kmh']!, _speedAccuracyKmhMeta));
+    }
+    if (data.containsKey('horizontal_accuracy')) {
+      context.handle(
+          _horizontalAccuracyMeta,
+          horizontalAccuracy.isAcceptableOrUnknown(
+              data['horizontal_accuracy']!, _horizontalAccuracyMeta));
+    }
+    if (data.containsKey('timestamp')) {
+      context.handle(_timestampMeta,
+          timestamp.isAcceptableOrUnknown(data['timestamp']!, _timestampMeta));
+    } else if (isInserting) {
+      context.missing(_timestampMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GpsPointRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GpsPointRecord(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      tripId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}trip_id'])!,
+      vehicleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}vehicle_id'])!,
+      latitude: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}latitude'])!,
+      longitude: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}longitude'])!,
+      altitude: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}altitude']),
+      speedKmh: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}speed_kmh']),
+      heading: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}heading']),
+      odometer: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}odometer']),
+      speedAccuracyKmh: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}speed_accuracy_kmh']),
+      horizontalAccuracy: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}horizontal_accuracy']),
+      timestamp: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}timestamp'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
+    );
+  }
+
+  @override
+  $GpsPointsTable createAlias(String alias) {
+    return $GpsPointsTable(attachedDatabase, alias);
+  }
+}
+
+class GpsPointRecord extends DataClass implements Insertable<GpsPointRecord> {
+  final String id;
+  final String tripId;
+  final String vehicleId;
+  final double latitude;
+  final double longitude;
+  final double? altitude;
+  final double? speedKmh;
+  final double? heading;
+  final int? odometer;
+  final double? speedAccuracyKmh;
+  final double? horizontalAccuracy;
+  final DateTime timestamp;
+  final DateTime createdAt;
+
+  /// Set once the point has been batch-uploaded to the server, so restarts
+  /// never re-upload the same points.
+  final DateTime? syncedAt;
+  const GpsPointRecord(
+      {required this.id,
+      required this.tripId,
+      required this.vehicleId,
+      required this.latitude,
+      required this.longitude,
+      this.altitude,
+      this.speedKmh,
+      this.heading,
+      this.odometer,
+      this.speedAccuracyKmh,
+      this.horizontalAccuracy,
+      required this.timestamp,
+      required this.createdAt,
+      this.syncedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['trip_id'] = Variable<String>(tripId);
+    map['vehicle_id'] = Variable<String>(vehicleId);
+    map['latitude'] = Variable<double>(latitude);
+    map['longitude'] = Variable<double>(longitude);
+    if (!nullToAbsent || altitude != null) {
+      map['altitude'] = Variable<double>(altitude);
+    }
+    if (!nullToAbsent || speedKmh != null) {
+      map['speed_kmh'] = Variable<double>(speedKmh);
+    }
+    if (!nullToAbsent || heading != null) {
+      map['heading'] = Variable<double>(heading);
+    }
+    if (!nullToAbsent || odometer != null) {
+      map['odometer'] = Variable<int>(odometer);
+    }
+    if (!nullToAbsent || speedAccuracyKmh != null) {
+      map['speed_accuracy_kmh'] = Variable<double>(speedAccuracyKmh);
+    }
+    if (!nullToAbsent || horizontalAccuracy != null) {
+      map['horizontal_accuracy'] = Variable<double>(horizontalAccuracy);
+    }
+    map['timestamp'] = Variable<DateTime>(timestamp);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
+    }
+    return map;
+  }
+
+  GpsPointsCompanion toCompanion(bool nullToAbsent) {
+    return GpsPointsCompanion(
+      id: Value(id),
+      tripId: Value(tripId),
+      vehicleId: Value(vehicleId),
+      latitude: Value(latitude),
+      longitude: Value(longitude),
+      altitude: altitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(altitude),
+      speedKmh: speedKmh == null && nullToAbsent
+          ? const Value.absent()
+          : Value(speedKmh),
+      heading: heading == null && nullToAbsent
+          ? const Value.absent()
+          : Value(heading),
+      odometer: odometer == null && nullToAbsent
+          ? const Value.absent()
+          : Value(odometer),
+      speedAccuracyKmh: speedAccuracyKmh == null && nullToAbsent
+          ? const Value.absent()
+          : Value(speedAccuracyKmh),
+      horizontalAccuracy: horizontalAccuracy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(horizontalAccuracy),
+      timestamp: Value(timestamp),
+      createdAt: Value(createdAt),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+    );
+  }
+
+  factory GpsPointRecord.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GpsPointRecord(
+      id: serializer.fromJson<String>(json['id']),
+      tripId: serializer.fromJson<String>(json['tripId']),
+      vehicleId: serializer.fromJson<String>(json['vehicleId']),
+      latitude: serializer.fromJson<double>(json['latitude']),
+      longitude: serializer.fromJson<double>(json['longitude']),
+      altitude: serializer.fromJson<double?>(json['altitude']),
+      speedKmh: serializer.fromJson<double?>(json['speedKmh']),
+      heading: serializer.fromJson<double?>(json['heading']),
+      odometer: serializer.fromJson<int?>(json['odometer']),
+      speedAccuracyKmh: serializer.fromJson<double?>(json['speedAccuracyKmh']),
+      horizontalAccuracy:
+          serializer.fromJson<double?>(json['horizontalAccuracy']),
+      timestamp: serializer.fromJson<DateTime>(json['timestamp']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'tripId': serializer.toJson<String>(tripId),
+      'vehicleId': serializer.toJson<String>(vehicleId),
+      'latitude': serializer.toJson<double>(latitude),
+      'longitude': serializer.toJson<double>(longitude),
+      'altitude': serializer.toJson<double?>(altitude),
+      'speedKmh': serializer.toJson<double?>(speedKmh),
+      'heading': serializer.toJson<double?>(heading),
+      'odometer': serializer.toJson<int?>(odometer),
+      'speedAccuracyKmh': serializer.toJson<double?>(speedAccuracyKmh),
+      'horizontalAccuracy': serializer.toJson<double?>(horizontalAccuracy),
+      'timestamp': serializer.toJson<DateTime>(timestamp),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
+    };
+  }
+
+  GpsPointRecord copyWith(
+          {String? id,
+          String? tripId,
+          String? vehicleId,
+          double? latitude,
+          double? longitude,
+          Value<double?> altitude = const Value.absent(),
+          Value<double?> speedKmh = const Value.absent(),
+          Value<double?> heading = const Value.absent(),
+          Value<int?> odometer = const Value.absent(),
+          Value<double?> speedAccuracyKmh = const Value.absent(),
+          Value<double?> horizontalAccuracy = const Value.absent(),
+          DateTime? timestamp,
+          DateTime? createdAt,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
+      GpsPointRecord(
+        id: id ?? this.id,
+        tripId: tripId ?? this.tripId,
+        vehicleId: vehicleId ?? this.vehicleId,
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        altitude: altitude.present ? altitude.value : this.altitude,
+        speedKmh: speedKmh.present ? speedKmh.value : this.speedKmh,
+        heading: heading.present ? heading.value : this.heading,
+        odometer: odometer.present ? odometer.value : this.odometer,
+        speedAccuracyKmh: speedAccuracyKmh.present
+            ? speedAccuracyKmh.value
+            : this.speedAccuracyKmh,
+        horizontalAccuracy: horizontalAccuracy.present
+            ? horizontalAccuracy.value
+            : this.horizontalAccuracy,
+        timestamp: timestamp ?? this.timestamp,
+        createdAt: createdAt ?? this.createdAt,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+      );
+  GpsPointRecord copyWithCompanion(GpsPointsCompanion data) {
+    return GpsPointRecord(
+      id: data.id.present ? data.id.value : this.id,
+      tripId: data.tripId.present ? data.tripId.value : this.tripId,
+      vehicleId: data.vehicleId.present ? data.vehicleId.value : this.vehicleId,
+      latitude: data.latitude.present ? data.latitude.value : this.latitude,
+      longitude: data.longitude.present ? data.longitude.value : this.longitude,
+      altitude: data.altitude.present ? data.altitude.value : this.altitude,
+      speedKmh: data.speedKmh.present ? data.speedKmh.value : this.speedKmh,
+      heading: data.heading.present ? data.heading.value : this.heading,
+      odometer: data.odometer.present ? data.odometer.value : this.odometer,
+      speedAccuracyKmh: data.speedAccuracyKmh.present
+          ? data.speedAccuracyKmh.value
+          : this.speedAccuracyKmh,
+      horizontalAccuracy: data.horizontalAccuracy.present
+          ? data.horizontalAccuracy.value
+          : this.horizontalAccuracy,
+      timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GpsPointRecord(')
+          ..write('id: $id, ')
+          ..write('tripId: $tripId, ')
+          ..write('vehicleId: $vehicleId, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('altitude: $altitude, ')
+          ..write('speedKmh: $speedKmh, ')
+          ..write('heading: $heading, ')
+          ..write('odometer: $odometer, ')
+          ..write('speedAccuracyKmh: $speedAccuracyKmh, ')
+          ..write('horizontalAccuracy: $horizontalAccuracy, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      tripId,
+      vehicleId,
+      latitude,
+      longitude,
+      altitude,
+      speedKmh,
+      heading,
+      odometer,
+      speedAccuracyKmh,
+      horizontalAccuracy,
+      timestamp,
+      createdAt,
+      syncedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GpsPointRecord &&
+          other.id == this.id &&
+          other.tripId == this.tripId &&
+          other.vehicleId == this.vehicleId &&
+          other.latitude == this.latitude &&
+          other.longitude == this.longitude &&
+          other.altitude == this.altitude &&
+          other.speedKmh == this.speedKmh &&
+          other.heading == this.heading &&
+          other.odometer == this.odometer &&
+          other.speedAccuracyKmh == this.speedAccuracyKmh &&
+          other.horizontalAccuracy == this.horizontalAccuracy &&
+          other.timestamp == this.timestamp &&
+          other.createdAt == this.createdAt &&
+          other.syncedAt == this.syncedAt);
+}
+
+class GpsPointsCompanion extends UpdateCompanion<GpsPointRecord> {
+  final Value<String> id;
+  final Value<String> tripId;
+  final Value<String> vehicleId;
+  final Value<double> latitude;
+  final Value<double> longitude;
+  final Value<double?> altitude;
+  final Value<double?> speedKmh;
+  final Value<double?> heading;
+  final Value<int?> odometer;
+  final Value<double?> speedAccuracyKmh;
+  final Value<double?> horizontalAccuracy;
+  final Value<DateTime> timestamp;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> syncedAt;
+  final Value<int> rowid;
+  const GpsPointsCompanion({
+    this.id = const Value.absent(),
+    this.tripId = const Value.absent(),
+    this.vehicleId = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.altitude = const Value.absent(),
+    this.speedKmh = const Value.absent(),
+    this.heading = const Value.absent(),
+    this.odometer = const Value.absent(),
+    this.speedAccuracyKmh = const Value.absent(),
+    this.horizontalAccuracy = const Value.absent(),
+    this.timestamp = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GpsPointsCompanion.insert({
+    required String id,
+    required String tripId,
+    required String vehicleId,
+    required double latitude,
+    required double longitude,
+    this.altitude = const Value.absent(),
+    this.speedKmh = const Value.absent(),
+    this.heading = const Value.absent(),
+    this.odometer = const Value.absent(),
+    this.speedAccuracyKmh = const Value.absent(),
+    this.horizontalAccuracy = const Value.absent(),
+    required DateTime timestamp,
+    required DateTime createdAt,
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        tripId = Value(tripId),
+        vehicleId = Value(vehicleId),
+        latitude = Value(latitude),
+        longitude = Value(longitude),
+        timestamp = Value(timestamp),
+        createdAt = Value(createdAt);
+  static Insertable<GpsPointRecord> custom({
+    Expression<String>? id,
+    Expression<String>? tripId,
+    Expression<String>? vehicleId,
+    Expression<double>? latitude,
+    Expression<double>? longitude,
+    Expression<double>? altitude,
+    Expression<double>? speedKmh,
+    Expression<double>? heading,
+    Expression<int>? odometer,
+    Expression<double>? speedAccuracyKmh,
+    Expression<double>? horizontalAccuracy,
+    Expression<DateTime>? timestamp,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (tripId != null) 'trip_id': tripId,
+      if (vehicleId != null) 'vehicle_id': vehicleId,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (altitude != null) 'altitude': altitude,
+      if (speedKmh != null) 'speed_kmh': speedKmh,
+      if (heading != null) 'heading': heading,
+      if (odometer != null) 'odometer': odometer,
+      if (speedAccuracyKmh != null) 'speed_accuracy_kmh': speedAccuracyKmh,
+      if (horizontalAccuracy != null) 'horizontal_accuracy': horizontalAccuracy,
+      if (timestamp != null) 'timestamp': timestamp,
+      if (createdAt != null) 'created_at': createdAt,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GpsPointsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? tripId,
+      Value<String>? vehicleId,
+      Value<double>? latitude,
+      Value<double>? longitude,
+      Value<double?>? altitude,
+      Value<double?>? speedKmh,
+      Value<double?>? heading,
+      Value<int?>? odometer,
+      Value<double?>? speedAccuracyKmh,
+      Value<double?>? horizontalAccuracy,
+      Value<DateTime>? timestamp,
+      Value<DateTime>? createdAt,
+      Value<DateTime?>? syncedAt,
+      Value<int>? rowid}) {
+    return GpsPointsCompanion(
+      id: id ?? this.id,
+      tripId: tripId ?? this.tripId,
+      vehicleId: vehicleId ?? this.vehicleId,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      altitude: altitude ?? this.altitude,
+      speedKmh: speedKmh ?? this.speedKmh,
+      heading: heading ?? this.heading,
+      odometer: odometer ?? this.odometer,
+      speedAccuracyKmh: speedAccuracyKmh ?? this.speedAccuracyKmh,
+      horizontalAccuracy: horizontalAccuracy ?? this.horizontalAccuracy,
+      timestamp: timestamp ?? this.timestamp,
+      createdAt: createdAt ?? this.createdAt,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (tripId.present) {
+      map['trip_id'] = Variable<String>(tripId.value);
+    }
+    if (vehicleId.present) {
+      map['vehicle_id'] = Variable<String>(vehicleId.value);
+    }
+    if (latitude.present) {
+      map['latitude'] = Variable<double>(latitude.value);
+    }
+    if (longitude.present) {
+      map['longitude'] = Variable<double>(longitude.value);
+    }
+    if (altitude.present) {
+      map['altitude'] = Variable<double>(altitude.value);
+    }
+    if (speedKmh.present) {
+      map['speed_kmh'] = Variable<double>(speedKmh.value);
+    }
+    if (heading.present) {
+      map['heading'] = Variable<double>(heading.value);
+    }
+    if (odometer.present) {
+      map['odometer'] = Variable<int>(odometer.value);
+    }
+    if (speedAccuracyKmh.present) {
+      map['speed_accuracy_kmh'] = Variable<double>(speedAccuracyKmh.value);
+    }
+    if (horizontalAccuracy.present) {
+      map['horizontal_accuracy'] = Variable<double>(horizontalAccuracy.value);
+    }
+    if (timestamp.present) {
+      map['timestamp'] = Variable<DateTime>(timestamp.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GpsPointsCompanion(')
+          ..write('id: $id, ')
+          ..write('tripId: $tripId, ')
+          ..write('vehicleId: $vehicleId, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('altitude: $altitude, ')
+          ..write('speedKmh: $speedKmh, ')
+          ..write('heading: $heading, ')
+          ..write('odometer: $odometer, ')
+          ..write('speedAccuracyKmh: $speedAccuracyKmh, ')
+          ..write('horizontalAccuracy: $horizontalAccuracy, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MaintenanceRecordsTable extends MaintenanceRecords
     with TableInfo<$MaintenanceRecordsTable, MaintenanceRecord> {
   @override
@@ -2628,6 +3333,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $VehiclesTable vehicles = $VehiclesTable(this);
   late final $FuelRecordsTable fuelRecords = $FuelRecordsTable(this);
   late final $TripsTable trips = $TripsTable(this);
+  late final $GpsPointsTable gpsPoints = $GpsPointsTable(this);
   late final $MaintenanceRecordsTable maintenanceRecords =
       $MaintenanceRecordsTable(this);
   late final $SyncQueueTable syncQueue = $SyncQueueTable(this);
@@ -2636,7 +3342,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [vehicles, fuelRecords, trips, maintenanceRecords, syncQueue];
+      [vehicles, fuelRecords, trips, gpsPoints, maintenanceRecords, syncQueue];
 }
 
 typedef $$VehiclesTableCreateCompanionBuilder = VehiclesCompanion Function({
@@ -2701,6 +3407,21 @@ final class $$VehiclesTableReferences
         .filter((f) => f.vehicleId.id($_item.id));
 
     final cache = $_typedResult.readTableOrNull(_tripsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$GpsPointsTable, List<GpsPointRecord>>
+      _gpsPointsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.gpsPoints,
+              aliasName:
+                  $_aliasNameGenerator(db.vehicles.id, db.gpsPoints.vehicleId));
+
+  $$GpsPointsTableProcessedTableManager get gpsPointsRefs {
+    final manager = $$GpsPointsTableTableManager($_db, $_db.gpsPoints)
+        .filter((f) => f.vehicleId.id($_item.id));
+
+    final cache = $_typedResult.readTableOrNull(_gpsPointsRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -2809,6 +3530,27 @@ class $$VehiclesTableFilterComposer
             $$TripsTableFilterComposer(
               $db: $db,
               $table: $db.trips,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> gpsPointsRefs(
+      Expression<bool> Function($$GpsPointsTableFilterComposer f) f) {
+    final $$GpsPointsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.gpsPoints,
+        getReferencedColumn: (t) => t.vehicleId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GpsPointsTableFilterComposer(
+              $db: $db,
+              $table: $db.gpsPoints,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -2983,6 +3725,27 @@ class $$VehiclesTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> gpsPointsRefs<T extends Object>(
+      Expression<T> Function($$GpsPointsTableAnnotationComposer a) f) {
+    final $$GpsPointsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.gpsPoints,
+        getReferencedColumn: (t) => t.vehicleId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GpsPointsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.gpsPoints,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
   Expression<T> maintenanceRecordsRefs<T extends Object>(
       Expression<T> Function($$MaintenanceRecordsTableAnnotationComposer a) f) {
     final $$MaintenanceRecordsTableAnnotationComposer composer =
@@ -3018,7 +3781,10 @@ class $$VehiclesTableTableManager extends RootTableManager<
     (Vehicle, $$VehiclesTableReferences),
     Vehicle,
     PrefetchHooks Function(
-        {bool fuelRecordsRefs, bool tripsRefs, bool maintenanceRecordsRefs})> {
+        {bool fuelRecordsRefs,
+        bool tripsRefs,
+        bool gpsPointsRefs,
+        bool maintenanceRecordsRefs})> {
   $$VehiclesTableTableManager(_$AppDatabase db, $VehiclesTable table)
       : super(TableManagerState(
           db: db,
@@ -3100,12 +3866,14 @@ class $$VehiclesTableTableManager extends RootTableManager<
           prefetchHooksCallback: (
               {fuelRecordsRefs = false,
               tripsRefs = false,
+              gpsPointsRefs = false,
               maintenanceRecordsRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (fuelRecordsRefs) db.fuelRecords,
                 if (tripsRefs) db.trips,
+                if (gpsPointsRefs) db.gpsPoints,
                 if (maintenanceRecordsRefs) db.maintenanceRecords
               ],
               addJoins: null,
@@ -3130,6 +3898,18 @@ class $$VehiclesTableTableManager extends RootTableManager<
                             $$VehiclesTableReferences._tripsRefsTable(db),
                         managerFromTypedResult: (p0) =>
                             $$VehiclesTableReferences(db, table, p0).tripsRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.vehicleId == item.id),
+                        typedResults: items),
+                  if (gpsPointsRefs)
+                    await $_getPrefetchedData(
+                        currentTable: table,
+                        referencedTable:
+                            $$VehiclesTableReferences._gpsPointsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$VehiclesTableReferences(db, table, p0)
+                                .gpsPointsRefs,
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems
                                 .where((e) => e.vehicleId == item.id),
@@ -3165,7 +3945,10 @@ typedef $$VehiclesTableProcessedTableManager = ProcessedTableManager<
     (Vehicle, $$VehiclesTableReferences),
     Vehicle,
     PrefetchHooks Function(
-        {bool fuelRecordsRefs, bool tripsRefs, bool maintenanceRecordsRefs})>;
+        {bool fuelRecordsRefs,
+        bool tripsRefs,
+        bool gpsPointsRefs,
+        bool maintenanceRecordsRefs})>;
 typedef $$FuelRecordsTableCreateCompanionBuilder = FuelRecordsCompanion
     Function({
   required String id,
@@ -3504,6 +4287,20 @@ final class $$TripsTableReferences
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: [item]));
   }
+
+  static MultiTypedResultKey<$GpsPointsTable, List<GpsPointRecord>>
+      _gpsPointsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+          db.gpsPoints,
+          aliasName: $_aliasNameGenerator(db.trips.id, db.gpsPoints.tripId));
+
+  $$GpsPointsTableProcessedTableManager get gpsPointsRefs {
+    final manager = $$GpsPointsTableTableManager($_db, $_db.gpsPoints)
+        .filter((f) => f.tripId.id($_item.id));
+
+    final cache = $_typedResult.readTableOrNull(_gpsPointsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
@@ -3571,6 +4368,27 @@ class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
                   $removeJoinBuilderFromRootComposer,
             ));
     return composer;
+  }
+
+  Expression<bool> gpsPointsRefs(
+      Expression<bool> Function($$GpsPointsTableFilterComposer f) f) {
+    final $$GpsPointsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.gpsPoints,
+        getReferencedColumn: (t) => t.tripId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GpsPointsTableFilterComposer(
+              $db: $db,
+              $table: $db.gpsPoints,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
   }
 }
 
@@ -3709,6 +4527,27 @@ class $$TripsTableAnnotationComposer
             ));
     return composer;
   }
+
+  Expression<T> gpsPointsRefs<T extends Object>(
+      Expression<T> Function($$GpsPointsTableAnnotationComposer a) f) {
+    final $$GpsPointsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.gpsPoints,
+        getReferencedColumn: (t) => t.tripId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$GpsPointsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.gpsPoints,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$TripsTableTableManager extends RootTableManager<
@@ -3722,7 +4561,7 @@ class $$TripsTableTableManager extends RootTableManager<
     $$TripsTableUpdateCompanionBuilder,
     (Trip, $$TripsTableReferences),
     Trip,
-    PrefetchHooks Function({bool vehicleId})> {
+    PrefetchHooks Function({bool vehicleId, bool gpsPointsRefs})> {
   $$TripsTableTableManager(_$AppDatabase db, $TripsTable table)
       : super(TableManagerState(
           db: db,
@@ -3801,10 +4640,10 @@ class $$TripsTableTableManager extends RootTableManager<
               .map((e) =>
                   (e.readTable(table), $$TripsTableReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({vehicleId = false}) {
+          prefetchHooksCallback: ({vehicleId = false, gpsPointsRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [],
+              explicitlyWatchedTables: [if (gpsPointsRefs) db.gpsPoints],
               addJoins: <
                   T extends TableManagerState<
                       dynamic,
@@ -3831,7 +4670,19 @@ class $$TripsTableTableManager extends RootTableManager<
                 return state;
               },
               getPrefetchedDataCallback: (items) async {
-                return [];
+                return [
+                  if (gpsPointsRefs)
+                    await $_getPrefetchedData(
+                        currentTable: table,
+                        referencedTable:
+                            $$TripsTableReferences._gpsPointsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$TripsTableReferences(db, table, p0).gpsPointsRefs,
+                        referencedItemsForCurrentItem: (item,
+                                referencedItems) =>
+                            referencedItems.where((e) => e.tripId == item.id),
+                        typedResults: items)
+                ];
               },
             );
           },
@@ -3849,7 +4700,492 @@ typedef $$TripsTableProcessedTableManager = ProcessedTableManager<
     $$TripsTableUpdateCompanionBuilder,
     (Trip, $$TripsTableReferences),
     Trip,
-    PrefetchHooks Function({bool vehicleId})>;
+    PrefetchHooks Function({bool vehicleId, bool gpsPointsRefs})>;
+typedef $$GpsPointsTableCreateCompanionBuilder = GpsPointsCompanion Function({
+  required String id,
+  required String tripId,
+  required String vehicleId,
+  required double latitude,
+  required double longitude,
+  Value<double?> altitude,
+  Value<double?> speedKmh,
+  Value<double?> heading,
+  Value<int?> odometer,
+  Value<double?> speedAccuracyKmh,
+  Value<double?> horizontalAccuracy,
+  required DateTime timestamp,
+  required DateTime createdAt,
+  Value<DateTime?> syncedAt,
+  Value<int> rowid,
+});
+typedef $$GpsPointsTableUpdateCompanionBuilder = GpsPointsCompanion Function({
+  Value<String> id,
+  Value<String> tripId,
+  Value<String> vehicleId,
+  Value<double> latitude,
+  Value<double> longitude,
+  Value<double?> altitude,
+  Value<double?> speedKmh,
+  Value<double?> heading,
+  Value<int?> odometer,
+  Value<double?> speedAccuracyKmh,
+  Value<double?> horizontalAccuracy,
+  Value<DateTime> timestamp,
+  Value<DateTime> createdAt,
+  Value<DateTime?> syncedAt,
+  Value<int> rowid,
+});
+
+final class $$GpsPointsTableReferences
+    extends BaseReferences<_$AppDatabase, $GpsPointsTable, GpsPointRecord> {
+  $$GpsPointsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TripsTable _tripIdTable(_$AppDatabase db) => db.trips
+      .createAlias($_aliasNameGenerator(db.gpsPoints.tripId, db.trips.id));
+
+  $$TripsTableProcessedTableManager? get tripId {
+    if ($_item.tripId == null) return null;
+    final manager = $$TripsTableTableManager($_db, $_db.trips)
+        .filter((f) => f.id($_item.tripId!));
+    final item = $_typedResult.readTableOrNull(_tripIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $VehiclesTable _vehicleIdTable(_$AppDatabase db) =>
+      db.vehicles.createAlias(
+          $_aliasNameGenerator(db.gpsPoints.vehicleId, db.vehicles.id));
+
+  $$VehiclesTableProcessedTableManager? get vehicleId {
+    if ($_item.vehicleId == null) return null;
+    final manager = $$VehiclesTableTableManager($_db, $_db.vehicles)
+        .filter((f) => f.id($_item.vehicleId!));
+    final item = $_typedResult.readTableOrNull(_vehicleIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$GpsPointsTableFilterComposer
+    extends Composer<_$AppDatabase, $GpsPointsTable> {
+  $$GpsPointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get latitude => $composableBuilder(
+      column: $table.latitude, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get longitude => $composableBuilder(
+      column: $table.longitude, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get altitude => $composableBuilder(
+      column: $table.altitude, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get speedKmh => $composableBuilder(
+      column: $table.speedKmh, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get heading => $composableBuilder(
+      column: $table.heading, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get odometer => $composableBuilder(
+      column: $table.odometer, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get speedAccuracyKmh => $composableBuilder(
+      column: $table.speedAccuracyKmh,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get horizontalAccuracy => $composableBuilder(
+      column: $table.horizontalAccuracy,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get timestamp => $composableBuilder(
+      column: $table.timestamp, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
+
+  $$TripsTableFilterComposer get tripId {
+    final $$TripsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.tripId,
+        referencedTable: $db.trips,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TripsTableFilterComposer(
+              $db: $db,
+              $table: $db.trips,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$VehiclesTableFilterComposer get vehicleId {
+    final $$VehiclesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.vehicleId,
+        referencedTable: $db.vehicles,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$VehiclesTableFilterComposer(
+              $db: $db,
+              $table: $db.vehicles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$GpsPointsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GpsPointsTable> {
+  $$GpsPointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get latitude => $composableBuilder(
+      column: $table.latitude, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get longitude => $composableBuilder(
+      column: $table.longitude, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get altitude => $composableBuilder(
+      column: $table.altitude, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get speedKmh => $composableBuilder(
+      column: $table.speedKmh, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get heading => $composableBuilder(
+      column: $table.heading, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get odometer => $composableBuilder(
+      column: $table.odometer, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get speedAccuracyKmh => $composableBuilder(
+      column: $table.speedAccuracyKmh,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get horizontalAccuracy => $composableBuilder(
+      column: $table.horizontalAccuracy,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get timestamp => $composableBuilder(
+      column: $table.timestamp, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
+  $$TripsTableOrderingComposer get tripId {
+    final $$TripsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.tripId,
+        referencedTable: $db.trips,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TripsTableOrderingComposer(
+              $db: $db,
+              $table: $db.trips,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$VehiclesTableOrderingComposer get vehicleId {
+    final $$VehiclesTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.vehicleId,
+        referencedTable: $db.vehicles,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$VehiclesTableOrderingComposer(
+              $db: $db,
+              $table: $db.vehicles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$GpsPointsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GpsPointsTable> {
+  $$GpsPointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<double> get latitude =>
+      $composableBuilder(column: $table.latitude, builder: (column) => column);
+
+  GeneratedColumn<double> get longitude =>
+      $composableBuilder(column: $table.longitude, builder: (column) => column);
+
+  GeneratedColumn<double> get altitude =>
+      $composableBuilder(column: $table.altitude, builder: (column) => column);
+
+  GeneratedColumn<double> get speedKmh =>
+      $composableBuilder(column: $table.speedKmh, builder: (column) => column);
+
+  GeneratedColumn<double> get heading =>
+      $composableBuilder(column: $table.heading, builder: (column) => column);
+
+  GeneratedColumn<int> get odometer =>
+      $composableBuilder(column: $table.odometer, builder: (column) => column);
+
+  GeneratedColumn<double> get speedAccuracyKmh => $composableBuilder(
+      column: $table.speedAccuracyKmh, builder: (column) => column);
+
+  GeneratedColumn<double> get horizontalAccuracy => $composableBuilder(
+      column: $table.horizontalAccuracy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get timestamp =>
+      $composableBuilder(column: $table.timestamp, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+
+  $$TripsTableAnnotationComposer get tripId {
+    final $$TripsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.tripId,
+        referencedTable: $db.trips,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TripsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.trips,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$VehiclesTableAnnotationComposer get vehicleId {
+    final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.vehicleId,
+        referencedTable: $db.vehicles,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$VehiclesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.vehicles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$GpsPointsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $GpsPointsTable,
+    GpsPointRecord,
+    $$GpsPointsTableFilterComposer,
+    $$GpsPointsTableOrderingComposer,
+    $$GpsPointsTableAnnotationComposer,
+    $$GpsPointsTableCreateCompanionBuilder,
+    $$GpsPointsTableUpdateCompanionBuilder,
+    (GpsPointRecord, $$GpsPointsTableReferences),
+    GpsPointRecord,
+    PrefetchHooks Function({bool tripId, bool vehicleId})> {
+  $$GpsPointsTableTableManager(_$AppDatabase db, $GpsPointsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GpsPointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GpsPointsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GpsPointsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> tripId = const Value.absent(),
+            Value<String> vehicleId = const Value.absent(),
+            Value<double> latitude = const Value.absent(),
+            Value<double> longitude = const Value.absent(),
+            Value<double?> altitude = const Value.absent(),
+            Value<double?> speedKmh = const Value.absent(),
+            Value<double?> heading = const Value.absent(),
+            Value<int?> odometer = const Value.absent(),
+            Value<double?> speedAccuracyKmh = const Value.absent(),
+            Value<double?> horizontalAccuracy = const Value.absent(),
+            Value<DateTime> timestamp = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GpsPointsCompanion(
+            id: id,
+            tripId: tripId,
+            vehicleId: vehicleId,
+            latitude: latitude,
+            longitude: longitude,
+            altitude: altitude,
+            speedKmh: speedKmh,
+            heading: heading,
+            odometer: odometer,
+            speedAccuracyKmh: speedAccuracyKmh,
+            horizontalAccuracy: horizontalAccuracy,
+            timestamp: timestamp,
+            createdAt: createdAt,
+            syncedAt: syncedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String tripId,
+            required String vehicleId,
+            required double latitude,
+            required double longitude,
+            Value<double?> altitude = const Value.absent(),
+            Value<double?> speedKmh = const Value.absent(),
+            Value<double?> heading = const Value.absent(),
+            Value<int?> odometer = const Value.absent(),
+            Value<double?> speedAccuracyKmh = const Value.absent(),
+            Value<double?> horizontalAccuracy = const Value.absent(),
+            required DateTime timestamp,
+            required DateTime createdAt,
+            Value<DateTime?> syncedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              GpsPointsCompanion.insert(
+            id: id,
+            tripId: tripId,
+            vehicleId: vehicleId,
+            latitude: latitude,
+            longitude: longitude,
+            altitude: altitude,
+            speedKmh: speedKmh,
+            heading: heading,
+            odometer: odometer,
+            speedAccuracyKmh: speedAccuracyKmh,
+            horizontalAccuracy: horizontalAccuracy,
+            timestamp: timestamp,
+            createdAt: createdAt,
+            syncedAt: syncedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$GpsPointsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({tripId = false, vehicleId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (tripId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.tripId,
+                    referencedTable:
+                        $$GpsPointsTableReferences._tripIdTable(db),
+                    referencedColumn:
+                        $$GpsPointsTableReferences._tripIdTable(db).id,
+                  ) as T;
+                }
+                if (vehicleId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.vehicleId,
+                    referencedTable:
+                        $$GpsPointsTableReferences._vehicleIdTable(db),
+                    referencedColumn:
+                        $$GpsPointsTableReferences._vehicleIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$GpsPointsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $GpsPointsTable,
+    GpsPointRecord,
+    $$GpsPointsTableFilterComposer,
+    $$GpsPointsTableOrderingComposer,
+    $$GpsPointsTableAnnotationComposer,
+    $$GpsPointsTableCreateCompanionBuilder,
+    $$GpsPointsTableUpdateCompanionBuilder,
+    (GpsPointRecord, $$GpsPointsTableReferences),
+    GpsPointRecord,
+    PrefetchHooks Function({bool tripId, bool vehicleId})>;
 typedef $$MaintenanceRecordsTableCreateCompanionBuilder
     = MaintenanceRecordsCompanion Function({
   required String id,
@@ -4395,6 +5731,8 @@ class $AppDatabaseManager {
       $$FuelRecordsTableTableManager(_db, _db.fuelRecords);
   $$TripsTableTableManager get trips =>
       $$TripsTableTableManager(_db, _db.trips);
+  $$GpsPointsTableTableManager get gpsPoints =>
+      $$GpsPointsTableTableManager(_db, _db.gpsPoints);
   $$MaintenanceRecordsTableTableManager get maintenanceRecords =>
       $$MaintenanceRecordsTableTableManager(_db, _db.maintenanceRecords);
   $$SyncQueueTableTableManager get syncQueue =>

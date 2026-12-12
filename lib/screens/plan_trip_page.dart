@@ -225,62 +225,79 @@ class _PlanTripPageState extends State<PlanTripPage> {
         )),
         const SizedBox(height: 12),
         TextField(
-          controller: _consumptionController,
-          keyboardType:
-              const TextInputType.numberWithOptions(decimal: true),
-          decoration:
-              const InputDecoration(labelText: 'Consumption (L/100 km)'),
+          controller: _originController,
+          onChanged: (value) => setState(() {
+            _origin = _parse(value);
+            _routes = const [];
+          }),
+          decoration: const InputDecoration(
+            labelText: 'Origin (lat, lon)',
+            hintText: 'Choose on map or enter coordinates',
+          ),
         ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: TextField(
-          controller: _priceController,
-          keyboardType:
-              const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Fuel price (/L)'),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _consumptionController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration:
+                    const InputDecoration(labelText: 'Consumption (L/100 km)'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _priceController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Fuel price (/L)'),
+              ),
+            ),
+          ],
         ),
-      ),
-    ],
-  ),
-  const SizedBox(height: 12),
-  SectionHeader('Destination', action: IconButton(
-    tooltip: 'Use current location as destination',
-    onPressed: _locatingDestination
-        ? null
-        : () => _useCurrentLocation(origin: false),
-    icon: _locatingDestination
-        ? const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.my_location),
-  )),
-  TextField(
-    controller: _destinationController,
-    onChanged: (value) => setState(() {
-      _destination = _parse(value);
-      _routes = const [];
-    }),
-    decoration: InputDecoration(
-      labelText: 'Destination (lat, lon)',
-      hintText: 'Choose on map or enter coordinates',
-      suffixIcon: IconButton(
-        tooltip: 'Use current location as destination',
-        onPressed: _locatingDestination
-            ? null
-            : () => _useCurrentLocation(origin: false),
-        icon: _locatingDestination
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.my_location),
-      ),
-    ),
-  ),
+        const SizedBox(height: 12),
+        SectionHeader(
+          'Destination',
+          action: IconButton(
+            tooltip: 'Use current location as destination',
+            onPressed: _locatingDestination
+                ? null
+                : () => _useCurrentLocation(origin: false),
+            icon: _locatingDestination
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+          ),
+        ),
+        TextField(
+          controller: _destinationController,
+          onChanged: (value) => setState(() {
+            _destination = _parse(value);
+            _routes = const [];
+          }),
+          decoration: const InputDecoration(
+            labelText: 'Destination (lat, lon)',
+            hintText: 'Choose on map or enter coordinates',
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _loading ? null : _plan,
+          icon: _loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.route_outlined),
+          label: Text(_loading ? 'Planning...' : 'Plan route'),
+        ),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(_error!, style: const TextStyle(color: Colors.red))
@@ -364,7 +381,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
         ),
         if (_routes.isNotEmpty) ...[
           const SizedBox(height: 12),
-          SectionHeader('Alternatives'),
+          const SectionHeader('Alternatives'),
           const SizedBox(height: 8),
           for (int i = 0; i < _routes.length; i++)
             AppCard(

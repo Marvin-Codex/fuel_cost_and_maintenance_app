@@ -249,7 +249,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
       final code = reading['code']?.toString().toLowerCase() ?? '';
       if (code == 'fuel_level' || code == 'fuel' || code == 'fuel_tank_level') {
         final value = reading['value'];
-        final numValue = value is num ? value.toDouble() : double.tryParse('$value');
+        final numValue =
+            value is num ? value.toDouble() : double.tryParse('$value');
         if (numValue != null) {
           return numValue.clamp(0.0, 1.0);
         }
@@ -257,6 +258,7 @@ class _TelemetryPageState extends State<TelemetryPage> {
     }
     return 0.0;
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +303,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
                   ),
                   title: Text(switch (connectionStatus) {
                     'online' => 'Gateway online',
-                    'awaiting_data' => 'Gateway registered, awaiting first data',
+                    'awaiting_data' =>
+                      'Gateway registered, awaiting first data',
                     'disconnected' => 'Gateway offline',
                     _ => 'No gateway paired',
                   }),
@@ -331,7 +334,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
                         Expanded(
                           child: GaugeRing(
                             value: _getFuelLevel(readings),
-                            centerText: '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
+                            centerText:
+                                '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
                             size: 64,
                             color: _getFuelLevel(readings) > 0.2
                                 ? AppColors.ok
@@ -344,9 +348,11 @@ class _TelemetryPageState extends State<TelemetryPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Fuel Level',
-                                  style: Theme.of(context).textTheme.labelLarge),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge),
                               Text(
-                                '${_getFuelLevel(readings) * 100}%',
+                                '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
                                 style: Theme.of(context)
                                     .textTheme
                                     .headlineSmall
@@ -363,11 +369,17 @@ class _TelemetryPageState extends State<TelemetryPage> {
                       ],
                     ),
                   ),
+              ],
+            ),
+          ),
+
           if (_error != null)
-            Text(_error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           const SizedBox(height: 8),
-          SectionHeader('Latest readings'),
+          const SectionHeader('Latest readings'),
           if (readings.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -379,7 +391,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
             for (final reading in readings)
               AppCard(
                 child: ListTile(
-                  title: Text((reading['label'] ?? reading['code']).toString()),
+                  title:
+                      Text((reading['label'] ?? reading['code']).toString()),
                   subtitle: Text(
                     '${_formatTime(reading['observed_at'])}${reading['stale'] == true ? ' • Stale' : ''}',
                   ),
@@ -392,7 +405,7 @@ class _TelemetryPageState extends State<TelemetryPage> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: SectionHeader('Reading history'),
               ),
               DropdownButton<String>(
@@ -446,11 +459,12 @@ class _TelemetryPageState extends State<TelemetryPage> {
           ),
           if (widget.access.can(Permission.telemetryManage)) ...[
             const SizedBox(height: 8),
-            SectionHeader('Gateway management'),
+            const SectionHeader('Gateway management'),
             FilledButton.icon(
               onPressed: _registering ? null : _registerDevice,
               icon: const Icon(Icons.add_link),
-              label: Text(_registering ? 'Registering…' : 'Register gateway'),
+              label:
+                  Text(_registering ? 'Registering…' : 'Register gateway'),
             ),
             for (final device in activeDevices)
               AppCard(

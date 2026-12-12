@@ -1,5 +1,4 @@
 import '../models/fuel_record.dart';
-import '../models/gps_point.dart';
 import '../models/maintenance_record.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
@@ -165,9 +164,6 @@ class SyncService {
 
     // Sync GPS points for trips with 'trip-' prefix (local trips not yet on server).
     try {
-      final localTripIds = <String, String>{}; // localId -> serverId mapping
-      // First, try to match local trips with server trips via syncedTripIds
-      // (This assumes trips were already synced; if not, GPS points can still be stored locally)
       final trips = tripStore.trips;
       for (final trip in trips) {
         if (!trip.id.startsWith('trip-')) continue; // Only local trips
@@ -179,12 +175,11 @@ class SyncService {
         // or store them pending the trip's creation on the server.
         final result = await api.uploadGpsPoints(
           tripId: trip.id,
-          vehicleId: trip.vehicleId,
           points: points.map((p) => p.toJson()).toList(),
         );
 
-        if (result?['success'] == true && (result['created_count'] as int?) > 0) {
-          // Points uploaded
+        if (result != null && result['success'] == true) {
+          // The batch was accepted; nothing else to do locally.
         }
       }
     } catch (_) {

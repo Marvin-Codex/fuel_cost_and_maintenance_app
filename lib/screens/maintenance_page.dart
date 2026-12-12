@@ -224,7 +224,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         const SizedBox(height: 4),
         const Text('Track service history and upcoming reminders.'),
         const SizedBox(height: 12),
-        SectionHeader('Upcoming reminders'),
+        const SectionHeader('Upcoming reminders'),
         if (_loadingReminders)
           const LinearProgressIndicator()
         else if (_reminderError != null)
@@ -276,7 +276,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         const SizedBox(height: 16),
         Text('Service history', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        SectionHeader('Service history'),
+        const SectionHeader('Service history'),
         DropdownButtonFormField<String>(
           value:
               widget.vehicles.any((vehicle) => vehicle.id == _vehicleFilterId)

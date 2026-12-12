@@ -49,9 +49,8 @@ class _TripsPageState extends State<TripsPage> {
   Position? _currentPosition;
   double _distanceMeters = 0;
   double _speedKmh = 0;
-  bool _mapReady = false;
   final MapController _mapController = MapController();
-  String _historyRange = '30';
+  String _historyRange = 'all';
 
   final Set<String> _localTripIds = {};
 
@@ -110,7 +109,6 @@ class _TripsPageState extends State<TripsPage> {
       _currentPosition = null;
       _distanceMeters = 0;
       _speedKmh = 0;
-      _mapReady = false;
       _startedAt = DateTime.now();
       _localTripIds.clear();
       setState(() {
@@ -125,7 +123,6 @@ class _TripsPageState extends State<TripsPage> {
       _subscription = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
-          timeInterval: 5000, // 5 seconds
           distanceFilter: 10, // 10 meters
         ),
       ).listen(_handlePosition, onError: (Object error) {
@@ -241,11 +238,6 @@ class _TripsPageState extends State<TripsPage> {
       return;
     }
 
-    final vehicle = widget.vehicles.firstWhere(
-      (v) => v.id == _activeVehicleId,
-      orElse: () => widget.vehicles.first,
-    );
-
     final trip = Trip(
       id: 'trip-${DateTime.now().millisecondsSinceEpoch}',
       vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
@@ -258,7 +250,7 @@ class _TripsPageState extends State<TripsPage> {
       startedAt: _startedAt!,
       endedAt: DateTime.now(),
       distanceKm: _distanceMeters / 1000.0,
-      startOdometerKm: _currentOdometer ?? vehicle.odometerKm,
+      startOdometerKm: _currentOdometer,
       endOdometerKm: _currentOdometer != null
           ? _currentOdometer! + (_distanceMeters / 1000).round()
           : null,
@@ -332,9 +324,10 @@ class _TripsPageState extends State<TripsPage> {
   }
 
   Future<void> _showTripDetails(Trip trip) async {
-    final List<GpsPoint>? points = await widget.gpsStore.getPointsForTrip(trip.id);
-    final hasTracks = points != null && points.length >= 2;
+    final points = await widget.gpsStore.getPointsForTrip(trip.id);
+    final hasTracks = points.length >= 2;
 
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -367,7 +360,7 @@ class _TripsPageState extends State<TripsPage> {
                 ),
                 if (hasTracks)
                   Text(
-                    'GPS: ${points!.length} points recorded',
+                    'GPS: ${points.length} points recorded',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 if (trip.notes.isNotEmpty)
@@ -385,7 +378,7 @@ class _TripsPageState extends State<TripsPage> {
             TextButton.icon(
               onPressed: () {
                 Navigator.pop(context);
-                _showPlayback(trip, points!);
+                _showPlayback(trip, points);
               },
               icon: const Icon(Icons.play_circle),
               label: const Text('View route'),
@@ -511,7 +504,6 @@ class _TripsPageState extends State<TripsPage> {
                   initialCenter: mapCenter,
                   initialZoom: 15,
                   onMapReady: () {
-                    _mapReady = true;
                     if (currentPoint != null) {
                       _mapController.move(mapCenter, 15);
                     }

@@ -24,7 +24,6 @@
 // If the font is missing, Flutter silently falls back to the system font.
 
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -151,17 +150,17 @@ class AppTheme {
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: primary.withOpacity(dark ? 0.22 : 0.14),
-        labelTextStyle: MaterialStateProperty.resolveWith(
+        labelTextStyle: WidgetStateProperty.resolveWith(
           (s) => TextStyle(
             fontSize: 12,
             fontWeight:
-                s.contains(MaterialState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: s.contains(MaterialState.selected) ? primary : muted,
+                s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            color: s.contains(WidgetState.selected) ? primary : muted,
           ),
         ),
-        iconTheme: MaterialStateProperty.resolveWith(
+        iconTheme: WidgetStateProperty.resolveWith(
           (s) => IconThemeData(
-            color: s.contains(MaterialState.selected) ? primary : muted,
+            color: s.contains(WidgetState.selected) ? primary : muted,
           ),
         ),
       ),
@@ -231,18 +230,20 @@ class AppCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.color,
     this.padding = const EdgeInsets.all(AppSpace.lg),
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final Color? color;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: scheme.surface,
+      color: color ?? scheme.surface,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

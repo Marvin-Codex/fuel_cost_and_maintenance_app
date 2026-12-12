@@ -18,6 +18,7 @@ import 'package:fuel_cost_and_maintenance_app/screens/telemetry_page.dart';
 import 'package:fuel_cost_and_maintenance_app/screens/trips_page.dart';
 import 'package:fuel_cost_and_maintenance_app/services/access.dart';
 import 'package:fuel_cost_and_maintenance_app/services/api_service.dart';
+import 'package:fuel_cost_and_maintenance_app/services/local_gps_store.dart';
 import 'package:fuel_cost_and_maintenance_app/services/local_trip_store.dart';
 import 'package:fuel_cost_and_maintenance_app/services/local_vehicle_store.dart';
 
@@ -188,6 +189,7 @@ void main() {
         home: Scaffold(
           body: TripsPage(
             store: LocalTripStore(database),
+            gpsStore: LocalGpsStore(database),
             vehicles: const [],
             access: const Access.offlineLocal(),
             onChanged: () {},
