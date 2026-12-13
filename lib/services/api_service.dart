@@ -4,12 +4,23 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  ApiService({String? baseUrl})
-      : _baseUrl = (baseUrl ?? _defaultBaseUrl).replaceAll(RegExp(r'/$'), '');
+  ApiService({String? baseUrl, bool allowInsecure = false})
+      : _baseUrl = _validateBaseUrl(baseUrl ?? _defaultBaseUrl, allowInsecure);
   static const String _defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:8000',
+    defaultValue: 'https://api.example.com', // Changed to HTTPS default
   );
+
+  static String _validateBaseUrl(String url, bool allowInsecure) {
+    final sanitized = url.replaceAll(RegExp(r'/$'), '');
+    final uri = Uri.parse(sanitized);
+    if (!allowInsecure && uri.scheme != 'https') {
+      throw ArgumentError(
+        'Insecure HTTP URLs are not allowed. Use HTTPS or set allowInsecure=true for local development.',
+      );
+    }
+    return sanitized;
+  }
 
   final String _baseUrl;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();

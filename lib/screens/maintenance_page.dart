@@ -6,6 +6,7 @@ import '../models/vehicle.dart';
 import '../services/access.dart';
 import '../services/api_service.dart';
 import '../services/local_maintenance_store.dart';
+import '../widgets/pull_to_refresh.dart';
 
 class MaintenancePage extends StatefulWidget {
   const MaintenancePage({
@@ -130,6 +131,10 @@ class _MaintenancePageState extends State<MaintenancePage> {
                 : null;
     DateTime serviceDate = DateTime.now();
 
+    String? serviceTypeError;
+    String? odometerError;
+    String? costError;
+
     await showDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -160,36 +165,56 @@ class _MaintenancePageState extends State<MaintenancePage> {
                   TextField(
                     controller: serviceTypeController,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
+                    maxLength: 100,
+                    decoration: InputDecoration(
                       labelText: 'Service type',
                       hintText: 'e.g. Oil & filter change',
-                      prefixIcon: Icon(Icons.build_outlined),
+                      prefixIcon: const Icon(Icons.build_outlined),
+                      errorText: serviceTypeError,
                     ),
+                    onChanged: (_) {
+                      if (serviceTypeError != null) {
+                        setDialogState(() => serviceTypeError = null);
+                      }
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: odometerController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Odometer',
                       suffixText: 'km',
-                      prefixIcon: Icon(Icons.speed_outlined),
+                      prefixIcon: const Icon(Icons.speed_outlined),
+                      errorText: odometerError,
                     ),
+                    onChanged: (_) {
+                      if (odometerError != null) {
+                        setDialogState(() => odometerError = null);
+                      }
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: costController,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Total cost',
-                      prefixIcon: Icon(Icons.payments_outlined),
+                      prefixIcon: const Icon(Icons.payments_outlined),
+                      errorText: costError,
                     ),
+                    onChanged: (_) {
+                      if (costError != null) {
+                        setDialogState(() => costError = null);
+                      }
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: notesController,
                     maxLines: 2,
+                    maxLength: 500,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
                       labelText: 'Notes (optional)',
@@ -207,16 +232,66 @@ class _MaintenancePageState extends State<MaintenancePage> {
             ),
             FilledButton(
               onPressed: () {
+                // Validation and sanitization
+                final serviceType = serviceTypeController.text
+                    .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '')
+                    .trim();
+                final odoText = odometerController.text.trim();
+                final costText = costController.text.trim();
+                final notes = notesController.text
+                    .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '')
+                    .trim();
+
+                bool hasError = false;
+
+                if (serviceType.isEmpty) {
+                  setDialogState(
+                      () => serviceTypeError = 'Enter a service type.');
+                  hasError = true;
+                }
+
+                int odo = 0;
+                if (odoText.isNotEmpty) {
+                  final parsed = int.tryParse(odoText);
+                  if (parsed == null || parsed < 0) {
+                    setDialogState(() =>
+                        odometerError = 'Enter a valid odometer reading.');
+                    hasError = true;
+                  } else if (parsed > 9999999) {
+                    setDialogState(() =>
+                        odometerError = 'Odometer seems too high.');
+                    hasError = true;
+                  } else {
+                    odo = parsed;
+                  }
+                }
+
+                double cost = 0;
+                if (costText.isNotEmpty) {
+                  final parsed = double.tryParse(costText);
+                  if (parsed == null || parsed < 0) {
+                    setDialogState(
+                        () => costError = 'Enter a valid cost amount.');
+                    hasError = true;
+                  } else if (parsed > 100000) {
+                    setDialogState(
+                        () => costError = 'Cost seems too high (max 100,000).');
+                    hasError = true;
+                  } else {
+                    cost = parsed;
+                  }
+                }
+
+                if (hasError) return;
+
                 final record = MaintenanceRecord(
                   id: 'maintenance-${DateTime.now().millisecondsSinceEpoch}',
                   vehicleId: vehicleId ?? '',
-                  serviceType: serviceTypeController.text.trim().isEmpty
-                      ? 'Service'
-                      : serviceTypeController.text.trim(),
+                  serviceType: serviceType,
                   serviceDate: serviceDate,
-                  odometerKm: int.tryParse(odometerController.text.trim()) ?? 0,
-                  cost: double.tryParse(costController.text.trim()) ?? 0,
-                  notes: notesController.text.trim(),
+                  odometerKm: odo,
+                  cost: cost,
+                  notes: notes.length > 500 ? notes.substring(0, 500) : notes,
                 );
                 widget.store.addRecord(record);
                 widget.onChanged();
@@ -251,179 +326,222 @@ class _MaintenancePageState extends State<MaintenancePage> {
 
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('Maintenance', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(
-          'Track service history and upcoming reminders.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SectionHeader('Upcoming reminders'),
-        if (_loadingReminders)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: LinearProgressIndicator(),
-          )
-        else if (_reminderError != null)
-          AppCard(
-            child: Row(
-              children: [
-                Icon(Icons.cloud_off_outlined, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _reminderError!,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (_reminders.isEmpty)
-          const AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(Icons.event_available_outlined),
-              title: Text('No open reminders'),
-              subtitle: Text('All scheduled service intervals are on track.'),
-            ),
-          )
-        else
-          for (final reminder in _reminders)
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: ((reminder['computed_status'] ?? reminder['status']) ==
-                                'overdue'
-                            ? AppColors.danger
-                            : scheme.primary)
-                        .withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    (reminder['computed_status'] ?? reminder['status']) ==
-                            'overdue'
-                        ? Icons.warning_amber_rounded
-                        : Icons.event_note_outlined,
-                    color: (reminder['computed_status'] ?? reminder['status']) ==
-                            'overdue'
-                        ? AppColors.danger
-                        : scheme.primary,
-                  ),
-                ),
-                title: Text((reminder['service_type'] ?? 'Service').toString()),
-                subtitle: Text(_reminderDetail(reminder)),
-                trailing: widget.access.can(Permission.maintenanceEdit)
-                    ? IconButton(
-                        tooltip: 'Mark complete',
-                        onPressed:
-                            _completingReminderId == reminder['id'].toString()
-                                ? null
-                                : () => _completeReminder(reminder),
-                        icon: _completingReminderId == reminder['id'].toString()
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.check_circle_outline),
-                      )
-                    : null,
-              ),
-            ),
-        const SizedBox(height: 8),
-        if (widget.access.canLogMaintenance)
-          FilledButton.icon(
-            onPressed: _add,
-            icon: const Icon(Icons.build_outlined),
-            label: const Text('Log service'),
+    return PullToRefresh(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          // Header with title and description
+          Text('Maintenance', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            'Track service history and upcoming reminders.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-        const SectionHeader('Service history'),
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                value: widget.vehicles
-                        .any((vehicle) => vehicle.id == _vehicleFilterId)
-                    ? _vehicleFilterId
-                    : _allVehicles,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Vehicle'),
-                items: [
-                  const DropdownMenuItem(
-                    value: _allVehicles,
-                    child: Text('All vehicles'),
-                  ),
-                  ...widget.vehicles.map((vehicle) => DropdownMenuItem(
-                        value: vehicle.id,
-                        child: Text(vehicle.name,
-                            overflow: TextOverflow.ellipsis),
-                      )),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _vehicleFilterId = value);
-                },
-              ),
+          const SizedBox(height: 16),
+
+          // Upcoming reminders section
+          SectionHeader('Upcoming reminders'),
+          _loadingReminders
+              ? const SkeletonList(itemCount: 3, itemHeight: 72)
+              : _reminderError != null
+                  ? AppCard(
+                      child: Row(
+                        children: [
+                          Icon(Icons.cloud_off_outlined,
+                              color: scheme.onSurfaceVariant),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _reminderError!,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _reminders.isEmpty
+                      ? EmptyState(
+                          icon: Icons.event_available_outlined,
+                          title: 'No open reminders',
+                          message:
+                              'All scheduled service intervals are on track.',
+                          action: widget.access.canLogMaintenance ? _add : null,
+                          actionLabel: widget.access.canLogMaintenance
+                              ? 'Log service'
+                              : null,
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _reminders.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final reminder = _reminders[index];
+                            final isOverdue =
+                                (reminder['computed_status'] ??
+                                    reminder['status']) ==
+                                'overdue';
+                            return AppCard(
+                              padding: EdgeInsets.zero,
+                              child: ListTile(
+                                leading: Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: (isOverdue
+                                            ? AppColors.danger
+                                            : scheme.primary)
+                                        .withOpacity(0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    isOverdue
+                                        ? Icons.warning_amber_rounded
+                                        : Icons.event_note_outlined,
+                                    color:
+                                        isOverdue ? AppColors.danger : scheme.primary,
+                                  ),
+                                ),
+                                title: Text(
+                                    (reminder['service_type'] ?? 'Service')
+                                        .toString()),
+                                subtitle: Text(_reminderDetail(reminder)),
+                                trailing: widget.access.can(Permission.maintenanceEdit)
+                                    ? IconButton(
+                                        tooltip: 'Mark complete',
+                                        onPressed:
+                                            _completingReminderId ==
+                                                    reminder['id'].toString()
+                                                ? null
+                                                : () => _completeReminder(reminder),
+                                        icon: _completingReminderId ==
+                                                reminder['id'].toString()
+                                            ? const SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child: CircularProgressIndicator(
+                                                    strokeWidth: 2),
+                                              )
+                                            : const Icon(Icons.check_circle_outline),
+                                      )
+                                    : null,
+                              ),
+                            );
+                          },
+                        ),
+
+          const SizedBox(height: 8),
+          if (widget.access.canLogMaintenance)
+            FilledButton.icon(
+              onPressed: _add,
+              icon: const Icon(Icons.build_outlined),
+              label: const Text('Log service'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                value: _periodFilter,
-                decoration: const InputDecoration(labelText: 'Period'),
-                items: const [
-                  DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-                  DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-                  DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-                  DropdownMenuItem(value: 'all', child: Text('All time')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _periodFilter = value);
-                },
+
+          const SectionHeader('Service history'),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: widget.vehicles
+                          .any((vehicle) => vehicle.id == _vehicleFilterId)
+                      ? _vehicleFilterId
+                      : _allVehicles,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Vehicle'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: _allVehicles,
+                      child: Text('All vehicles'),
+                    ),
+                    ...widget.vehicles.map((vehicle) => DropdownMenuItem(
+                          value: vehicle.id,
+                          child: Text(vehicle.name,
+                              overflow: TextOverflow.ellipsis),
+                        )),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _vehicleFilterId = value);
+                  },
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _periodFilter,
+                  decoration: const InputDecoration(labelText: 'Period'),
+                  items: const [
+                    DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                    DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                    DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                    DropdownMenuItem(value: 'all', child: Text('All time')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _periodFilter = value);
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Service history list with empty state
+          records.isEmpty
+              ? EmptyListState(
+                  icon: Icons.build_outlined,
+                  title: cutoff == null && _vehicleFilterId == _allVehicles
+                      ? 'No service records yet'
+                      : 'No matching records',
+                  message: cutoff == null && _vehicleFilterId == _allVehicles
+                      ? 'Log your first service to start building history.'
+                      : 'Try adjusting the filters to find records.',
+                  onRefresh: _refresh,
+                )
+              : ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: records.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final record = records[index];
+                    return _buildRecordCard(context, record);
+                  },
+                ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _refresh() async {
+    await widget.api.listMaintenanceReminders(vehicle: widget.vehicleId);
+    widget.onChanged();
+  }
+
+  Widget _buildRecordCard(BuildContext context, MaintenanceRecord record) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: scheme.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(Icons.build_rounded, color: scheme.primary),
         ),
-        const SizedBox(height: 16),
-        if (records.isEmpty)
-          AppCard(
-            child: Text(
-              cutoff == null && _vehicleFilterId == _allVehicles
-                  ? 'No service records yet.'
-                  : 'No service records match these filters.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          )
-        else
-          for (final record in records)
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.build_rounded, color: scheme.primary),
-                ),
-                title: Text(record.serviceType),
-                subtitle: Text(
-                  '${record.serviceDate.toLocal().toString().split(' ').first} • '
-                  '${record.odometerKm} km • ${record.cost.toStringAsFixed(2)}'
-                  '${record.notes.isNotEmpty ? '\n${record.notes}' : ''}',
-                ),
-                isThreeLine: record.notes.isNotEmpty,
-              ),
-            ),
-      ],
+        title: Text(record.serviceType),
+        subtitle: Text(
+          '${record.serviceDate.toLocal().toString().split(' ').first} • '
+          '${record.odometerKm} km • ${record.cost.toStringAsFixed(2)}'
+          '${record.notes.isNotEmpty ? '\n${record.notes}' : ''}',
+        ),
+        isThreeLine: record.notes.isNotEmpty,
+      ),
     );
   }
 }

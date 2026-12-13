@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../core/app_theme.dart';
 import '../services/api_service.dart';
+import '../widgets/pull_to_refresh.dart';
 
 class PlanTripPage extends StatefulWidget {
   const PlanTripPage({super.key, required this.api});
@@ -207,9 +208,17 @@ class _PlanTripPageState extends State<PlanTripPage> {
     final selected = _routes.isNotEmpty ? _routes[_selectedIndex] : null;
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
+    return PullToRefresh(
+      onRefresh: () async {
+        // Refresh the route if we have endpoints
+        if (_origin != null && _destination != null) {
+          await _plan();
+        }
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
         Text('Plan a trip', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
@@ -466,6 +475,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
             ),
         ],
       ],
+    ),
     );
   }
 }

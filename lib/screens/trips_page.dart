@@ -12,6 +12,7 @@ import '../models/vehicle.dart';
 import '../services/access.dart';
 import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
+import '../widgets/pull_to_refresh.dart';
 
 class TripsPage extends StatefulWidget {
   const TripsPage({
@@ -469,177 +470,22 @@ class _TripsPageState extends State<TripsPage> {
     final mapCenter = currentPoint == null
         ? const LatLng(0.3476, 32.5825)
         : LatLng(currentPoint.latitude, currentPoint.longitude);
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Trips',
-          style: Theme.of(context)
-              .textTheme
-              .headlineSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        const Text('Record journeys with GPS and review history.'),
-        const SizedBox(height: 12),
-        SectionHeader('Live Trip', action: TextButton(
-          onPressed: _points.length >= 2 ? _stop : _start,
-          child: Text(_tracking ? 'Stop trip' : 'Start trip'),
-        )),
-        if (_error != null) ...[
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          const SizedBox(height: 8),
-        ],
-        if (_tracking) ...[
-          Text('Trip in progress',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 280,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: mapCenter,
-                  initialZoom: 15,
-                  onMapReady: () {
-                    if (currentPoint != null) {
-                      _mapController.move(mapCenter, 15);
-                    }
-                  },
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'fuel_cost_and_maintenance_app',
-                  ),
-                  if (_points.isNotEmpty)
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: _points
-                              .map((point) =>
-                                  LatLng(point.latitude, point.longitude))
-                              .toList(),
-                          strokeWidth: 5,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  if (_points.isNotEmpty || currentPoint != null)
-                    MarkerLayer(
-                      markers: [
-                        if (_points.isNotEmpty)
-                          Marker(
-                            point: LatLng(
-                              _points.first.latitude,
-                              _points.first.longitude,
-                            ),
-                            width: 40,
-                            height: 40,
-                            child: const Icon(
-                              Icons.trip_origin,
-                              color: Colors.green,
-                              size: 28,
-                            ),
-                          ),
-                        if (currentPoint != null)
-                          Marker(
-                            point: mapCenter,
-                            width: 44,
-                            height: 44,
-                            child: const Icon(
-                              Icons.my_location,
-                              color: Colors.red,
-                              size: 30,
-                            ),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _LiveMetric(
-                  label: 'Distance',
-                  value: '${(_distanceMeters / 1000).toStringAsFixed(2)} km'),
-              _LiveMetric(
-                  label: 'Duration', value: _formatDuration(elapsedSeconds)),
-              _LiveMetric(
-                  label: 'Speed',
-                  value: '${_speedKmh.toStringAsFixed(0)} km/h'),
-              _LiveMetric(label: 'GPS fixes', value: '${_points.length}'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _originController,
-            decoration: const InputDecoration(
-              labelText: 'Origin (editable)',
-              prefixIcon: Icon(Icons.trip_origin),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _destinationController,
-            decoration: const InputDecoration(
-              labelText: 'Destination (blank uses stop location)',
-              prefixIcon: Icon(Icons.flag_outlined),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            currentPoint == null
-                ? 'Locating current position…'
-                : 'Current location: ${_formatCoordinates(currentPoint)}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-        FilledButton.icon(
-          onPressed: _saving
-              ? null
-              : _tracking
-                  ? _stop
-                  : (_points.length >= 2 ? _stop : _start),
-          icon: Icon(_saving
-              ? Icons.hourglass_top
-              : _tracking
-                  ? Icons.stop
-                  : Icons.play_arrow),
-          label: Text(_saving
-              ? 'Saving trip…'
-              : _tracking
-                  ? 'Stop trip and save'
-                  : _points.length >= 2
-                      ? 'Save trip'
-                      : 'Start trip'),
-        ),
-        const SizedBox(height: 16),
-        SectionHeader('History', action: DropdownButton<String>(
-          value: _historyRange,
-          onChanged: (value) {
-            if (value != null) setState(() => _historyRange = value);
-          },
-          items: const [
-            DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-            DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-            DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-            DropdownMenuItem(value: 'all', child: Text('All time')),
-          ],
-        )),
-        const SizedBox(height: 8),
-        if (trips.isEmpty)
-          Text(cutoff == null
-              ? 'No trips recorded yet.'
-              : 'No trips in this period.')
-        else
+
+    // Build the trip history list
+    Widget buildHistoryList() {
+      if (trips.isEmpty) {
+        return EmptyListState(
+          icon: Icons.alt_route,
+          title: cutoff == null ? 'No trips recorded yet' : 'No trips in this period',
+          message: cutoff == null
+              ? 'Start recording trips to build your travel history.'
+              : 'Try a different time range or record a new trip.',
+          onRefresh: null,
+        );
+      }
+
+      return Column(
+        children: [
           for (final trip in trips)
             Card(
               child: ListTile(
@@ -654,7 +500,185 @@ class _TripsPageState extends State<TripsPage> {
                 onTap: () => _showTripDetails(trip),
               ),
             ),
-      ],
+        ],
+      );
+    }
+
+    return PullToRefresh(
+      onRefresh: () async {
+        // Trigger a refresh of the trip store
+        widget.onChanged();
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Text(
+            'Trips',
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          const Text('Record journeys with GPS and review history.'),
+          const SizedBox(height: 12),
+          SectionHeader('Live Trip', action: TextButton(
+            onPressed: _points.length >= 2 ? _stop : _start,
+            child: Text(_tracking ? 'Stop trip' : 'Start trip'),
+          )),
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            const SizedBox(height: 8),
+          ],
+          if (_tracking) ...[
+            Text('Trip in progress',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 280,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: mapCenter,
+                    initialZoom: 15,
+                    onMapReady: () {
+                      if (currentPoint != null) {
+                        _mapController.move(mapCenter, 15);
+                      }
+                    },
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'fuel_cost_and_maintenance_app',
+                    ),
+                    if (_points.isNotEmpty)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: _points
+                                .map((point) =>
+                                    LatLng(point.latitude, point.longitude))
+                                .toList(),
+                            strokeWidth: 5,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ],
+                      ),
+                    if (_points.isNotEmpty || currentPoint != null)
+                      MarkerLayer(
+                        markers: [
+                          if (_points.isNotEmpty)
+                            Marker(
+                              point: LatLng(
+                                _points.first.latitude,
+                                _points.first.longitude,
+                              ),
+                              width: 40,
+                              height: 40,
+                              child: const Icon(
+                                Icons.trip_origin,
+                                color: Colors.green,
+                                size: 28,
+                              ),
+                            ),
+                          if (currentPoint != null)
+                            Marker(
+                              point: mapCenter,
+                              width: 44,
+                              height: 44,
+                              child: const Icon(
+                                Icons.my_location,
+                                color: Colors.red,
+                                size: 30,
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _LiveMetric(
+                    label: 'Distance',
+                    value: '${(_distanceMeters / 1000).toStringAsFixed(2)} km'),
+                _LiveMetric(
+                    label: 'Duration', value: _formatDuration(elapsedSeconds)),
+                _LiveMetric(
+                    label: 'Speed',
+                    value: '${_speedKmh.toStringAsFixed(0)} km/h'),
+                _LiveMetric(label: 'GPS fixes', value: '${_points.length}'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _originController,
+              decoration: const InputDecoration(
+                labelText: 'Origin (editable)',
+                prefixIcon: Icon(Icons.trip_origin),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _destinationController,
+              decoration: const InputDecoration(
+                labelText: 'Destination (blank uses stop location)',
+                prefixIcon: Icon(Icons.flag_outlined),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              currentPoint == null
+                  ? 'Locating current position…'
+                  : 'Current location: ${_formatCoordinates(currentPoint)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          FilledButton.icon(
+            onPressed: _saving
+                ? null
+                : _tracking
+                    ? _stop
+                    : (_points.length >= 2 ? _stop : _start),
+            icon: Icon(_saving
+                ? Icons.hourglass_top
+                : _tracking
+                    ? Icons.stop
+                    : Icons.play_arrow),
+            label: Text(_saving
+                ? 'Saving trip…'
+                : _tracking
+                    ? 'Stop trip and save'
+                    : _points.length >= 2
+                        ? 'Save trip'
+                        : 'Start trip'),
+          ),
+          const SizedBox(height: 16),
+          SectionHeader('History', action: DropdownButton<String>(
+            value: _historyRange,
+            onChanged: (value) {
+              if (value != null) setState(() => _historyRange = value);
+            },
+            items: const [
+              DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+              DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+              DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+              DropdownMenuItem(value: 'all', child: Text('All time')),
+            ],
+          )),
+          const SizedBox(height: 8),
+          buildHistoryList(),
+        ],
+      ),
     );
   }
 }

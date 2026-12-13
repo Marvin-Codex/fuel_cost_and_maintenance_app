@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
 import 'database/app_database.dart' show AppDatabase;
@@ -19,6 +20,7 @@ import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
 import 'services/sync_service.dart';
+import 'widgets/pull_to_refresh.dart';
 
 const supportedCurrencies = ['UGX', 'USD', 'EUR', 'GBP', 'KES', 'TZS'];
 
@@ -119,7 +121,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Access _access = const Access.offlineLocal();
 
   final ApiService _api = ApiService();
-  late final SyncService _sync = SyncService(_api);
+  late final SyncService _sync = SyncService(_api, _appDatabase);
   bool _syncing = false;
   bool _hasSession = false;
   String? _userName;
@@ -129,13 +131,65 @@ class _DashboardPageState extends State<DashboardPage> {
   bool _dashboardLoading = false;
   String? _dashboardError;
 
+  // Connectivity and sync monitoring
+  final Connectivity _connectivity = Connectivity();
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  bool _isOnline = true;
+  int _pendingSyncCount = 0;
+  Timer? _pendingSyncTimer;
+
   @override
   void initState() {
     super.initState();
     _restoreCachedSession();
     unawaited(_restoreCachedPreferences());
     _loadStores();
+    _initConnectivity();
+    _startPendingSyncMonitor();
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncNow());
+  }
+
+  void _initConnectivity() {
+    // Check initial connectivity
+    _connectivity.checkConnectivity().then((results) {
+      if (mounted) {
+        setState(() {
+          _isOnline = results.any((r) => r != ConnectivityResult.none);
+        });
+        if (_isOnline) {
+          _syncNow();
+        }
+      }
+    });
+
+    // Listen for connectivity changes
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen((results) {
+      final wasOnline = _isOnline;
+      final isNowOnline = results.any((r) => r != ConnectivityResult.none);
+      if (mounted) {
+        setState(() => _isOnline = isNowOnline);
+      }
+      // Trigger sync when coming online
+      if (!wasOnline && isNowOnline) {
+        _syncNow();
+      }
+    });
+  }
+
+  void _startPendingSyncMonitor() {
+    _pendingSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _updatePendingSyncCount();
+    });
+    _updatePendingSyncCount();
+  }
+
+  Future<void> _updatePendingSyncCount() async {
+    try {
+      final count = await _sync.getPendingSyncCount();
+      if (mounted) {
+        setState(() => _pendingSyncCount = count);
+      }
+    } catch (_) {}
   }
 
   Future<void> _restoreCachedSession() async {
@@ -209,6 +263,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   void dispose() {
+    _connectivitySubscription?.cancel();
+    _pendingSyncTimer?.cancel();
     _appDatabase.close();
     super.dispose();
   }
@@ -1416,6 +1472,9 @@ class _DashboardPageState extends State<DashboardPage> {
     final litres = TextEditingController();
     final cost = TextEditingController();
     final odometer = TextEditingController();
+    String? litresError;
+    String? costError;
+    String? odometerError;
     showDialog<void>(
       context: context,
       builder: (context) => _OwnsControllers(
@@ -1448,11 +1507,15 @@ class _DashboardPageState extends State<DashboardPage> {
                     controller: litres,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Volume',
                       suffixText: 'L',
-                      prefixIcon: Icon(Icons.local_gas_station_outlined),
+                      prefixIcon: const Icon(Icons.local_gas_station_outlined),
+                      errorText: litresError,
                     ),
+                    onChanged: (_) {
+                      setDialogState(() => litresError = null);
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -1463,17 +1526,25 @@ class _DashboardPageState extends State<DashboardPage> {
                       labelText: 'Total cost',
                       prefixText: '$_currency ',
                       prefixIcon: const Icon(Icons.payments_outlined),
+                      errorText: costError,
                     ),
+                    onChanged: (_) {
+                      setDialogState(() => costError = null);
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: odometer,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Odometer reading',
                       suffixText: 'km',
-                      prefixIcon: Icon(Icons.speed_outlined),
+                      prefixIcon: const Icon(Icons.speed_outlined),
+                      errorText: odometerError,
                     ),
+                    onChanged: (_) {
+                      setDialogState(() => odometerError = null);
+                    },
                   ),
                 ],
               ),
@@ -1486,25 +1557,52 @@ class _DashboardPageState extends State<DashboardPage> {
                 onPressed: selectedVehicleId == null
                     ? null
                     : () async {
-                        final litresValue = double.tryParse(litres.text);
-                        final costValue = double.tryParse(cost.text);
-                        final odometerValue = double.tryParse(odometer.text);
-                        if (litresValue != null &&
-                            litresValue > 0 &&
-                            costValue != null &&
-                            costValue >= 0 &&
-                            odometerValue != null &&
-                            odometerValue >= 0) {
-                          await _fuelStore.addRecord(
-                            vehicleId: selectedVehicleId!,
-                            litres: litresValue,
-                            cost: costValue,
-                            odometer: odometerValue,
-                          );
-                          if (!mounted || !context.mounted) return;
-                          setState(() {});
-                          Navigator.pop(context);
+                        // Sanitize and validate inputs
+                        final litresText = litres.text.trim();
+                        final costText = cost.text.trim();
+                        final odometerText = odometer.text.trim();
+
+                        final litresValue = double.tryParse(litresText);
+                        final costValue = double.tryParse(costText);
+                        final odometerValue = double.tryParse(odometerText);
+
+                        bool hasError = false;
+                        if (litresValue == null || litresValue <= 0) {
+                          litresError = 'Enter a valid volume greater than 0';
+                          hasError = true;
+                        } else if (litresValue > 1000) {
+                          litresError = 'Volume seems too high (max 1000 L)';
+                          hasError = true;
                         }
+                        if (costValue == null || costValue < 0) {
+                          costError = 'Enter a valid cost (0 or greater)';
+                          hasError = true;
+                        } else if (costValue > 10000) {
+                          costError = 'Cost seems too high (max 10000)';
+                          hasError = true;
+                        }
+                        if (odometerValue == null || odometerValue < 0) {
+                          odometerError = 'Enter a valid odometer reading';
+                          hasError = true;
+                        } else if (odometerValue > 9999999) {
+                          odometerError = 'Odometer reading seems too high';
+                          hasError = true;
+                        }
+
+                        if (hasError) {
+                          setDialogState(() {});
+                          return;
+                        }
+
+                        await _fuelStore.addRecord(
+                          vehicleId: selectedVehicleId!,
+                          litres: litresValue!,
+                          cost: costValue!,
+                          odometer: odometerValue!,
+                        );
+                        if (!mounted || !context.mounted) return;
+                        setState(() {});
+                        Navigator.pop(context);
                       },
                 child: const Text('Save'),
               ),
@@ -1542,6 +1640,7 @@ class _DashboardPageState extends State<DashboardPage> {
         reminders: _dashboardReminders,
         loading: _dashboardLoading,
         error: _dashboardError,
+        onRefresh: _loadDashboardOverview,
       ),
       _VehiclesContent(
         vehicles: _vehicleStore.vehicles,
@@ -1560,6 +1659,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onPermanentDelete: _access.can(Permission.delete)
             ? _confirmPermanentVehicleDelete
             : null,
+        onRefresh: _vehicleStore.load,
       ),
       _FuelContent(
         records: _fuelStore.records,
@@ -1567,6 +1667,7 @@ class _DashboardPageState extends State<DashboardPage> {
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
         onAdd: _access.canLogFuel ? _showAddFuelDialog : null,
+        onRefresh: _fuelStore.load,
       ),
       TripsPage(
         store: _tripStore,
@@ -1617,14 +1718,19 @@ class _DashboardPageState extends State<DashboardPage> {
               }).toList(),
             ),
           IconButton(
-            tooltip: 'Sync',
+            tooltip: _isOnline ? 'Sync' : 'Offline - will sync when online',
             onPressed: _syncing ? null : _syncNow,
             icon: SyncPill(
               state: _syncing
                   ? SyncState.syncing
-                  : _hasSession
-                      ? SyncState.synced
-                      : SyncState.offline,
+                  : !_isOnline
+                      ? SyncState.offline
+                      : _pendingSyncCount > 0
+                          ? SyncState.pending
+                          : _hasSession
+                              ? SyncState.synced
+                              : SyncState.offline,
+              pendingCount: _pendingSyncCount,
             ),
           ),
           IconButton(
@@ -2055,32 +2161,99 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   }
 
   Future<void> _save() async {
+    // Sanitize and validate all inputs
     final name = _nameController.text.trim();
-    final tank = double.tryParse(_tankController.text.trim());
-    final consumption = double.tryParse(_consumptionController.text.trim());
+    final make = _makeController.text.trim();
+    final model = _modelController.text.trim();
+    final yearText = _yearController.text.trim();
+    final engine = _engineController.text.trim();
+    final tankText = _tankController.text.trim();
+    final consumptionText = _consumptionController.text.trim();
+    final seatsText = _seatsController.text.trim();
+    final payloadText = _payloadController.text.trim();
+
+    String? error;
+
+    // Name validation
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a vehicle name.');
+      error = 'Enter a vehicle name.';
+    } else if (name.length > 100) {
+      error = 'Vehicle name is too long (max 100 characters).';
+    }
+
+    // Year validation
+    final currentYear = DateTime.now().year;
+    int? year;
+    if (yearText.isNotEmpty) {
+      year = int.tryParse(yearText);
+      if (year == null || year < 1900 || year > currentYear + 1) {
+        error = 'Enter a valid year (1900-${currentYear + 1}).';
+      }
+    } else {
+      year = currentYear;
+    }
+
+    // Tank validation
+    final tank = double.tryParse(tankText);
+    if (tank == null || tank <= 0) {
+      error = 'Tank capacity must be greater than 0.';
+    } else if (tank > 500) {
+      error = 'Tank capacity seems too high (max 500 L).';
+    }
+
+    // Consumption validation
+    final consumption = double.tryParse(consumptionText);
+    if (consumption == null || consumption <= 0) {
+      error = 'Reference consumption must be greater than 0.';
+    } else if (consumption > 100) {
+      error = 'Consumption seems too high (max 100 L/100km).';
+    }
+
+    // Seats validation
+    int? seats;
+    if (seatsText.isNotEmpty) {
+      seats = int.tryParse(seatsText);
+      if (seats == null || seats < 1 || seats > 20) {
+        error = 'Seats must be between 1 and 20.';
+      }
+    }
+
+    // Payload validation
+    double? payload;
+    if (payloadText.isNotEmpty) {
+      payload = double.tryParse(payloadText);
+      if (payload == null || payload < 0) {
+        error = 'Payload capacity must be 0 or greater.';
+      } else if (payload > 50000) {
+        error = 'Payload capacity seems too high (max 50000 kg).';
+      }
+    }
+
+    // Sanitize text fields (limit length, remove control chars)
+    final sanitizedName = _sanitizeInput(name, 100);
+    final sanitizedMake = _sanitizeInput(make, 50);
+    final sanitizedModel = _sanitizeInput(model, 50);
+    final sanitizedEngine = _sanitizeInput(engine, 50);
+
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
-    if (tank == null || tank <= 0 || consumption == null || consumption <= 0) {
-      setState(() => _error =
-          'Advanced tank and consumption values must be greater than zero.');
-      return;
-    }
+
     final existing = widget.vehicle;
     final vehicle = Vehicle(
       id: existing?.id ?? 'custom-${DateTime.now().microsecondsSinceEpoch}',
-      name: name,
+      name: sanitizedName,
       type: _type,
-      manufacturer: _makeController.text.trim(),
-      model: _modelController.text.trim(),
-      year: int.tryParse(_yearController.text.trim()) ?? DateTime.now().year,
-      engine: _engineController.text.trim(),
+      manufacturer: sanitizedMake,
+      model: sanitizedModel,
+      year: year!,
+      engine: sanitizedEngine,
       fuelType: _fuelType,
-      tankCapacityLitres: tank,
-      referenceConsumption: consumption,
-      seatingCapacity: int.tryParse(_seatsController.text.trim()),
-      payloadCapacityKg: double.tryParse(_payloadController.text.trim()),
+      tankCapacityLitres: tank!,
+      referenceConsumption: consumption!,
+      seatingCapacity: seats,
+      payloadCapacityKg: payload,
     );
     setState(() {
       _saving = true;
@@ -2098,6 +2271,12 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     }
   }
 
+  String _sanitizeInput(String input, int maxLength) {
+    // Remove control characters and limit length
+    final sanitized = input.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '');
+    return sanitized.length > maxLength ? sanitized.substring(0, maxLength) : sanitized;
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(widget.vehicle == null ? 'Custom vehicle' : 'Edit vehicle'),
@@ -2111,6 +2290,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                   controller: _nameController,
                   decoration: const InputDecoration(labelText: 'Vehicle name'),
                   textCapitalization: TextCapitalization.words,
+                  maxLength: 100,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<VehicleType>(
@@ -2137,22 +2317,26 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                     TextField(
                       controller: _makeController,
                       decoration: const InputDecoration(labelText: 'Make'),
+                      maxLength: 50,
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _modelController,
                       decoration: const InputDecoration(labelText: 'Model'),
+                      maxLength: 50,
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _yearController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(labelText: 'Year'),
+                      maxLength: 4,
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _engineController,
                       decoration: const InputDecoration(labelText: 'Engine'),
+                      maxLength: 50,
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -2260,6 +2444,7 @@ class _DashboardContent extends StatelessWidget {
     required this.reminders,
     required this.loading,
     required this.error,
+    required this.onRefresh,
   });
 
   final int vehicleCount;
@@ -2275,6 +2460,7 @@ class _DashboardContent extends StatelessWidget {
   final List<Map<String, dynamic>> reminders;
   final bool loading;
   final String? error;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -2282,128 +2468,145 @@ class _DashboardContent extends StatelessWidget {
       summary?['fuel']?['this_month_cost'],
       totalFuelCost,
     );
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          userName == null
-              ? _timeBasedGreeting(DateTime.now())
-              : '${_timeBasedGreeting(DateTime.now())}, $userName',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Your vehicle costs at a glance',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (vehicles.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            value: vehicles.any((v) => v.id == selectedVehicleId)
-                ? selectedVehicleId
-                : vehicles.first.id,
-            decoration: const InputDecoration(
-              labelText: 'Active vehicle',
-              prefixIcon: Icon(Icons.directions_car_outlined),
-            ),
-            items: vehicles
-                .map((vehicle) => DropdownMenuItem(
-                      value: vehicle.id,
-                      child: Text(vehicle.name, overflow: TextOverflow.ellipsis),
-                    ))
-                .toList(),
-            onChanged: onVehicleSelected,
-          ),
-        ],
-        if (error != null) ...[
-          const SizedBox(height: 8),
-          Text(error!, style: Theme.of(context).textTheme.bodySmall),
-        ],
-        const SizedBox(height: 18),
-        HeroCard(
-          eyebrow: summary == null ? 'Recorded fuel spend' : 'Fuel this month',
-          title: '$currency ${fuelCost.toStringAsFixed(0)}',
-          caption: loading
-              ? 'Refreshing vehicle summary…'
-              : '$vehicleCount vehicle${vehicleCount == 1 ? '' : 's'} • '
-                  '$fuelCount fill-up${fuelCount == 1 ? '' : 's'} logged',
-          trailing: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.insights_rounded,
-                color: Colors.white, size: 26),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: StatTile(
-                label: 'Average cost / L',
-                value: averageFuelCostPerLitre == 0
-                    ? '--'
-                    : '$currency ${averageFuelCostPerLitre.toStringAsFixed(2)}',
-                icon: Icons.local_gas_station_outlined,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: StatTile(
-                label: summary != null ? 'Trips this month' : 'Tracked fleet',
-                value: summary != null
-                    ? '${summary?['trips']?['month_count'] ?? 0}'
-                    : '$vehicleCount',
-                icon: Icons.route_outlined,
-                tint: AppColors.ok,
-              ),
-            ),
+
+    // Show skeleton while loading
+    if (loading) {
+      return PullToRefresh(
+        onRefresh: onRefresh,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SkeletonDashboard(),
           ],
         ),
-        if (summary != null) ...[
-          const SizedBox(height: 12),
-          StatTile(
-            label: 'Maintenance this month',
-            value:
-                '$currency ${_summaryNumber(summary?['maintenance']?['this_month_cost'], 0).toStringAsFixed(2)}',
-            icon: Icons.build_outlined,
-            tint: AppColors.warn,
+      );
+    }
+
+    return PullToRefresh(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Text(
+            userName == null
+                ? _timeBasedGreeting(DateTime.now())
+                : '${_timeBasedGreeting(DateTime.now())}, $userName',
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
-        ],
-        const SectionHeader('Next actions'),
-        const AppCard(
-          padding: EdgeInsets.zero,
-          child: ListTile(
-            leading: Icon(Icons.local_gas_station_outlined),
-            title: Text('Log a fuel purchase'),
-            subtitle: Text('Keep your consumption history accurate.'),
+          const SizedBox(height: 4),
+          Text(
+            'Your vehicle costs at a glance',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-        ),
-        if (reminders.isEmpty)
+          if (vehicles.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              value: vehicles.any((v) => v.id == selectedVehicleId)
+                  ? selectedVehicleId
+                  : vehicles.first.id,
+              decoration: const InputDecoration(
+                labelText: 'Active vehicle',
+                prefixIcon: Icon(Icons.directions_car_outlined),
+              ),
+              items: vehicles
+                  .map((vehicle) => DropdownMenuItem(
+                        value: vehicle.id,
+                        child: Text(vehicle.name, overflow: TextOverflow.ellipsis),
+                      ))
+                  .toList(),
+              onChanged: onVehicleSelected,
+            ),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Text(error!, style: Theme.of(context).textTheme.bodySmall),
+          ],
+          const SizedBox(height: 18),
+          HeroCard(
+            eyebrow: summary == null ? 'Recorded fuel spend' : 'Fuel this month',
+            title: '$currency ${fuelCost.toStringAsFixed(0)}',
+            caption: '$vehicleCount vehicle${vehicleCount == 1 ? '' : 's'} • '
+                '$fuelCount fill-up${fuelCount == 1 ? '' : 's'} logged',
+            trailing: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.insights_rounded,
+                  color: Colors.white, size: 26),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: StatTile(
+                  label: 'Average cost / L',
+                  value: averageFuelCostPerLitre == 0
+                      ? '--'
+                      : '$currency ${averageFuelCostPerLitre.toStringAsFixed(2)}',
+                  icon: Icons.local_gas_station_outlined,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StatTile(
+                  label: summary != null ? 'Trips this month' : 'Tracked fleet',
+                  value: summary != null
+                      ? '${summary?['trips']?['month_count'] ?? 0}'
+                      : '$vehicleCount',
+                  icon: Icons.route_outlined,
+                  tint: AppColors.ok,
+                ),
+              ),
+            ],
+          ),
+          if (summary != null) ...[
+            const SizedBox(height: 12),
+            StatTile(
+              label: 'Maintenance this month',
+              value:
+                  '$currency ${_summaryNumber(summary?['maintenance']?['this_month_cost'], 0).toStringAsFixed(2)}',
+              icon: Icons.build_outlined,
+              tint: AppColors.warn,
+            ),
+          ],
+          const SectionHeader('Next actions'),
           const AppCard(
             padding: EdgeInsets.zero,
             child: ListTile(
-              leading: Icon(Icons.event_available_outlined),
-              title: Text('Schedule maintenance'),
-              subtitle: Text('No open reminders for this vehicle.'),
+              leading: Icon(Icons.local_gas_station_outlined),
+              title: Text('Log a fuel purchase'),
+              subtitle: Text('Keep your consumption history accurate.'),
             ),
-          )
-        else
-          for (final reminder in reminders)
-            AppCard(
+          ),
+          if (reminders.isEmpty)
+            const AppCard(
               padding: EdgeInsets.zero,
               child: ListTile(
-                leading: const Icon(Icons.event_note_outlined),
-                title: Text(
-                    (reminder['service_type'] ?? 'Service reminder').toString()),
-                subtitle: Text(_reminderSummary(reminder)),
+                leading: Icon(Icons.event_available_outlined),
+                title: Text('Schedule maintenance'),
+                subtitle: Text('No open reminders for this vehicle.'),
               ),
-            ),
-      ],
+            )
+          else
+            for (final reminder in reminders)
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: Text(
+                      (reminder['service_type'] ?? 'Service reminder').toString()),
+                  subtitle: Text(_reminderSummary(reminder)),
+                ),
+              ),
+        ],
+      ),
     );
   }
 }
@@ -2428,12 +2631,16 @@ class _FuelContent extends StatefulWidget {
     required this.selectedVehicleId,
     required this.currency,
     this.onAdd,
+    this.onRefresh,
+    this.loading = false,
   });
   final List<FuelRecord> records;
   final List<Vehicle> vehicles;
   final String? selectedVehicleId;
   final String currency;
   final VoidCallback? onAdd;
+  final Future<void> Function()? onRefresh;
+  final bool loading;
 
   @override
   State<_FuelContent> createState() => _FuelContentState();
@@ -2475,101 +2682,143 @@ class _FuelContentState extends State<_FuelContent> {
 
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(
-          records.isEmpty
-              ? 'No fuel purchases match these filters.'
-              : '${records.length} purchase${records.length == 1 ? '' : 's'} shown.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                value: widget.vehicles
-                        .any((vehicle) => vehicle.id == _vehicleFilter)
-                    ? _vehicleFilter
-                    : _allVehicles,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Vehicle'),
-                items: [
-                  const DropdownMenuItem(
-                    value: _allVehicles,
-                    child: Text('All vehicles'),
-                  ),
-                  ...widget.vehicles.map((vehicle) => DropdownMenuItem(
-                        value: vehicle.id,
-                        child: Text(vehicle.name,
-                            overflow: TextOverflow.ellipsis),
-                      )),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _vehicleFilter = value);
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                value: _periodFilter,
-                decoration: const InputDecoration(labelText: 'Period'),
-                items: const [
-                  DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-                  DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-                  DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-                  DropdownMenuItem(value: 'all', child: Text('All time')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _periodFilter = value);
-                },
-              ),
-            ),
+    // Show skeleton while loading
+    if (widget.loading) {
+      return PullToRefresh(
+        onRefresh: widget.onRefresh ?? () async {},
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SkeletonCard(width: 120, height: 32, borderRadius: 8),
+            SizedBox(height: 4),
+            SkeletonCard(width: 200, height: 16, borderRadius: 4),
+            SizedBox(height: 16),
+            SkeletonCard(height: 60, borderRadius: 8),
+            SizedBox(height: 16),
+            SkeletonList(itemCount: 5, itemHeight: 80),
           ],
         ),
-        const SizedBox(height: 16),
-        ...records.map(
-          (record) => AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
+      );
+    }
+
+    return PullToRefresh(
+      onRefresh: widget.onRefresh ?? () async {},
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            records.isEmpty
+                ? 'No fuel purchases match these filters.'
+                : '${records.length} purchase${records.length == 1 ? '' : 's'} shown.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: widget.vehicles
+                          .any((vehicle) => vehicle.id == _vehicleFilter)
+                      ? _vehicleFilter
+                      : _allVehicles,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Vehicle'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: _allVehicles,
+                      child: Text('All vehicles'),
+                    ),
+                    ...widget.vehicles.map((vehicle) => DropdownMenuItem(
+                          value: vehicle.id,
+                          child: Text(vehicle.name,
+                              overflow: TextOverflow.ellipsis),
+                        )),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _vehicleFilter = value);
+                  },
                 ),
-                child: Icon(Icons.local_gas_station_rounded,
-                    color: scheme.primary),
               ),
-              title: Text(
-                '${record.litres.toStringAsFixed(1)} L • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _periodFilter,
+                  decoration: const InputDecoration(labelText: 'Period'),
+                  items: const [
+                    DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                    DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                    DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                    DropdownMenuItem(value: 'all', child: Text('All time')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _periodFilter = value);
+                  },
+                ),
               ),
-              subtitle: Text(
-                '${widget.vehicles.where((vehicle) => vehicle.id == record.vehicleId).firstOrNull?.name ?? 'Vehicle'} • '
-                '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'}\n'
-                'Odometer: ${record.odometer.toStringAsFixed(0)} km • '
-                '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)}/L',
-              ),
-              isThreeLine: true,
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (records.isEmpty)
+            EmptyListState(
+              icon: Icons.local_gas_station_outlined,
+              title: 'No fuel records',
+              message: widget.vehicles.isEmpty
+                  ? 'Add a vehicle first, then log your first fuel purchase.'
+                  : 'Log a fuel purchase to start tracking consumption.',
+              onRefresh: widget.onRefresh,
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: records.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final record = records[index];
+                return AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.local_gas_station_rounded,
+                          color: scheme.primary),
+                    ),
+                    title: Text(
+                      '${record.litres.toStringAsFixed(1)} L • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
+                    ),
+                    subtitle: Text(
+                      '${widget.vehicles.where((vehicle) => vehicle.id == record.vehicleId).firstOrNull?.name ?? 'Vehicle'} • '
+                      '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'}\n'
+                      'Odometer: ${record.odometer.toStringAsFixed(0)} km • '
+                      '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)}/L',
+                    ),
+                    isThreeLine: true,
+                  ),
+                );
+              },
             ),
-          ),
-        ),
-        if (records.isNotEmpty) const SizedBox(height: 8),
-        if (widget.onAdd != null)
-          OutlinedButton.icon(
-              onPressed: widget.onAdd,
-              icon: const Icon(Icons.add),
-              label: const Text('Log a fuel purchase'))
-        else
-          const _ReadOnlyMessage(
-            message: 'Your role can view fuel records but not log new ones.',
-          ),
-      ],
+          if (records.isNotEmpty) const SizedBox(height: 8),
+          if (widget.onAdd != null)
+            OutlinedButton.icon(
+                onPressed: widget.onAdd,
+                icon: const Icon(Icons.add),
+                label: const Text('Log a fuel purchase'))
+          else
+            const _ReadOnlyMessage(
+              message: 'Your role can view fuel records but not log new ones.',
+            ),
+        ],
+      ),
     );
   }
 }
@@ -2584,6 +2833,8 @@ class _VehiclesContent extends StatelessWidget {
     this.onDeactivate,
     this.onReactivate,
     this.onPermanentDelete,
+    this.onRefresh,
+    this.loading = false,
   });
   final List<Vehicle> vehicles;
   final double fuelPricePerLitre;
@@ -2593,142 +2844,201 @@ class _VehiclesContent extends StatelessWidget {
   final Future<void> Function(Vehicle)? onDeactivate;
   final Future<void> Function(Vehicle)? onReactivate;
   final Future<void> Function(Vehicle)? onPermanentDelete;
+  final Future<void> Function()? onRefresh;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    final activeVehicles = vehicles.where((vehicle) => vehicle.isActive);
-    final inactiveVehicles = vehicles.where((vehicle) => !vehicle.isActive);
+    final activeVehicles = vehicles.where((vehicle) => vehicle.isActive).toList();
+    final inactiveVehicles = vehicles.where((vehicle) => !vehicle.isActive).toList();
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('Vehicles', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(
-          'Your tracked fleet and reference specifications.',
-          style: Theme.of(context).textTheme.bodySmall,
+    // Show skeleton while loading
+    if (loading) {
+      return PullToRefresh(
+        onRefresh: onRefresh ?? () async {},
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SkeletonCard(width: 100, height: 32, borderRadius: 8),
+            SizedBox(height: 4),
+            SkeletonCard(width: 250, height: 16, borderRadius: 4),
+            SizedBox(height: 16),
+            SkeletonList(itemCount: 5, itemHeight: 100),
+          ],
         ),
-        const SizedBox(height: 16),
-        ...activeVehicles.map((vehicle) => AppCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(_vehicleIcon(vehicle.type), color: scheme.primary),
-                ),
-                title: Text(vehicle.name),
-                subtitle: Text(
-                  '${vehicle.type.label} • ${vehicle.engine}\n'
-                  '${vehicle.specificationSummary}\n'
-                  'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
-                  '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
-                ),
-                isThreeLine: true,
-                trailing: onEdit == null && onDeactivate == null
-                    ? const Icon(Icons.chevron_right)
-                    : PopupMenuButton<String>(
-                        tooltip: 'Vehicle actions',
-                        onSelected: (action) {
-                          switch (action) {
-                            case 'edit':
-                              onEdit?.call(vehicle);
-                            case 'deactivate':
-                              if (onDeactivate != null) {
-                                unawaited(onDeactivate!(vehicle));
-                              }
-                            case 'delete':
-                              if (onPermanentDelete != null) {
-                                unawaited(onPermanentDelete!(vehicle));
-                              }
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          if (onEdit != null)
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit vehicle'),
-                            ),
-                          if (onDeactivate != null)
-                            const PopupMenuItem(
-                              value: 'deactivate',
-                              child: Text('Deactivate'),
-                            ),
-                          if (onPermanentDelete != null)
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Text('Permanently delete'),
-                            ),
-                        ],
-                      ),
-              ),
-            )),
-        if (inactiveVehicles.isNotEmpty) ...[
-          const SectionHeader('Inactive vehicles'),
+      );
+    }
+
+    return PullToRefresh(
+      onRefresh: onRefresh ?? () async {},
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Text('Vehicles', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
           Text(
-            'Their logs are kept. Reactivate a vehicle to use it again.',
+            'Your tracked fleet and reference specifications.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 10),
-          ...inactiveVehicles.map((vehicle) => AppCard(
-                padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.directions_car_outlined,
-                        color: scheme.onSurfaceVariant),
-                  ),
-                  title: Text(vehicle.name),
-                  subtitle: Text(
-                    '${vehicle.type.label} • Inactive • history preserved',
-                  ),
-                  trailing: PopupMenuButton<String>(
-                    tooltip: 'Inactive vehicle actions',
-                    onSelected: (action) {
-                      if (action == 'restore' && onReactivate != null) {
-                        unawaited(onReactivate!(vehicle));
-                      } else if (action == 'delete' &&
-                          onPermanentDelete != null) {
-                        unawaited(onPermanentDelete!(vehicle));
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      if (onReactivate != null)
-                        const PopupMenuItem(
-                          value: 'restore',
-                          child: Text('Reactivate'),
+          const SizedBox(height: 16),
+          if (vehicles.isEmpty)
+            EmptyListState(
+              icon: Icons.directions_car_outlined,
+              title: 'No vehicles yet',
+              message: 'Add your first vehicle to start tracking fuel and maintenance.',
+              onRefresh: onRefresh,
+              action: onAdd,
+              actionLabel: 'Add vehicle',
+            )
+          else
+            Column(
+              children: [
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  itemCount: activeVehicles.length,
+                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final vehicle = activeVehicles[index];
+                    return AppCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(_vehicleIcon(vehicle.type), color: scheme.primary),
                         ),
-                      if (onPermanentDelete != null)
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Permanently delete'),
+                        title: Text(vehicle.name),
+                        subtitle: Text(
+                          '${vehicle.type.label} • ${vehicle.engine}\n'
+                          '${vehicle.specificationSummary}\n'
+                          'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
+                          '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
                         ),
-                    ],
-                  ),
+                        isThreeLine: true,
+                        trailing: onEdit == null && onDeactivate == null
+                            ? const Icon(Icons.chevron_right)
+                            : PopupMenuButton<String>(
+                                tooltip: 'Vehicle actions',
+                                onSelected: (action) {
+                                  switch (action) {
+                                    case 'edit':
+                                      onEdit?.call(vehicle);
+                                    case 'deactivate':
+                                      if (onDeactivate != null) {
+                                        unawaited(onDeactivate!(vehicle));
+                                      }
+                                    case 'delete':
+                                      if (onPermanentDelete != null) {
+                                        unawaited(onPermanentDelete!(vehicle));
+                                      }
+                                  }
+                                },
+                                itemBuilder: (context) => [
+                                  if (onEdit != null)
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Text('Edit vehicle'),
+                                    ),
+                                  if (onDeactivate != null)
+                                    const PopupMenuItem(
+                                      value: 'deactivate',
+                                      child: Text('Deactivate'),
+                                    ),
+                                  if (onPermanentDelete != null)
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('Permanently delete'),
+                                    ),
+                                ],
+                              ),
+                      ),
+                    );
+                  },
                 ),
-              )),
+                if (inactiveVehicles.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const SectionHeader('Inactive vehicles'),
+                  Text(
+                    'Their logs are kept. Reactivate a vehicle to use it again.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    itemCount: inactiveVehicles.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final vehicle = inactiveVehicles[index];
+                      return AppCard(
+                        padding: EdgeInsets.zero,
+                        child: ListTile(
+                          leading: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: scheme.outlineVariant.withOpacity(0.5),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(Icons.directions_car_outlined,
+                                color: scheme.onSurfaceVariant),
+                          ),
+                          title: Text(vehicle.name),
+                          subtitle: Text(
+                            '${vehicle.type.label} • Inactive • history preserved',
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: 'Inactive vehicle actions',
+                            onSelected: (action) {
+                              if (action == 'restore' && onReactivate != null) {
+                                unawaited(onReactivate!(vehicle));
+                              } else if (action == 'delete' &&
+                                  onPermanentDelete != null) {
+                                unawaited(onPermanentDelete!(vehicle));
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              if (onReactivate != null)
+                                const PopupMenuItem(
+                                  value: 'restore',
+                                  child: Text('Reactivate'),
+                                ),
+                              if (onPermanentDelete != null)
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Permanently delete'),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          const SizedBox(height: 12),
+          if (onAdd != null)
+            OutlinedButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add),
+                label: const Text('Add another vehicle'))
+          else
+            const _ReadOnlyMessage(
+              message: 'Your role can view vehicles but not add new ones.',
+            ),
         ],
-        const SizedBox(height: 12),
-        if (onAdd != null)
-          OutlinedButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add),
-              label: const Text('Add another vehicle'))
-        else
-          const _ReadOnlyMessage(
-            message: 'Your role can view vehicles but not add new ones.',
-          ),
-      ],
+      ),
     );
   }
 }

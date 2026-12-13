@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
@@ -57,10 +59,31 @@ class LocalFuelStore {
   /// Inserts or replaces a fuel record by id.
   Future<void> upsertRecord(domain.FuelRecord record) async {
     await _initialized;
-    await _db.into(_db.fuelRecords).insert(
-          _fuelCompanion(record),
-          mode: InsertMode.replace,
-        );
+    await _db.transaction(() async {
+      await _db.into(_db.fuelRecords).insert(
+            _fuelCompanion(record),
+            mode: InsertMode.replace,
+          );
+      // Add to sync queue if this is a local record (not from server)
+      if (!record.id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('fuel_records'),
+                recordId: Value(record.id),
+                operation: const Value('update'),
+                payload: Value(jsonEncode({
+                  'id': record.id,
+                  'vehicle_id': record.vehicleId,
+                  'litres': record.litres,
+                  'cost': record.cost,
+                  'odometer': record.odometer,
+                  'filled_at': record.filledAt?.toIso8601String(),
+                })),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    });
     await _loadCache();
   }
 
@@ -83,16 +106,35 @@ class LocalFuelStore {
 
     final existing = _cache;
     final id = 'fuel-${existing.length + 1}';
-    await _db.into(_db.fuelRecords).insert(
-          FuelRecordsCompanion(
-            id: Value(id),
-            vehicleId: Value(vehicleId),
-            litres: Value(litres),
-            cost: Value(cost),
-            odometer: Value(odometer),
-            filledAt: Value(DateTime.now()),
-          ),
-        );
+    await _db.transaction(() async {
+      await _db.into(_db.fuelRecords).insert(
+            FuelRecordsCompanion(
+              id: Value(id),
+              vehicleId: Value(vehicleId),
+              litres: Value(litres),
+              cost: Value(cost),
+              odometer: Value(odometer),
+              filledAt: Value(DateTime.now()),
+            ),
+          );
+      // Add to sync queue for new local records
+      await _db.into(_db.syncQueue).insert(
+            SyncQueueCompanion(
+              targetTable: const Value('fuel_records'),
+              recordId: Value(id),
+              operation: const Value('create'),
+              payload: Value(jsonEncode({
+                'id': id,
+                'vehicle_id': vehicleId,
+                'litres': litres,
+                'cost': cost,
+                'odometer': odometer,
+                'filled_at': DateTime.now().toIso8601String(),
+              })),
+              createdAt: Value(DateTime.now()),
+            ),
+          );
+    });
     await _loadCache();
   }
 }

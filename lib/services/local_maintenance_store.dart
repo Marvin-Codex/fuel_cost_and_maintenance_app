@@ -72,17 +72,65 @@ class LocalMaintenanceStore {
   /// Inserts or replaces a maintenance record by id.
   Future<void> upsertRecord(domain.MaintenanceRecord record) async {
     await _initialized;
-    await _db.into(_db.maintenanceRecords).insert(
-      _recordCompanion(record),
-      mode: InsertMode.replace,
-    );
+    await _db.transaction(() async {
+      await _db.into(_db.maintenanceRecords).insert(
+        _recordCompanion(record),
+        mode: InsertMode.replace,
+      );
+      // Add to sync queue if this is a local record (not from server)
+      if (!record.id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('maintenance_records'),
+                recordId: Value(record.id),
+                operation: const Value('update'),
+                payload: Value(jsonEncode({
+                  'id': record.id,
+                  'vehicle_id': record.vehicleId,
+                  'service_type': record.serviceType,
+                  'service_date': record.serviceDate.toIso8601String(),
+                  'odometer_km': record.odometerKm,
+                  'cost': record.cost,
+                  'parts_replaced': record.partsReplaced,
+                  'technician': record.technician,
+                  'service_center': record.serviceCenter,
+                  'notes': record.notes,
+                })),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    });
     await _loadCache();
   }
 
   /// Adds a new maintenance record.
   Future<void> addRecord(domain.MaintenanceRecord record) async {
     await _initialized;
-    await _db.into(_db.maintenanceRecords).insert(_recordCompanion(record));
+    await _db.transaction(() async {
+      await _db.into(_db.maintenanceRecords).insert(_recordCompanion(record));
+      // Add to sync queue for new local records
+      await _db.into(_db.syncQueue).insert(
+            SyncQueueCompanion(
+              targetTable: const Value('maintenance_records'),
+              recordId: Value(record.id),
+              operation: const Value('create'),
+              payload: Value(jsonEncode({
+                'id': record.id,
+                'vehicle_id': record.vehicleId,
+                'service_type': record.serviceType,
+                'service_date': record.serviceDate.toIso8601String(),
+                'odometer_km': record.odometerKm,
+                'cost': record.cost,
+                'parts_replaced': record.partsReplaced,
+                'technician': record.technician,
+                'service_center': record.serviceCenter,
+                'notes': record.notes,
+              })),
+              createdAt: Value(DateTime.now()),
+            ),
+          );
+    });
     await _loadCache();
   }
 }

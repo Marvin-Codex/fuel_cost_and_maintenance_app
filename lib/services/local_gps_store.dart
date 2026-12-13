@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
@@ -46,9 +48,39 @@ class LocalGpsStore {
     required List<GpsPoint> points,
   }) async {
     if (points.isEmpty) return 0;
-    await _db.batch((batch) {
-      for (final point in points) {
-        batch.insert(_db.gpsPoints, _toCompanion(tripId, vehicleId, point));
+    await _db.transaction(() async {
+      await _db.batch((batch) {
+        for (final point in points) {
+          batch.insert(_db.gpsPoints, _toCompanion(tripId, vehicleId, point));
+        }
+      });
+      // Add to sync queue for GPS points (if local trip)
+      if (!tripId.startsWith('server-')) {
+        final payload = jsonEncode({
+          'trip_id': tripId,
+          'vehicle_id': vehicleId,
+          'points': points.map((p) => {
+            'id': p.id,
+            'latitude': p.latitude,
+            'longitude': p.longitude,
+            'altitude': p.altitude,
+            'speed_kmh': p.speedKmh,
+            'heading': p.heading,
+            'odometer': p.odometer,
+            'speed_accuracy_kmh': p.speedAccuracyKmh,
+            'horizontal_accuracy': p.horizontalAccuracy,
+            'timestamp': p.timestamp.toIso8601String(),
+          }).toList(),
+        });
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('gps_points'),
+                recordId: Value(tripId),
+                operation: const Value('create'),
+                payload: Value(payload),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
       }
     });
     return points.length;

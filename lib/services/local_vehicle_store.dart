@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
@@ -274,18 +276,63 @@ class LocalVehicleStore {
   /// Inserts or replaces a vehicle by id.
   Future<void> upsertVehicle(domain.Vehicle vehicle) async {
     await _initialized;
-    await _db.into(_db.vehicles).insert(
-          _vehicleCompanion(vehicle),
-          mode: InsertMode.replace,
-        );
+    await _db.transaction(() async {
+      await _db.into(_db.vehicles).insert(
+            _vehicleCompanion(vehicle),
+            mode: InsertMode.replace,
+          );
+      // Add to sync queue if this is a local record (not from server)
+      if (!vehicle.id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('vehicles'),
+                recordId: Value(vehicle.id),
+                operation: const Value('update'),
+                payload: Value(jsonEncode({
+                  'id': vehicle.id,
+                  'name': vehicle.name,
+                  'type': vehicle.type.name,
+                  'manufacturer': vehicle.manufacturer,
+                  'model': vehicle.model,
+                  'year': vehicle.year,
+                  'engine': vehicle.engine,
+                  'fuel_type': vehicle.fuelType,
+                  'tank_capacity_litres': vehicle.tankCapacityLitres,
+                  'reference_consumption': vehicle.referenceConsumption,
+                  'seating_capacity': vehicle.seatingCapacity,
+                  'payload_capacity_kg': vehicle.payloadCapacityKg,
+                  'is_active': vehicle.isActive,
+                })),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    });
     await _loadCache();
   }
 
   Future<void> setVehicleActive(String id, bool isActive) async {
     await _initialized;
-    await (_db.update(_db.vehicles)..where((row) => row.id.equals(id))).write(
-      VehiclesCompanion(isActive: Value(isActive)),
-    );
+    await _db.transaction(() async {
+      await (_db.update(_db.vehicles)..where((row) => row.id.equals(id))).write(
+        VehiclesCompanion(isActive: Value(isActive)),
+      );
+      // Add to sync queue if this is a local record
+      if (!id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('vehicles'),
+                recordId: Value(id),
+                operation: const Value('update'),
+                payload: Value(jsonEncode({
+                  'id': id,
+                  'is_active': isActive,
+                })),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    });
     await _loadCache();
   }
 
@@ -301,6 +348,18 @@ class LocalVehicleStore {
             ..where((row) => row.vehicleId.equals(id)))
           .go();
       await (_db.delete(_db.vehicles)..where((row) => row.id.equals(id))).go();
+      // Add to sync queue for deleted records (if local)
+      if (!id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('vehicles'),
+                recordId: Value(id),
+                operation: const Value('delete'),
+                payload: Value(jsonEncode({'id': id})),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
     });
     await _loadCache();
   }

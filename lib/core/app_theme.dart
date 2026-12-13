@@ -3,6 +3,86 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 // ---------------------------------------------------------------------------
+// Shimmer
+// ---------------------------------------------------------------------------
+
+/// A self-contained shimmer effect that avoids adding an external dependency.
+class Shimmer extends StatefulWidget {
+  const Shimmer({
+    super.key,
+    required this.baseColor,
+    required this.highlightColor,
+    required this.child,
+  });
+
+  final Color baseColor;
+  final Color highlightColor;
+  final Widget child;
+
+  @override
+  State<Shimmer> createState() => _ShimmerState();
+}
+
+class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+      lowerBound: -1,
+      upperBound: 2,
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) {
+            return LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [widget.baseColor, widget.highlightColor, widget.baseColor],
+              stops: const [0.3, 0.5, 0.7],
+              transform: _SlidingGradientTransform(_controller.value),
+            ).createShader(bounds);
+          },
+          child: child,
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _SlidingGradientTransform extends GradientTransform {
+  const _SlidingGradientTransform(this.slidePercent);
+
+  final double slidePercent;
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
+    return Matrix4.translationValues(
+      bounds.width * (slidePercent - 0.5),
+      0,
+      0,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Tokens
 // ---------------------------------------------------------------------------
 
@@ -45,6 +125,337 @@ class AppColors {
 }
 
 const tabularFigures = [FontFeature.tabularFigures()];
+
+// ---------------------------------------------------------------------------
+// Skeletons
+// ---------------------------------------------------------------------------
+
+class SkeletonCard extends StatelessWidget {
+  const SkeletonCard({super.key, this.width, this.height, this.borderRadius = 16});
+
+  final double? width;
+  final double? height;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Shimmer(
+      baseColor: theme.colorScheme.surfaceContainerHighest,
+      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+      ),
+    );
+  }
+}
+
+class SkeletonTile extends StatelessWidget {
+  const SkeletonTile({super.key, this.height = 64});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Shimmer(
+      baseColor: theme.colorScheme.surfaceContainerHighest,
+      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+}
+
+class SkeletonLoading extends StatelessWidget {
+  const SkeletonLoading({super.key, this.height = 80});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Shimmer(
+      baseColor: theme.colorScheme.surfaceContainerHighest,
+      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      child: Container(
+        width: double.infinity,
+        height: height,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Empty States
+// ---------------------------------------------------------------------------
+
+/// Consistent empty state presentation across the app.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+    this.actionLabel,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final VoidCallback? action;
+  final String? actionLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(40),
+              ),
+              child: Icon(icon, size: 40, color: scheme.onPrimaryContainer),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (action != null && actionLabel != null) ...[
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: action,
+                icon: const Icon(Icons.add),
+                label: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Specialized empty state for list content with pull-to-refresh integration.
+class EmptyListState extends StatelessWidget {
+  const EmptyListState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.onRefresh,
+    this.refreshLabel = 'Pull to refresh',
+    this.action,
+    this.actionLabel,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Future<void> Function()? onRefresh;
+  final String refreshLabel;
+  final VoidCallback? action;
+  final String? actionLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return RefreshIndicator(
+      onRefresh: onRefresh ?? () async {},
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.6,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(40),
+                    ),
+                    child: Icon(icon, size: 40, color: scheme.onPrimaryContainer),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    message,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (onRefresh != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      refreshLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant.withOpacity(0.6),
+                      ),
+                    ),
+                  ],
+                  if (action != null && actionLabel != null) ...[
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: action,
+                      icon: const Icon(Icons.add),
+                      label: Text(actionLabel!),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Skeleton Builders for Common Patterns
+// ---------------------------------------------------------------------------
+
+/// Skeleton for a list of items (cards/tiles).
+class SkeletonList extends StatelessWidget {
+  const SkeletonList({super.key, this.itemCount = 3, this.itemHeight = 80});
+
+  final int itemCount;
+  final double itemHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Shimmer(
+      baseColor: theme.colorScheme.surfaceContainerHighest,
+      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: itemCount,
+        itemBuilder: (context, index) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              height: itemHeight,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Skeleton for a stats/summary section.
+class SkeletonStats extends StatelessWidget {
+  const SkeletonStats({super.key, this.count = 2});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Shimmer(
+      baseColor: theme.colorScheme.surfaceContainerHighest,
+      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      child: Row(
+        children: List.generate(count, (index) {
+          return Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: index < count - 1 ? 12 : 0),
+              child: Container(
+                height: 90,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+/// Skeleton for dashboard header with greeting + card + stats.
+class SkeletonDashboard extends StatelessWidget {
+  const SkeletonDashboard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Greeting skeleton
+        const SkeletonCard(width: 180, height: 32, borderRadius: 8),
+        const SizedBox(height: 4),
+        const SkeletonCard(width: 120, height: 16, borderRadius: 4),
+        const SizedBox(height: 18),
+        // Main card skeleton
+        const SkeletonCard(height: 120, borderRadius: 16),
+        const SizedBox(height: 16),
+        // Stats row
+        const SkeletonStats(count: 2),
+      ],
+    );
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Theme

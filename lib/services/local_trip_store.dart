@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
@@ -69,24 +71,92 @@ class LocalTripStore {
   /// Inserts or replaces a trip by id.
   Future<void> upsertTrip(domain.Trip trip) async {
     await _initialized;
-    await _db.into(_db.trips).insert(
-      _tripCompanion(trip),
-      mode: InsertMode.replace,
-    );
+    await _db.transaction(() async {
+      await _db.into(_db.trips).insert(
+        _tripCompanion(trip),
+        mode: InsertMode.replace,
+      );
+      // Add to sync queue if this is a local record (not from server)
+      if (!trip.id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('trips'),
+                recordId: Value(trip.id),
+                operation: const Value('update'),
+                payload: Value(jsonEncode({
+                  'id': trip.id,
+                  'vehicle_id': trip.vehicleId,
+                  'start_location': trip.startLocation,
+                  'destination': trip.destination,
+                  'started_at': trip.startedAt.toIso8601String(),
+                  'ended_at': trip.endedAt.toIso8601String(),
+                  'distance_km': trip.distanceKm,
+                  'start_odometer_km': trip.startOdometerKm,
+                  'end_odometer_km': trip.endOdometerKm,
+                  'fuel_consumed_liters': trip.fuelConsumedLiters,
+                  'fuel_price_per_liter': trip.fuelPricePerLiter,
+                  'notes': trip.notes,
+                  'client_id': trip.clientId,
+                })),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    });
     await _loadCache();
   }
 
   /// Adds a new trip.
   Future<void> addTrip(domain.Trip trip) async {
     await _initialized;
-    await _db.into(_db.trips).insert(_tripCompanion(trip));
+    await _db.transaction(() async {
+      await _db.into(_db.trips).insert(_tripCompanion(trip));
+      // Add to sync queue for new local records
+      await _db.into(_db.syncQueue).insert(
+            SyncQueueCompanion(
+              targetTable: const Value('trips'),
+              recordId: Value(trip.id),
+              operation: const Value('create'),
+              payload: Value(jsonEncode({
+                'id': trip.id,
+                'vehicle_id': trip.vehicleId,
+                'start_location': trip.startLocation,
+                'destination': trip.destination,
+                'started_at': trip.startedAt.toIso8601String(),
+                'ended_at': trip.endedAt.toIso8601String(),
+                'distance_km': trip.distanceKm,
+                'start_odometer_km': trip.startOdometerKm,
+                'end_odometer_km': trip.endOdometerKm,
+                'fuel_consumed_liters': trip.fuelConsumedLiters,
+                'fuel_price_per_liter': trip.fuelPricePerLiter,
+                'notes': trip.notes,
+                'client_id': trip.clientId,
+              })),
+              createdAt: Value(DateTime.now()),
+            ),
+          );
+    });
     await _loadCache();
   }
 
   /// Removes a trip by id.
   Future<void> removeTrip(String id) async {
     await _initialized;
-    await _db.customStatement('DELETE FROM trips WHERE id = ?', [id]);
+    await _db.transaction(() async {
+      await _db.customStatement('DELETE FROM trips WHERE id = ?', [id]);
+      // Add to sync queue for deleted records (if local)
+      if (!id.startsWith('server-')) {
+        await _db.into(_db.syncQueue).insert(
+              SyncQueueCompanion(
+                targetTable: const Value('trips'),
+                recordId: Value(id),
+                operation: const Value('delete'),
+                payload: Value(jsonEncode({'id': id})),
+                createdAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    });
     await _loadCache();
   }
 }
