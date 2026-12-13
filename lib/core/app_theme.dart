@@ -1,30 +1,5 @@
 // lib/core/app_theme.dart
-//
-// Design system for the Fuel & Maintenance app: tokens, light/dark themes and
-// a few shared widgets. Written for Flutter 3.22 / Dart 3.4 (Material 3).
-//
-// Wire-up in main.dart:
-//   MaterialApp(
-//     theme: AppTheme.light(),
-//     darkTheme: AppTheme.dark(),
-//     themeMode: ThemeMode.system,
-//     ...
-//   )
-//
-// Font: bundle Inter as an asset (no runtime download, the app is offline-first):
-//   flutter:
-//     fonts:
-//       - family: Inter
-//         fonts:
-//           - asset: assets/fonts/Inter-Regular.ttf
-//           - asset: assets/fonts/Inter-SemiBold.ttf
-//             weight: 600
-//           - asset: assets/fonts/Inter-Bold.ttf
-//             weight: 700
-// If the font is missing, Flutter silently falls back to the system font.
-
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 // ---------------------------------------------------------------------------
@@ -40,33 +15,35 @@ class AppRadius {
 }
 
 class AppColors {
-  // Brand: deep teal (keeps your current seed) + amber as the "fuel light".
+  // Brand: deep teal + warm amber accent.
   static const brand = Color(0xFF0C5B55);
-  static const brandDeep = Color(0xFF083F3B);
+  static const brandDeep = Color(0xFF073B37);
+  static const brandSoftLight = Color(0xFFE2F1EF);
   static const brandOnDark = Color(0xFF4FD1C5);
   static const accent = Color(0xFFF2A62B);
 
-  // Status colours: used only for status, never decoration.
-  static const ok = Color(0xFF2E9E6B);
-  static const warn = Color(0xFFF2A62B);
+  // Status colours
+  static const ok = Color(0xFF238A5C);
+  static const warn = Color(0xFFD98A14);
   static const danger = Color(0xFFD64545);
 
-  // Light surfaces
-  static const lightBg = Color(0xFFF4F7F5);
+  // Light surfaces (high-contrast slate-teal neutrals)
+  static const lightBg = Color(0xFFF2F6F4);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightOutline = Color(0xFFE1E8E5);
-  static const lightText = Color(0xFF10211E);
-  static const lightMuted = Color(0xFF5B6B67);
+  static const lightInputFill = Color(0xFFEAF0ED);
+  static const lightOutline = Color(0xFFD2DDD8);
+  static const lightText = Color(0xFF0E1F1C);
+  static const lightMuted = Color(0xFF4A5C58);
 
-  // Dark surfaces (dashboard at night)
-  static const darkBg = Color(0xFF0B1311);
-  static const darkSurface = Color(0xFF121D1A);
-  static const darkOutline = Color(0xFF25352F);
-  static const darkText = Color(0xFFE8F0ED);
-  static const darkMuted = Color(0xFF9AAAA5);
+  // Dark surfaces
+  static const darkBg = Color(0xFF0A1210);
+  static const darkSurface = Color(0xFF13201C);
+  static const darkInputFill = Color(0xFF1A2B26);
+  static const darkOutline = Color(0xFF283B35);
+  static const darkText = Color(0xFFEAF2EF);
+  static const darkMuted = Color(0xFF94A6A0);
 }
 
-/// Use for every figure (litres, UGX, km) so columns do not jitter.
 const tabularFigures = [FontFeature.tabularFigures()];
 
 // ---------------------------------------------------------------------------
@@ -81,42 +58,78 @@ class AppTheme {
     final dark = b == Brightness.dark;
     final bg = dark ? AppColors.darkBg : AppColors.lightBg;
     final surface = dark ? AppColors.darkSurface : AppColors.lightSurface;
+    final inputFill = dark ? AppColors.darkInputFill : AppColors.lightInputFill;
     final outline = dark ? AppColors.darkOutline : AppColors.lightOutline;
     final text = dark ? AppColors.darkText : AppColors.lightText;
     final muted = dark ? AppColors.darkMuted : AppColors.lightMuted;
     final primary = dark ? AppColors.brandOnDark : AppColors.brand;
+    final onPrimary = dark ? AppColors.darkBg : Colors.white;
 
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.brand,
       brightness: b,
     ).copyWith(
       primary: primary,
-      onPrimary: dark ? AppColors.darkBg : Colors.white,
+      onPrimary: onPrimary,
+      primaryContainer: dark ? AppColors.brandDeep : AppColors.brandSoftLight,
+      onPrimaryContainer: dark ? AppColors.brandOnDark : AppColors.brandDeep,
       secondary: AppColors.accent,
       surface: surface,
       onSurface: text,
+      onSurfaceVariant: muted,
+      surfaceContainerLowest: bg,
+      surfaceContainerLow: inputFill,
+      surfaceContainer: surface,
+      surfaceContainerHigh: inputFill,
+      surfaceContainerHighest: outline,
       outline: muted,
       outlineVariant: outline,
       error: AppColors.danger,
     );
 
-    final base = ThemeData(brightness: b, useMaterial3: true);
+    final base = ThemeData(
+      brightness: b,
+      colorScheme: scheme,
+      useMaterial3: true,
+    );
+
     final textTheme = base.textTheme
         .apply(fontFamily: 'Inter', bodyColor: text, displayColor: text)
         .copyWith(
-          headlineMedium: const TextStyle(
-              fontSize: 26, fontWeight: FontWeight.w700, height: 1.2),
-          headlineSmall: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              fontFeatures: tabularFigures),
-          titleLarge: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          titleMedium:
-              const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          headlineMedium: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+            color: text,
+          ),
+          headlineSmall: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: text,
+            fontFeatures: tabularFigures,
+          ),
+          titleLarge: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: text,
+          ),
+          titleMedium: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: text,
+          ),
+          bodyLarge: TextStyle(fontSize: 15, color: text),
+          bodyMedium: TextStyle(fontSize: 14, color: text),
+          bodySmall: TextStyle(fontSize: 12.5, color: muted),
+          labelLarge: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: text,
+          ),
         );
 
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+    OutlineInputBorder border(Color c, [double w = 1.2]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: c, width: w),
         );
 
@@ -124,9 +137,11 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       textTheme: textTheme,
+      iconTheme: IconThemeData(color: text),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
         foregroundColor: text,
+        iconTheme: IconThemeData(color: text),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -141,69 +156,113 @@ class AppTheme {
           side: BorderSide(color: outline),
         ),
       ),
-      listTileTheme: const ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.lg),
+      listTileTheme: ListTileThemeData(
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+        iconColor: primary,
+        textColor: text,
+        titleTextStyle: textTheme.titleMedium,
+        subtitleTextStyle: textTheme.bodySmall,
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: textTheme.bodyMedium,
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(surface),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              side: BorderSide(color: outline),
+            ),
+          ),
+        ),
       ),
       dividerTheme: DividerThemeData(color: outline, space: 1),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 68,
-        backgroundColor: surface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: primary.withOpacity(dark ? 0.22 : 0.14),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (s) => TextStyle(
-            fontSize: 12,
-            fontWeight:
-                s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: s.contains(WidgetState.selected) ? primary : muted,
-          ),
-        ),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (s) => IconThemeData(
-            color: s.contains(WidgetState.selected) ? primary : muted,
-          ),
-        ),
-      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: inputFill,
+        isDense: false,
+        floatingLabelBehavior: FloatingLabelBehavior.auto,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 14),
+            const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 16),
+        labelStyle: TextStyle(color: muted, fontWeight: FontWeight.w500),
+        floatingLabelStyle:
+            TextStyle(color: primary, fontWeight: FontWeight.w600),
+        hintStyle: TextStyle(color: muted.withOpacity(0.8)),
+        helperStyle: TextStyle(color: muted, fontSize: 12),
+        prefixIconColor: muted,
+        suffixIconColor: muted,
         border: border(outline),
         enabledBorder: border(outline),
         focusedBorder: border(primary, 2),
         errorBorder: border(AppColors.danger),
         focusedErrorBorder: border(AppColors.danger, 2),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return onPrimary;
+            return text;
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return primary;
+            return inputFill;
+          }),
+          side: WidgetStatePropertyAll(BorderSide(color: outline)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+          ),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
           minimumSize: const Size(64, 50),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+              borderRadius: BorderRadius.circular(AppRadius.md)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          foregroundColor: primary,
           minimumSize: const Size(64, 50),
-          side: BorderSide(color: outline),
+          side: BorderSide(color: outline, width: 1.3),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm)),
+              borderRadius: BorderRadius.circular(AppRadius.md)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: primary,
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: scheme.onPrimary,
-        elevation: 2,
+        foregroundColor: onPrimary,
+        elevation: 3,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md)),
       ),
       dialogTheme: DialogTheme(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle: textTheme.bodyMedium,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.xl)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -213,8 +272,9 @@ class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: surface,
         surfaceTintColor: Colors.transparent,
+        textStyle: textTheme.bodyMedium,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm)),
+            borderRadius: BorderRadius.circular(AppRadius.md)),
       ),
     );
   }
@@ -224,43 +284,48 @@ class AppTheme {
 // Shared widgets
 // ---------------------------------------------------------------------------
 
-/// Standard surface. Use instead of ad-hoc Containers.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
     this.onTap,
     this.color,
+    this.borderColor,
     this.padding = const EdgeInsets.all(AppSpace.lg),
+    this.margin = const EdgeInsets.only(bottom: AppSpace.md),
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final Color? color;
+  final Color? borderColor;
   final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: color ?? scheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: scheme.outlineVariant),
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: color ?? scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: borderColor ?? scheme.outlineVariant),
+            ),
+            child: Padding(padding: padding, child: child),
           ),
-          child: Padding(padding: padding, child: child),
         ),
       ),
     );
   }
 }
 
-/// Replaces `_MetricCard`. The value scales down instead of overflowing.
 class StatTile extends StatelessWidget {
   const StatTile({
     super.key,
@@ -280,16 +345,17 @@ class StatTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final color = tint ?? scheme.primary;
     return AppCard(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: color.withOpacity(0.14),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(icon, size: 20, color: color),
           ),
@@ -297,9 +363,10 @@ class StatTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            child:
+                Text(value, style: Theme.of(context).textTheme.headlineSmall),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             label,
             maxLines: 2,
@@ -307,7 +374,7 @@ class StatTile extends StatelessWidget {
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
-                ?.copyWith(color: scheme.outline),
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -315,7 +382,6 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// Gradient summary card at the top of the dashboard.
 class HeroCard extends StatelessWidget {
   const HeroCard({
     super.key,
@@ -325,9 +391,9 @@ class HeroCard extends StatelessWidget {
     this.trailing,
   });
 
-  final String eyebrow; // e.g. "Fuel cost this month"
-  final String title; // e.g. "UGX 482,000"
-  final String caption; // e.g. "3 vehicles tracked"
+  final String eyebrow;
+  final String title;
+  final String caption;
   final Widget? trailing;
 
   @override
@@ -340,6 +406,13 @@ class HeroCard extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [AppColors.brand, AppColors.brandDeep],
           ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.brand.withOpacity(0.24),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -347,25 +420,36 @@ class HeroCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(eyebrow,
-                      style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500)),
+                  Text(
+                    eyebrow,
+                    style: const TextStyle(
+                      color: Color(0xCCFFFFFF),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                   const SizedBox(height: AppSpace.xs),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(title,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: tabularFigures)),
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: tabularFigures,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: AppSpace.xs),
-                  Text(caption,
-                      style: const TextStyle(color: Colors.white70)),
+                  Text(
+                    caption,
+                    style: const TextStyle(
+                      color: Color(0xE6FFFFFF),
+                      fontSize: 13.5,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -385,12 +469,12 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(
-            top: AppSpace.xl, bottom: AppSpace.md),
+        padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.sm),
         child: Row(
           children: [
             Expanded(
-                child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
             if (action != null) action!,
           ],
         ),
@@ -399,8 +483,6 @@ class SectionHeader extends StatelessWidget {
 
 enum SyncState { synced, syncing, pending, offline }
 
-/// Small status pill for the app bar. Colour is never the only signal:
-/// the label always says what is happening.
 class SyncPill extends StatelessWidget {
   const SyncPill({super.key, required this.state, this.pendingCount = 0});
   final SyncState state;
@@ -410,35 +492,46 @@ class SyncPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, color) = switch (state) {
       SyncState.synced => ('Synced', AppColors.ok),
-      SyncState.syncing => ('Syncing', AppColors.accent),
-      SyncState.pending => ('$pendingCount pending', AppColors.accent),
-      SyncState.offline => ('Offline', Theme.of(context).colorScheme.outline),
+      SyncState.syncing => ('Syncing', AppColors.warn),
+      SyncState.pending => ('$pendingCount pending', AppColors.warn),
+      SyncState.offline => (
+          'Offline',
+          Theme.of(context).colorScheme.onSurfaceVariant
+        ),
     };
     return Semantics(
       liveRegion: true,
       label: 'Sync status: $label',
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: color.withOpacity(0.14),
           borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: color.withOpacity(0.3)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 6),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
         ]),
       ),
     );
   }
 }
 
-/// Fuel-level / efficiency ring. `value` is 0..1.
 class GaugeRing extends StatelessWidget {
   const GaugeRing({
     super.key,
@@ -472,12 +565,15 @@ class GaugeRing extends StatelessWidget {
         builder: (context, v, _) => CustomPaint(
           painter: _RingPainter(v, track, arc),
           child: Center(
-            child: Text(centerText,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: size * 0.2,
-                    fontFeatures: tabularFigures,
-                    color: onDark ? Colors.white : scheme.onSurface)),
+            child: Text(
+              centerText,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: size * 0.2,
+                fontFeatures: tabularFigures,
+                color: onDark ? Colors.white : scheme.onSurface,
+              ),
+            ),
           ),
         ),
       ),

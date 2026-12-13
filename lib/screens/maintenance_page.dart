@@ -135,46 +135,76 @@ class _MaintenancePageState extends State<MaintenancePage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Log service'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.vehicles.isNotEmpty)
-                  DropdownButtonFormField<String>(
-                    value: vehicleId,
-                    items: widget.vehicles
-                        .map((v) =>
-                            DropdownMenuItem(value: v.id, child: Text(v.name)))
-                        .toList(),
-                    onChanged: (v) => setDialogState(() => vehicleId = v),
-                    decoration: const InputDecoration(labelText: 'Vehicle'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.vehicles.isNotEmpty) ...[
+                    DropdownButtonFormField<String>(
+                      value: vehicleId,
+                      isExpanded: true,
+                      items: widget.vehicles
+                          .map((v) => DropdownMenuItem(
+                              value: v.id, child: Text(v.name)))
+                          .toList(),
+                      onChanged: (v) => setDialogState(() => vehicleId = v),
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle',
+                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(
+                    controller: serviceTypeController,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Service type',
+                      hintText: 'e.g. Oil & filter change',
+                      prefixIcon: Icon(Icons.build_outlined),
+                    ),
                   ),
-                TextField(
-                  controller: serviceTypeController,
-                  decoration: const InputDecoration(labelText: 'Service type'),
-                ),
-                TextField(
-                  controller: odometerController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Odometer (km)'),
-                ),
-                TextField(
-                  controller: costController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Cost'),
-                ),
-                TextField(
-                  controller: notesController,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: odometerController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Odometer',
+                      suffixText: 'km',
+                      prefixIcon: Icon(Icons.speed_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: costController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Total cost',
+                      prefixIcon: Icon(Icons.payments_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notesController,
+                    maxLines: 2,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (optional)',
+                      prefixIcon: Icon(Icons.notes_outlined),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               onPressed: () {
                 final record = MaintenanceRecord(
@@ -198,6 +228,11 @@ class _MaintenancePageState extends State<MaintenancePage> {
         ),
       ),
     );
+
+    serviceTypeController.dispose();
+    odometerController.dispose();
+    costController.dispose();
+    notesController.dispose();
   }
 
   @override
@@ -213,37 +248,74 @@ class _MaintenancePageState extends State<MaintenancePage> {
       return matchesVehicle && matchesPeriod;
     }).toList()
       ..sort((a, b) => b.serviceDate.compareTo(a.serviceDate));
+
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       children: [
-        Text('Maintenance',
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Maintenance', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        const Text('Track service history and upcoming reminders.'),
-        const SizedBox(height: 12),
+        Text(
+          'Track service history and upcoming reminders.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SectionHeader('Upcoming reminders'),
         if (_loadingReminders)
-          const LinearProgressIndicator()
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(),
+          )
         else if (_reminderError != null)
-          Text(_reminderError!)
+          AppCard(
+            child: Row(
+              children: [
+                Icon(Icons.cloud_off_outlined, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _reminderError!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          )
         else if (_reminders.isEmpty)
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.event_available_outlined),
-            title: Text('No open reminders'),
+          const AppCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(Icons.event_available_outlined),
+              title: Text('No open reminders'),
+              subtitle: Text('All scheduled service intervals are on track.'),
+            ),
           )
         else
           for (final reminder in _reminders)
             AppCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
-                leading: Icon(
-                  (reminder['computed_status'] ?? reminder['status']) ==
-                          'overdue'
-                      ? Icons.warning_amber_outlined
-                      : Icons.event_note_outlined,
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: ((reminder['computed_status'] ?? reminder['status']) ==
+                                'overdue'
+                            ? AppColors.danger
+                            : scheme.primary)
+                        .withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    (reminder['computed_status'] ?? reminder['status']) ==
+                            'overdue'
+                        ? Icons.warning_amber_rounded
+                        : Icons.event_note_outlined,
+                    color: (reminder['computed_status'] ?? reminder['status']) ==
+                            'overdue'
+                        ? AppColors.danger
+                        : scheme.primary,
+                  ),
                 ),
                 title: Text((reminder['service_type'] ?? 'Service').toString()),
                 subtitle: Text(_reminderDetail(reminder)),
@@ -266,67 +338,89 @@ class _MaintenancePageState extends State<MaintenancePage> {
                     : null,
               ),
             ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (widget.access.canLogMaintenance)
           FilledButton.icon(
             onPressed: _add,
             icon: const Icon(Icons.build_outlined),
             label: const Text('Log service'),
           ),
-        const SizedBox(height: 16),
-        Text('Service history', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
         const SectionHeader('Service history'),
-        DropdownButtonFormField<String>(
-          value:
-              widget.vehicles.any((vehicle) => vehicle.id == _vehicleFilterId)
-                  ? _vehicleFilterId
-                  : _allVehicles,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Vehicle'),
-          items: [
-            const DropdownMenuItem(
-              value: _allVehicles,
-              child: Text('All vehicles'),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: widget.vehicles
+                        .any((vehicle) => vehicle.id == _vehicleFilterId)
+                    ? _vehicleFilterId
+                    : _allVehicles,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Vehicle'),
+                items: [
+                  const DropdownMenuItem(
+                    value: _allVehicles,
+                    child: Text('All vehicles'),
+                  ),
+                  ...widget.vehicles.map((vehicle) => DropdownMenuItem(
+                        value: vehicle.id,
+                        child: Text(vehicle.name,
+                            overflow: TextOverflow.ellipsis),
+                      )),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _vehicleFilterId = value);
+                },
+              ),
             ),
-            ...widget.vehicles.map((vehicle) => DropdownMenuItem(
-                  value: vehicle.id,
-                  child: Text(vehicle.name),
-                )),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: _periodFilter,
+                decoration: const InputDecoration(labelText: 'Period'),
+                items: const [
+                  DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                  DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                  DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                  DropdownMenuItem(value: 'all', child: Text('All time')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _periodFilter = value);
+                },
+              ),
+            ),
           ],
-          onChanged: (value) {
-            if (value != null) setState(() => _vehicleFilterId = value);
-          },
         ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          value: _periodFilter,
-          decoration: const InputDecoration(labelText: 'Period'),
-          items: const [
-            DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-            DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-            DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-            DropdownMenuItem(value: 'all', child: Text('All time')),
-          ],
-          onChanged: (value) {
-            if (value != null) setState(() => _periodFilter = value);
-          },
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         if (records.isEmpty)
-          Text(cutoff == null && _vehicleFilterId == _allVehicles
-              ? 'No service records yet.'
-              : 'No service records match these filters.')
+          AppCard(
+            child: Text(
+              cutoff == null && _vehicleFilterId == _allVehicles
+                  ? 'No service records yet.'
+                  : 'No service records match these filters.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
         else
           for (final record in records)
             AppCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
-                leading: const Icon(Icons.build),
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.build_rounded, color: scheme.primary),
+                ),
                 title: Text(record.serviceType),
                 subtitle: Text(
                   '${record.serviceDate.toLocal().toString().split(' ').first} • '
-                  '${record.odometerKm} km • ${record.cost.toStringAsFixed(2)}',
+                  '${record.odometerKm} km • ${record.cost.toStringAsFixed(2)}'
+                  '${record.notes.isNotEmpty ? '\n${record.notes}' : ''}',
                 ),
+                isThreeLine: record.notes.isNotEmpty,
               ),
             ),
       ],

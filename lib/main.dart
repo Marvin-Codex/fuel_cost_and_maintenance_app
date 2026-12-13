@@ -1,6 +1,7 @@
+// lib/main.dart
 import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'core/app_theme.dart';
 import 'database/app_database.dart' show AppDatabase;
@@ -40,8 +41,19 @@ String? _displayName(Map<String, dynamic>? profile) {
 
 void main() => runApp(const FuelMaintenanceApp());
 
-class FuelMaintenanceApp extends StatelessWidget {
+class FuelMaintenanceApp extends StatefulWidget {
   const FuelMaintenanceApp({super.key});
+
+  @override
+  State<FuelMaintenanceApp> createState() => _FuelMaintenanceAppState();
+}
+
+class _FuelMaintenanceAppState extends State<FuelMaintenanceApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  void _setThemeMode(ThemeMode mode) {
+    setState(() => _themeMode = mode);
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -49,13 +61,23 @@ class FuelMaintenanceApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
-        themeMode: ThemeMode.system,
-        home: const DashboardPage(),
+        themeMode: _themeMode,
+        home: DashboardPage(
+          themeMode: _themeMode,
+          onThemeModeChanged: _setThemeMode,
+        ),
       );
 }
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({
+    super.key,
+    required this.themeMode,
+    required this.onThemeModeChanged,
+  });
+
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -63,6 +85,7 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _selectedIndex = 0;
+  bool _moreSheetOpen = false;
   double _fuelPricePerLitre = 1.50;
   String _currency = 'UGX';
   String _units = 'metric';
@@ -93,11 +116,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
   List<Map<String, dynamic>> _workspaces = const [];
   String? _activeWorkspaceId;
-
-  /// Rights for the workspace currently in use, from the server snapshot.
-  ///
-  /// Until that snapshot arrives this is `Access.unknown()`, which denies
-  /// everything — we never assume a user may do something and take it back.
   Access _access = const Access.offlineLocal();
 
   final ApiService _api = ApiService();
@@ -157,15 +175,19 @@ class _DashboardPageState extends State<DashboardPage> {
       if (mounted && _hasSession) {
         setState(() => _userName = _displayName(profile));
       }
-    } catch (_) {
-      // Keep the cached profile when the account endpoint is unavailable.
-    }
+    } catch (_) {}
   }
 
   Future<void> _restoreCachedPreferences() async {
     try {
       final preferences = await _api.getCachedPreferences();
       if (preferences == null || !mounted) return;
+      final savedTheme = preferences['theme_mode']?.toString();
+      if (savedTheme != null) {
+        final mode =
+            ThemeMode.values.where((m) => m.name == savedTheme).firstOrNull;
+        if (mode != null) widget.onThemeModeChanged(mode);
+      }
       setState(() {
         _currency = (preferences['currency'] ?? _currency).toString();
         _units = (preferences['units'] ?? _units).toString();
@@ -182,9 +204,7 @@ class _DashboardPageState extends State<DashboardPage> {
           );
         }
       });
-    } catch (_) {
-      // Preferences remain at their device defaults if secure storage is unavailable.
-    }
+    } catch (_) {}
   }
 
   @override
@@ -237,7 +257,6 @@ class _DashboardPageState extends State<DashboardPage> {
       }
       unawaited(_loadDashboardOverview());
     } catch (_) {
-      // Offline or auth missing: keep local data.
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -264,9 +283,7 @@ class _DashboardPageState extends State<DashboardPage> {
           );
         }
       });
-    } catch (_) {
-      // Keep local preferences while offline.
-    }
+    } catch (_) {}
   }
 
   Future<void> _loadDashboardOverview() async {
@@ -322,93 +339,217 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _showMoreDestinations() {
+    HapticFeedback.lightImpact();
+    setState(() => _moreSheetOpen = true);
+    final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text('More'),
-              titleTextStyle: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Text(
+                  'More tools',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
               ),
-            ),
-            ListTile(
-              title: const Text('Trips'),
-              leading: const Icon(Icons.alt_route_outlined),
-              selected: _selectedIndex == 3,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                setState(() => _selectedIndex = 3);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.build_outlined),
-              title: const Text('Maintenance'),
-              selected: _selectedIndex == 4,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                setState(() => _selectedIndex = 4);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.route_outlined),
-              title: const Text('Plan trip'),
-              selected: _selectedIndex == 5,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                setState(() => _selectedIndex = 5);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.sensors_outlined),
-              title: const Text('Telemetry'),
-              selected: _selectedIndex == 6,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                setState(() => _selectedIndex = 6);
-              },
-            ),
-          ],
+              const SizedBox(height: 6),
+              _MoreSheetTile(
+                icon: Icons.alt_route_rounded,
+                title: 'Trips',
+                subtitle: 'Logged journeys & GPS tracks',
+                selected: _selectedIndex == 3,
+                scheme: scheme,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  setState(() => _selectedIndex = 3);
+                },
+              ),
+              _MoreSheetTile(
+                icon: Icons.route_rounded,
+                title: 'Plan trip',
+                subtitle: 'Compare routes & estimate fuel cost',
+                selected: _selectedIndex == 5,
+                scheme: scheme,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  setState(() => _selectedIndex = 5);
+                },
+              ),
+              _MoreSheetTile(
+                icon: Icons.sensors_rounded,
+                title: 'Telemetry',
+                subtitle: 'Live vehicle sensors & OBD gateways',
+                selected: _selectedIndex == 6,
+                scheme: scheme,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  setState(() => _selectedIndex = 6);
+                },
+              ),
+            ],
+          ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      if (mounted) setState(() => _moreSheetOpen = false);
+    });
   }
 
   Widget _buildNavDestination({
     required int pageIndex,
     required String label,
-    required IconData icon,
+    required IconData outlinedIcon,
+    required IconData filledIcon,
   }) {
     final selected = _selectedIndex == pageIndex;
-    final colors = Theme.of(context).colorScheme;
-    final foreground = selected ? colors.primary : colors.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = selected ? scheme.primary : scheme.onSurfaceVariant;
+
     return Expanded(
       child: Semantics(
         button: true,
         selected: selected,
         label: label,
         child: InkWell(
-          onTap: () => setState(() => _selectedIndex = pageIndex),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            if (_selectedIndex != pageIndex) {
+              HapticFeedback.selectionClick();
+              setState(() => _selectedIndex = pageIndex);
+            }
+          },
           child: SizedBox(
-            height: 72,
+            height: 68,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, color: foreground, size: 24),
-                const SizedBox(height: 4),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: selected ? 14 : 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? scheme.primary.withOpacity(0.14)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: AnimatedScale(
+                    scale: selected ? 1.1 : 1.0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutBack,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: anim,
+                        child: FadeTransition(opacity: anim, child: child),
+                      ),
+                      child: Icon(
+                        selected ? filledIcon : outlinedIcon,
+                        key: ValueKey(selected),
+                        color: foreground,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    color: foreground,
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCenterMoreDestination() {
+    final isMoreRoute =
+        _selectedIndex == 3 || _selectedIndex == 5 || _selectedIndex == 6;
+    final active = _moreSheetOpen || isMoreRoute;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: active,
+        label: 'More destinations',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _showMoreDestinations,
+          child: SizedBox(
+            height: 68,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: _moreSheetOpen ? 0.92 : (active ? 1.06 : 1.0),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    width: 46,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: active ? scheme.primary : scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: active
+                          ? [
+                              BoxShadow(
+                                color: scheme.primary.withOpacity(0.32),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: AnimatedRotation(
+                      turns: _moreSheetOpen ? 0.125 : 0.0,
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.grid_view_rounded,
+                        size: 20,
+                        color: active
+                            ? scheme.onPrimary
+                            : scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3),
                 Text(
-                  label,
+                  'More',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: foreground,
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    fontFamily: 'Inter',
+                    fontSize: 11.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                    color: active ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -426,8 +567,6 @@ class _DashboardPageState extends State<DashboardPage> {
     await _syncNow();
   }
 
-  /// Applies the server's access snapshot. If it contains no workspaces,
-  /// the last known rights are kept.
   void applyAccessSnapshot(Map<String, dynamic> snapshot) {
     unawaited(_api.cacheAccessSnapshot(snapshot));
     final workspaces = (snapshot['workspaces'] as List?)
@@ -486,7 +625,7 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Future<void> _showFuelPriceDialog() async {
+  Future<void> _showSettingsDialog() async {
     final alerts = Map<String, dynamic>.from(_alertSettings);
     final thresholds = Map<String, dynamic>.from(_thresholds);
     final controller = TextEditingController(
@@ -505,6 +644,8 @@ class _DashboardPageState extends State<DashboardPage> {
     var selectedUnits = _units;
     var selectedLanguage = _language;
     var notificationsEnabled = _notificationsEnabled;
+    var selectedThemeMode = widget.themeMode;
+
     showDialog<void>(
       context: context,
       builder: (context) => _OwnsControllers(
@@ -522,12 +663,51 @@ class _DashboardPageState extends State<DashboardPage> {
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(
+                      'Appearance',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ThemeMode>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            icon:
+                                Icon(Icons.brightness_auto_outlined, size: 18),
+                            label: Text('Auto'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            icon: Icon(Icons.light_mode_outlined, size: 18),
+                            label: Text('Light'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            icon: Icon(Icons.dark_mode_outlined, size: 18),
+                            label: Text('Dark'),
+                          ),
+                        ],
+                        selected: {selectedThemeMode},
+                        onSelectionChanged: (selection) {
+                          final mode = selection.first;
+                          setDialogState(() => selectedThemeMode = mode);
+                          widget.onThemeModeChanged(mode);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       value: supportedCurrencies.contains(selectedCurrency)
                           ? selectedCurrency
                           : 'UGX',
-                      decoration: const InputDecoration(labelText: 'Currency'),
+                      decoration: const InputDecoration(
+                        labelText: 'Currency',
+                        prefixIcon: Icon(Icons.payments_outlined),
+                      ),
                       items: supportedCurrencies
                           .map((currency) => DropdownMenuItem(
                                 value: currency,
@@ -540,14 +720,19 @@ class _DashboardPageState extends State<DashboardPage> {
                         }
                       },
                     ),
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       value: selectedUnits,
-                      decoration: const InputDecoration(labelText: 'Units'),
+                      decoration: const InputDecoration(
+                        labelText: 'Units',
+                        prefixIcon: Icon(Icons.straighten_outlined),
+                      ),
                       items: const [
                         DropdownMenuItem(
-                            value: 'metric', child: Text('Metric')),
+                            value: 'metric', child: Text('Metric (km, L)')),
                         DropdownMenuItem(
-                            value: 'imperial', child: Text('Imperial')),
+                            value: 'imperial',
+                            child: Text('Imperial (mi, gal)')),
                       ],
                       onChanged: (units) {
                         if (units != null) {
@@ -555,9 +740,13 @@ class _DashboardPageState extends State<DashboardPage> {
                         }
                       },
                     ),
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       value: selectedLanguage,
-                      decoration: const InputDecoration(labelText: 'Language'),
+                      decoration: const InputDecoration(
+                        labelText: 'Language',
+                        prefixIcon: Icon(Icons.translate_outlined),
+                      ),
                       items: const [
                         DropdownMenuItem(value: 'en', child: Text('English')),
                         DropdownMenuItem(value: 'sw', child: Text('Swahili')),
@@ -568,14 +757,19 @@ class _DashboardPageState extends State<DashboardPage> {
                         }
                       },
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: controller,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Price per litre',
+                      decoration: InputDecoration(
+                        labelText: 'Default fuel price per litre',
+                        prefixText: '$selectedCurrency ',
+                        prefixIcon:
+                            const Icon(Icons.local_gas_station_outlined),
                       ),
                     ),
+                    const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Notifications'),
@@ -586,30 +780,37 @@ class _DashboardPageState extends State<DashboardPage> {
                     for (final entry in alerts.entries)
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
+                        dense: true,
                         title: Text(_alertLabel(entry.key)),
                         value: entry.value == true,
                         onChanged: (value) =>
                             setDialogState(() => alerts[entry.key] = value),
                       ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: lowFuelController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Low fuel threshold (%)',
+                        labelText: 'Low fuel threshold',
+                        suffixText: '%',
                       ),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: temperatureController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Engine temperature threshold (C)',
+                        labelText: 'Engine temperature threshold',
+                        suffixText: '°C',
                       ),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: overspeedController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Overspeed threshold (km/h)',
+                        labelText: 'Overspeed threshold',
+                        suffixText: 'km/h',
                       ),
                     ),
                   ],
@@ -641,6 +842,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     return;
                   }
                   final patch = <String, dynamic>{
+                    'theme_mode': selectedThemeMode.name,
                     'currency': selectedCurrency,
                     'units': selectedUnits,
                     'language': selectedLanguage,
@@ -653,6 +855,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     },
                   };
                   unawaited(_api.cachePreferences(patch));
+                  widget.onThemeModeChanged(selectedThemeMode);
                   setState(() {
                     _fuelPricePerLitre = price;
                     _currency = selectedCurrency;
@@ -823,35 +1026,35 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
-                      width: double.maxFinite,
-                      child: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        value: selectedType,
-                        decoration:
-                            const InputDecoration(labelText: 'Vehicle type'),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'all',
-                            child: Text('All types'),
-                          ),
-                          ...VehicleType.values.map((type) => DropdownMenuItem(
-                                value: type.name,
-                                child: Text(type.label),
-                              )),
-                        ],
-                        onChanged: (type) {
-                          if (type != null) {
-                            setDialogState(() => selectedType = type);
-                            loadPresets(setDialogState);
-                          }
-                        },
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      value: selectedType,
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle type',
+                        prefixIcon: Icon(Icons.category_outlined),
                       ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All types'),
+                        ),
+                        ...VehicleType.values.map((type) => DropdownMenuItem(
+                              value: type.name,
+                              child: Text(type.label),
+                            )),
+                      ],
+                      onChanged: (type) {
+                        if (type != null) {
+                          setDialogState(() => selectedType = type);
+                          loadPresets(setDialogState);
+                        }
+                      },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     TextField(
                       decoration: const InputDecoration(
                         labelText: 'Search presets',
+                        hintText: 'Make, model, year, or engine',
                         prefixIcon: Icon(Icons.search),
                       ),
                       onChanged: (value) {
@@ -863,7 +1066,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         );
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<VehiclePreset>(
                       isExpanded: true,
                       value: presets
@@ -872,7 +1075,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           : null,
                       decoration: InputDecoration(
                         labelText: 'Vehicle preset',
-                        helperText: '${presets.length} loaded',
+                        helperText: '${presets.length} presets available',
                       ),
                       items: presets
                           .map((preset) => DropdownMenuItem(
@@ -887,8 +1090,8 @@ class _DashboardPageState extends State<DashboardPage> {
                           setDialogState(() => selectedPreset = preset),
                     ),
                     if (loading) ...[
-                      const SizedBox(height: 8),
-                      const Text('Loading presets…'),
+                      const SizedBox(height: 10),
+                      const LinearProgressIndicator(),
                     ],
                     if (presets.isEmpty && !loading)
                       const Padding(
@@ -897,13 +1100,26 @@ class _DashboardPageState extends State<DashboardPage> {
                             'No presets match. Try another type or search.'),
                       ),
                     if (selectedPreset != null) ...[
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${selectedPreset!.engine} • ${selectedPreset!.fuelType} • '
-                          '${selectedPreset!.tankCapacityLitres.toStringAsFixed(0)} L tank',
-                          style: Theme.of(context).textTheme.bodySmall,
+                      const SizedBox(height: 12),
+                      AppCard(
+                        margin: EdgeInsets.zero,
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${selectedPreset!.engine} • ${selectedPreset!.fuelType} • '
+                                '${selectedPreset!.tankCapacityLitres.toStringAsFixed(0)} L tank',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -1106,10 +1322,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                   const SizedBox(height: 12),
                   Text('Type "$identifier" to confirm.'),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: controller,
                     autofocus: true,
-                    // Rebuild so the Delete button enables as the name matches.
                     onChanged: (_) => setDialogState(() {}),
                     decoration:
                         const InputDecoration(labelText: 'Vehicle name'),
@@ -1137,8 +1353,6 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
       ),
     );
-    // Read before any frame runs; _OwnsControllers disposes the controller
-    // after the dialog's exit animation.
     final confirmation = controller.text.trim();
     if (confirmed != true) return;
     final isRemoteVehicle = RegExp(
@@ -1209,32 +1423,61 @@ class _DashboardPageState extends State<DashboardPage> {
         child: StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: const Text('Log fuel purchase'),
-            content: Column(mainAxisSize: MainAxisSize.min, children: [
-              DropdownButtonFormField<String>(
-                value: selectedVehicleId,
-                isExpanded: true,
-                items: vehicles
-                    .map((vehicle) => DropdownMenuItem(
-                          value: vehicle.id,
-                          child: Text(vehicle.name),
-                        ))
-                    .toList(),
-                onChanged: (id) => setDialogState(() => selectedVehicleId = id),
-                decoration: const InputDecoration(labelText: 'Vehicle'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: selectedVehicleId,
+                    isExpanded: true,
+                    items: vehicles
+                        .map((vehicle) => DropdownMenuItem(
+                              value: vehicle.id,
+                              child: Text(vehicle.name),
+                            ))
+                        .toList(),
+                    onChanged: (id) =>
+                        setDialogState(() => selectedVehicleId = id),
+                    decoration: const InputDecoration(
+                      labelText: 'Vehicle',
+                      prefixIcon: Icon(Icons.directions_car_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: litres,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Volume',
+                      suffixText: 'L',
+                      prefixIcon: Icon(Icons.local_gas_station_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cost,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: 'Total cost',
+                      prefixText: '$_currency ',
+                      prefixIcon: const Icon(Icons.payments_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: odometer,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Odometer reading',
+                      suffixText: 'km',
+                      prefixIcon: Icon(Icons.speed_outlined),
+                    ),
+                  ),
+                ],
               ),
-              TextField(
-                  controller: litres,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Litres')),
-              TextField(
-                  controller: cost,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Cost')),
-              TextField(
-                  controller: odometer,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Odometer')),
-            ]),
+            ),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -1277,7 +1520,6 @@ class _DashboardPageState extends State<DashboardPage> {
     final activeVehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final pages = [
-      // 0: Overview (Dashboard)
       _DashboardContent(
         vehicleCount: activeVehicles.length,
         fuelCount: _fuelStore.records
@@ -1301,7 +1543,6 @@ class _DashboardPageState extends State<DashboardPage> {
         loading: _dashboardLoading,
         error: _dashboardError,
       ),
-      // 1: Vehicles
       _VehiclesContent(
         vehicles: _vehicleStore.vehicles,
         fuelPricePerLitre: _fuelPricePerLitre,
@@ -1320,7 +1561,6 @@ class _DashboardPageState extends State<DashboardPage> {
             ? _confirmPermanentVehicleDelete
             : null,
       ),
-      // 2: Fuel
       _FuelContent(
         records: _fuelStore.records,
         vehicles: activeVehicles,
@@ -1328,7 +1568,6 @@ class _DashboardPageState extends State<DashboardPage> {
         currency: _currency,
         onAdd: _access.canLogFuel ? _showAddFuelDialog : null,
       ),
-      // 3: Trips
       TripsPage(
         store: _tripStore,
         gpsStore: _gpsStore,
@@ -1337,7 +1576,6 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         onChanged: () => setState(() {}),
       ),
-      // 4: More - Maintenance
       MaintenancePage(
         store: _maintenanceStore,
         vehicles: activeVehicles,
@@ -1346,9 +1584,7 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         onChanged: () => setState(() {}),
       ),
-      // 5: More - Plan trip
       PlanTripPage(api: _api),
-      // 6: More - Telemetry
       TelemetryPage(
         api: _api,
         vehicle: _vehicleStore.vehicles
@@ -1359,9 +1595,11 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     ];
 
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fuel and Maintenance'),
+        title: const Text('Fuel & Maintenance'),
         actions: [
           if (_workspaces.length > 1)
             PopupMenuButton<String>(
@@ -1379,16 +1617,16 @@ class _DashboardPageState extends State<DashboardPage> {
               }).toList(),
             ),
           IconButton(
-              tooltip: 'Sync',
-              onPressed: _syncing ? null : _syncNow,
-              icon: SyncPill(
-                state: _syncing
-                    ? SyncState.syncing
-                    : _hasSession
-                        ? SyncState.synced
-                        : SyncState.offline,
-              ),
+            tooltip: 'Sync',
+            onPressed: _syncing ? null : _syncNow,
+            icon: SyncPill(
+              state: _syncing
+                  ? SyncState.syncing
+                  : _hasSession
+                      ? SyncState.synced
+                      : SyncState.offline,
             ),
+          ),
           IconButton(
             tooltip: _hasSession ? 'Sign out' : 'Sign in',
             onPressed: _showAccountDialog,
@@ -1396,63 +1634,60 @@ class _DashboardPageState extends State<DashboardPage> {
                 _hasSession ? Icons.logout_outlined : Icons.login_outlined),
           ),
           IconButton(
-              tooltip: 'Settings',
-              onPressed: _showFuelPriceDialog,
-              icon: const Icon(Icons.settings_outlined))
+            tooltip: 'Settings',
+            onPressed: _showSettingsDialog,
+            icon: const Icon(Icons.settings_outlined),
+          ),
         ],
       ),
-      body: SafeArea(child: pages[_selectedIndex]),
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          child: KeyedSubtree(
+            key: ValueKey(_selectedIndex),
+            child: pages[_selectedIndex],
+          ),
+        ),
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
+            color: scheme.surface,
             border: Border(
-              top: BorderSide(color: Theme.of(context).dividerColor),
+              top: BorderSide(color: scheme.outlineVariant),
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: SizedBox(
-            height: 72,
+            height: 68,
             child: Row(
               children: [
                 _buildNavDestination(
                   pageIndex: 0,
                   label: 'Overview',
-                  icon: Icons.dashboard_outlined,
+                  outlinedIcon: Icons.dashboard_outlined,
+                  filledIcon: Icons.dashboard_rounded,
                 ),
                 _buildNavDestination(
                   pageIndex: 1,
                   label: 'Vehicles',
-                  icon: Icons.directions_car_outlined,
+                  outlinedIcon: Icons.directions_car_outlined,
+                  filledIcon: Icons.directions_car_rounded,
                 ),
+                _buildCenterMoreDestination(),
                 _buildNavDestination(
                   pageIndex: 2,
                   label: 'Fuel',
-                  icon: Icons.local_gas_station_outlined,
+                  outlinedIcon: Icons.local_gas_station_outlined,
+                  filledIcon: Icons.local_gas_station_rounded,
                 ),
                 _buildNavDestination(
                   pageIndex: 4,
-                  label: 'Maintenance',
-                  icon: Icons.build_outlined,
-                ),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: IconButton.filledTonal(
-                          tooltip: 'More destinations',
-                          onPressed: _showMoreDestinations,
-                          icon: const Icon(Icons.more_horiz),
-                          padding: EdgeInsets.zero,
-                        ),
-                      ),
-                      const Text('More', style: TextStyle(fontSize: 12)),
-                    ],
-                  ),
+                  label: 'Service',
+                  outlinedIcon: Icons.build_outlined,
+                  filledIcon: Icons.build_rounded,
                 ),
               ],
             ),
@@ -1478,8 +1713,70 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-/// Keeps [controllers] alive for as long as the dialog is on screen,
-/// including its exit animation, and disposes them afterwards.
+class _MoreSheetTile extends StatelessWidget {
+  const _MoreSheetTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.scheme,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final ColorScheme scheme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.zero,
+      color: selected ? scheme.primaryContainer : scheme.surface,
+      borderColor: selected ? scheme.primary : scheme.outlineVariant,
+      onTap: onTap,
+      child: ListTile(
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary
+                : scheme.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            icon,
+            color: selected ? scheme.onPrimary : scheme.primary,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(
+            color: selected
+                ? scheme.onPrimaryContainer.withOpacity(0.85)
+                : scheme.onSurfaceVariant,
+          ),
+        ),
+        trailing: Icon(
+          selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+          color: selected ? scheme.primary : scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 class _OwnsControllers extends StatefulWidget {
   const _OwnsControllers({required this.controllers, required this.child});
 
@@ -1520,6 +1817,7 @@ class _AccountDialogState extends State<_AccountDialog> {
   final _confirmation = TextEditingController();
   bool _registering = false;
   bool _submitting = false;
+  bool _obscurePassword = true;
   String? _error;
 
   @override
@@ -1591,37 +1889,62 @@ class _AccountDialogState extends State<_AccountDialog> {
               TextField(
                 controller: _username,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Username'),
+                decoration: const InputDecoration(
+                  labelText: 'Username',
+                  prefixIcon: Icon(Icons.person_outline),
+                ),
               ),
-              if (_registering)
+              if (_registering) ...[
+                const SizedBox(height: 12),
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
                 ),
+              ],
+              const SizedBox(height: 12),
               TextField(
                 controller: _password,
-                obscureText: true,
+                obscureText: _obscurePassword,
                 textInputAction:
                     _registering ? TextInputAction.next : TextInputAction.done,
-                decoration: const InputDecoration(labelText: 'Password'),
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                ),
                 onSubmitted: (_) => _registering ? null : _submit(),
               ),
-              if (_registering)
+              if (_registering) ...[
+                const SizedBox(height: 12),
                 TextField(
                   controller: _confirmation,
-                  obscureText: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Confirm password'),
+                  obscureText: _obscurePassword,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm password',
+                    prefixIcon: Icon(Icons.lock_outline),
+                  ),
                   onSubmitted: (_) => _submit(),
                 ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(_error!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
               ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 6),
               TextButton(
                 onPressed: _submitting
                     ? null
@@ -1786,9 +2109,10 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
               children: [
                 TextField(
                   controller: _nameController,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: const InputDecoration(labelText: 'Vehicle name'),
                   textCapitalization: TextCapitalization.words,
                 ),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<VehicleType>(
                   value: _type,
                   decoration: const InputDecoration(labelText: 'Type'),
@@ -1804,27 +2128,33 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                           if (type != null) setState(() => _type = type);
                         },
                 ),
+                const SizedBox(height: 8),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Advanced'),
+                  title: const Text('Specifications'),
                   children: [
+                    const SizedBox(height: 8),
                     TextField(
                       controller: _makeController,
                       decoration: const InputDecoration(labelText: 'Make'),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _modelController,
                       decoration: const InputDecoration(labelText: 'Model'),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _yearController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(labelText: 'Year'),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _engineController,
                       decoration: const InputDecoration(labelText: 'Engine'),
                     ),
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       value: _fuelType,
                       decoration: const InputDecoration(labelText: 'Fuel type'),
@@ -1842,35 +2172,47 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                               }
                             },
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _tankController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration:
-                          const InputDecoration(labelText: 'Tank capacity (L)'),
+                      decoration: const InputDecoration(
+                        labelText: 'Tank capacity',
+                        suffixText: 'L',
+                      ),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _consumptionController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
-                          labelText: 'Consumption (L/100 km)'),
+                        labelText: 'Reference consumption',
+                        suffixText: 'L/100 km',
+                      ),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _seatsController,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(labelText: 'Seats'),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _payloadController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
-                          labelText: 'Payload capacity (kg)'),
+                        labelText: 'Payload capacity',
+                        suffixText: 'kg',
+                      ),
                     ),
+                    const SizedBox(height: 8),
                   ],
                 ),
-                if (_error != null)
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -1879,6 +2221,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                           TextStyle(color: Theme.of(context).colorScheme.error),
                     ),
                   ),
+                ],
               ],
             ),
           ),
@@ -1903,20 +2246,21 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
 }
 
 class _DashboardContent extends StatelessWidget {
-  const _DashboardContent(
-      {required this.vehicleCount,
-      required this.fuelCount,
-      required this.totalFuelCost,
-      required this.averageFuelCostPerLitre,
-      required this.currency,
-      required this.userName,
-      required this.vehicles,
-      required this.selectedVehicleId,
-      required this.onVehicleSelected,
-      required this.summary,
-      required this.reminders,
-      required this.loading,
-      required this.error});
+  const _DashboardContent({
+    required this.vehicleCount,
+    required this.fuelCount,
+    required this.totalFuelCost,
+    required this.averageFuelCostPerLitre,
+    required this.currency,
+    required this.userName,
+    required this.vehicles,
+    required this.selectedVehicleId,
+    required this.onVehicleSelected,
+    required this.summary,
+    required this.reminders,
+    required this.loading,
+    required this.error,
+  });
 
   final int vehicleCount;
   final int fuelCount;
@@ -1933,142 +2277,135 @@ class _DashboardContent extends StatelessWidget {
   final String? error;
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-              userName == null
-                  ? _timeBasedGreeting(DateTime.now())
-                  : '${_timeBasedGreeting(DateTime.now())}, $userName',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text('Your vehicle costs at a glance',
-              style: Theme.of(context).textTheme.bodyLarge),
-          if (vehicles.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: vehicles.any((v) => v.id == selectedVehicleId)
-                  ? selectedVehicleId
-                  : vehicles.first.id,
-              decoration: const InputDecoration(labelText: 'Vehicle'),
-              items: vehicles
-                  .map((vehicle) => DropdownMenuItem(
-                        value: vehicle.id,
-                        child:
-                            Text(vehicle.name, overflow: TextOverflow.ellipsis),
-                      ))
-                  .toList(),
-              onChanged: onVehicleSelected,
+  Widget build(BuildContext context) {
+    final fuelCost = _summaryNumber(
+      summary?['fuel']?['this_month_cost'],
+      totalFuelCost,
+    );
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(
+          userName == null
+              ? _timeBasedGreeting(DateTime.now())
+              : '${_timeBasedGreeting(DateTime.now())}, $userName',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Your vehicle costs at a glance',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (vehicles.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: vehicles.any((v) => v.id == selectedVehicleId)
+                ? selectedVehicleId
+                : vehicles.first.id,
+            decoration: const InputDecoration(
+              labelText: 'Active vehicle',
+              prefixIcon: Icon(Icons.directions_car_outlined),
             ),
-          ],
-          if (error != null) ...[
-            const SizedBox(height: 8),
-            Text(error!, style: Theme.of(context).textTheme.bodySmall),
-          ],
-          const SizedBox(height: 20),
-          Card(
-            color: Theme.of(context).colorScheme.primary,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(children: [
-                const Icon(Icons.insights, color: Colors.white, size: 34),
-                const SizedBox(width: 16),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(
-                          '$vehicleCount vehicle${vehicleCount == 1 ? '' : 's'} tracked',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(
-                          loading
-                              ? 'Refreshing vehicle summary…'
-                              : fuelCount == 0
-                                  ? 'Add your first fuel record to start seeing trends.'
-                                  : '$fuelCount fuel record${fuelCount == 1 ? '' : 's'} stored offline.',
-                          style: const TextStyle(color: Colors.white70)),
-                    ])),
-              ]),
-            ),
+            items: vehicles
+                .map((vehicle) => DropdownMenuItem(
+                      value: vehicle.id,
+                      child: Text(vehicle.name, overflow: TextOverflow.ellipsis),
+                    ))
+                .toList(),
+            onChanged: onVehicleSelected,
           ),
-          const SizedBox(height: 20),
-          Row(children: [
+        ],
+        if (error != null) ...[
+          const SizedBox(height: 8),
+          Text(error!, style: Theme.of(context).textTheme.bodySmall),
+        ],
+        const SizedBox(height: 18),
+        HeroCard(
+          eyebrow: summary == null ? 'Recorded fuel spend' : 'Fuel this month',
+          title: '$currency ${fuelCost.toStringAsFixed(0)}',
+          caption: loading
+              ? 'Refreshing vehicle summary…'
+              : '$vehicleCount vehicle${vehicleCount == 1 ? '' : 's'} • '
+                  '$fuelCount fill-up${fuelCount == 1 ? '' : 's'} logged',
+          trailing: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.insights_rounded,
+                color: Colors.white, size: 26),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
             Expanded(
-              child: _MetricCard(
-                label: summary == null
-                    ? 'Recorded fuel cost'
-                    : 'Fuel cost this month',
-                value:
-                    '$currency ${_summaryNumber(summary?['fuel']?['this_month_cost'], totalFuelCost).toStringAsFixed(2)}',
-                icon: Icons.payments_outlined,
+              child: StatTile(
+                label: 'Average cost / L',
+                value: averageFuelCostPerLitre == 0
+                    ? '--'
+                    : '$currency ${averageFuelCostPerLitre.toStringAsFixed(2)}',
+                icon: Icons.local_gas_station_outlined,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _MetricCard(
-                label: 'Average cost/litre',
-                value: averageFuelCostPerLitre == 0
-                    ? '--'
-                    : '$currency ${averageFuelCostPerLitre.toStringAsFixed(2)}',
-                icon: Icons.speed_outlined,
+              child: StatTile(
+                label: summary != null ? 'Trips this month' : 'Tracked fleet',
+                value: summary != null
+                    ? '${summary?['trips']?['month_count'] ?? 0}'
+                    : '$vehicleCount',
+                icon: Icons.route_outlined,
+                tint: AppColors.ok,
               ),
             ),
-          ]),
-          if (summary != null) ...[
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: _MetricCard(
-                  label: 'Trips this month',
-                  value: '${summary?['trips']?['month_count'] ?? 0}',
-                  icon: Icons.route_outlined,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MetricCard(
-                  label: 'Maintenance this month',
-                  value:
-                      '$currency ${_summaryNumber(summary?['maintenance']?['this_month_cost'], 0).toStringAsFixed(2)}',
-                  icon: Icons.build_outlined,
-                ),
-              ),
-            ]),
           ],
-          const SizedBox(height: 24),
-          Text('Next actions',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const ListTile(
-              leading: Icon(Icons.local_gas_station_outlined),
-              title: Text('Log a fuel purchase'),
-              subtitle: Text('Keep your consumption history accurate.')),
-          if (reminders.isEmpty)
-            const ListTile(
-                leading: Icon(Icons.event_note_outlined),
-                title: Text('Schedule maintenance'),
-                subtitle: Text('No open reminders for this vehicle.'))
-          else
-            for (final reminder in reminders)
-              ListTile(
+        ),
+        if (summary != null) ...[
+          const SizedBox(height: 12),
+          StatTile(
+            label: 'Maintenance this month',
+            value:
+                '$currency ${_summaryNumber(summary?['maintenance']?['this_month_cost'], 0).toStringAsFixed(2)}',
+            icon: Icons.build_outlined,
+            tint: AppColors.warn,
+          ),
+        ],
+        const SectionHeader('Next actions'),
+        const AppCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            leading: Icon(Icons.local_gas_station_outlined),
+            title: Text('Log a fuel purchase'),
+            subtitle: Text('Keep your consumption history accurate.'),
+          ),
+        ),
+        if (reminders.isEmpty)
+          const AppCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(Icons.event_available_outlined),
+              title: Text('Schedule maintenance'),
+              subtitle: Text('No open reminders for this vehicle.'),
+            ),
+          )
+        else
+          for (final reminder in reminders)
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
                 leading: const Icon(Icons.event_note_outlined),
-                title: Text((reminder['service_type'] ?? 'Service reminder')
-                    .toString()),
+                title: Text(
+                    (reminder['service_type'] ?? 'Service reminder').toString()),
                 subtitle: Text(_reminderSummary(reminder)),
               ),
-        ],
-      );
+            ),
+      ],
+    );
+  }
 }
 
 double _summaryNumber(dynamic value, double fallback) =>
@@ -2096,9 +2433,6 @@ class _FuelContent extends StatefulWidget {
   final List<Vehicle> vehicles;
   final String? selectedVehicleId;
   final String currency;
-
-  /// Null when this user's role lacks `fuel.add` — the button is not rendered
-  /// at all rather than shown and disabled.
   final VoidCallback? onAdd;
 
   @override
@@ -2139,69 +2473,89 @@ class _FuelContentState extends State<_FuelContent> {
       ..sort((a, b) => (b.filledAt ?? DateTime.fromMillisecondsSinceEpoch(0))
           .compareTo(a.filledAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
 
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('Fuel records',
-            style: Theme.of(context)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        Text(records.isEmpty
-            ? 'No fuel purchases match these filters.'
-            : '${records.length} purchase${records.length == 1 ? '' : 's'} shown.'),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          value: widget.vehicles.any((vehicle) => vehicle.id == _vehicleFilter)
-              ? _vehicleFilter
-              : _allVehicles,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Vehicle'),
-          items: [
-            const DropdownMenuItem(
-              value: _allVehicles,
-              child: Text('All vehicles'),
-            ),
-            ...widget.vehicles.map((vehicle) => DropdownMenuItem(
-                  value: vehicle.id,
-                  child: Text(vehicle.name),
-                )),
-          ],
-          onChanged: (value) {
-            if (value != null) setState(() => _vehicleFilter = value);
-          },
+        Text(
+          records.isEmpty
+              ? 'No fuel purchases match these filters.'
+              : '${records.length} purchase${records.length == 1 ? '' : 's'} shown.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          value: _periodFilter,
-          decoration: const InputDecoration(labelText: 'Period'),
-          items: const [
-            DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-            DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-            DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-            DropdownMenuItem(value: 'all', child: Text('All time')),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: widget.vehicles
+                        .any((vehicle) => vehicle.id == _vehicleFilter)
+                    ? _vehicleFilter
+                    : _allVehicles,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Vehicle'),
+                items: [
+                  const DropdownMenuItem(
+                    value: _allVehicles,
+                    child: Text('All vehicles'),
+                  ),
+                  ...widget.vehicles.map((vehicle) => DropdownMenuItem(
+                        value: vehicle.id,
+                        child: Text(vehicle.name,
+                            overflow: TextOverflow.ellipsis),
+                      )),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _vehicleFilter = value);
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: _periodFilter,
+                decoration: const InputDecoration(labelText: 'Period'),
+                items: const [
+                  DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                  DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                  DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                  DropdownMenuItem(value: 'all', child: Text('All time')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _periodFilter = value);
+                },
+              ),
+            ),
           ],
-          onChanged: (value) {
-            if (value != null) setState(() => _periodFilter = value);
-          },
         ),
         const SizedBox(height: 16),
         ...records.map(
-          (record) => Card(
+          (record) => AppCard(
+            padding: EdgeInsets.zero,
             child: ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.local_gas_station_outlined),
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.local_gas_station_rounded,
+                    color: scheme.primary),
               ),
               title: Text(
                 '${record.litres.toStringAsFixed(1)} L • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
               ),
               subtitle: Text(
                 '${widget.vehicles.where((vehicle) => vehicle.id == record.vehicleId).firstOrNull?.name ?? 'Vehicle'} • '
-                '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'} • '
+                '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'}\n'
                 'Odometer: ${record.odometer.toStringAsFixed(0)} km • '
-                '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)} per litre',
+                '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)}/L',
               ),
+              isThreeLine: true,
             ),
           ),
         ),
@@ -2220,32 +2574,6 @@ class _FuelContentState extends State<_FuelContent> {
   }
 }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard(
-      {required this.label, required this.value, required this.icon});
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(value,
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-            Text(label),
-          ]),
-        ),
-      );
-}
-
 class _VehiclesContent extends StatelessWidget {
   const _VehiclesContent({
     required this.vehicles,
@@ -2260,8 +2588,6 @@ class _VehiclesContent extends StatelessWidget {
   final List<Vehicle> vehicles;
   final double fuelPricePerLitre;
   final String currency;
-
-  /// Null when this user's role lacks `vehicles.add`.
   final VoidCallback? onAdd;
   final ValueChanged<Vehicle>? onEdit;
   final Future<void> Function(Vehicle)? onDeactivate;
@@ -2272,27 +2598,35 @@ class _VehiclesContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final activeVehicles = vehicles.where((vehicle) => vehicle.isActive);
     final inactiveVehicles = vehicles.where((vehicle) => !vehicle.isActive);
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('Vehicles',
-            style: Theme.of(context)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Vehicles', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        const Text('Your vehicle records.'),
+        Text(
+          'Your tracked fleet and reference specifications.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 16),
-        ...activeVehicles.map((vehicle) => Card(
+        ...activeVehicles.map((vehicle) => AppCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
-                leading: CircleAvatar(
-                  child: Icon(_vehicleIcon(vehicle.type)),
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(_vehicleIcon(vehicle.type), color: scheme.primary),
                 ),
                 title: Text(vehicle.name),
                 subtitle: Text(
                   '${vehicle.type.label} • ${vehicle.engine}\n'
                   '${vehicle.specificationSummary}\n'
-                  'Estimated range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
+                  'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
                   '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
                 ),
                 isThreeLine: true,
@@ -2335,18 +2669,24 @@ class _VehiclesContent extends StatelessWidget {
               ),
             )),
         if (inactiveVehicles.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('Inactive vehicles',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 4),
-          const Text(
+          const SectionHeader('Inactive vehicles'),
+          Text(
             'Their logs are kept. Reactivate a vehicle to use it again.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 8),
-          ...inactiveVehicles.map((vehicle) => Card(
+          const SizedBox(height: 10),
+          ...inactiveVehicles.map((vehicle) => AppCard(
+                padding: EdgeInsets.zero,
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.directions_car_outlined),
+                  leading: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant.withOpacity(0.5),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(Icons.directions_car_outlined,
+                        color: scheme.onSurfaceVariant),
                   ),
                   title: Text(vehicle.name),
                   subtitle: Text(
@@ -2393,8 +2733,6 @@ class _VehiclesContent extends StatelessWidget {
   }
 }
 
-/// Shown in place of an add button when the role lacks the permission, so the
-/// absence of a button reads as a rule rather than a bug.
 class _ReadOnlyMessage extends StatelessWidget {
   const _ReadOnlyMessage({required this.message});
 
@@ -2406,14 +2744,13 @@ class _ReadOnlyMessage extends StatelessWidget {
         child: Row(
           children: [
             Icon(Icons.lock_outline,
-                size: 16, color: Theme.of(context).colorScheme.outline),
+                size: 16,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 message,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           ],

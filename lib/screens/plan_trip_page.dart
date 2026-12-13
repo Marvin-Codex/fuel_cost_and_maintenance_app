@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 class PlanTripPage extends StatefulWidget {
   const PlanTripPage({super.key, required this.api});
   final ApiService api;
+
   @override
   State<PlanTripPage> createState() => _PlanTripPageState();
 }
@@ -30,6 +31,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
   LatLng? _origin;
   LatLng? _destination;
   final MapController _mapController = MapController();
+
   @override
   void dispose() {
     _originController.dispose();
@@ -157,10 +159,11 @@ class _PlanTripPageState extends State<PlanTripPage> {
             ? distanceKm * (consumption / 100.0) * price
             : null;
         return _RouteOption(
-            points: points,
-            distanceKm: distanceKm,
-            durationMin: durationMin,
-            fuelCost: fuelCost);
+          points: points,
+          distanceKm: distanceKm,
+          durationMin: durationMin,
+          fuelCost: fuelCost,
+        );
       }).toList();
       setState(() {
         _loading = false;
@@ -168,9 +171,12 @@ class _PlanTripPageState extends State<PlanTripPage> {
         _selectedIndex = 0;
       });
       if (parsed.isNotEmpty && parsed.first.points.isNotEmpty) {
-        _mapController.fitCamera(CameraFit.coordinates(
+        _mapController.fitCamera(
+          CameraFit.coordinates(
             coordinates: parsed.first.points,
-            padding: const EdgeInsets.all(40)));
+            padding: const EdgeInsets.all(40),
+          ),
+        );
       }
     } catch (e) {
       setState(() {
@@ -199,40 +205,67 @@ class _PlanTripPageState extends State<PlanTripPage> {
   @override
   Widget build(BuildContext context) {
     final selected = _routes.isNotEmpty ? _routes[_selectedIndex] : null;
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       children: [
-        Text('Plan a trip',
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Plan a trip', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        const Text('Compare routes and pick the best one.'),
-        const SizedBox(height: 12),
-        SectionHeader('Origin', action: IconButton(
-          tooltip: 'Use current location as origin',
-          onPressed: _locatingOrigin
-              ? null
-              : () => _useCurrentLocation(origin: true),
-          icon: _locatingOrigin
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.my_location),
-        )),
-        const SizedBox(height: 12),
+        Text(
+          'Compare routes and estimate fuel consumption before you drive.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SectionHeader('Endpoints'),
         TextField(
           controller: _originController,
           onChanged: (value) => setState(() {
             _origin = _parse(value);
             _routes = const [];
           }),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Origin (lat, lon)',
-            hintText: 'Choose on map or enter coordinates',
+            hintText: 'Tap map or use GPS',
+            prefixIcon: const Icon(Icons.trip_origin, color: AppColors.ok),
+            suffixIcon: IconButton(
+              tooltip: 'Use current location as origin',
+              onPressed: _locatingOrigin
+                  ? null
+                  : () => _useCurrentLocation(origin: true),
+              icon: _locatingOrigin
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _destinationController,
+          onChanged: (value) => setState(() {
+            _destination = _parse(value);
+            _routes = const [];
+          }),
+          decoration: InputDecoration(
+            labelText: 'Destination (lat, lon)',
+            hintText: 'Tap map or use GPS',
+            prefixIcon: const Icon(Icons.flag_rounded, color: AppColors.danger),
+            suffixIcon: IconButton(
+              tooltip: 'Use current location as destination',
+              onPressed: _locatingDestination
+                  ? null
+                  : () => _useCurrentLocation(origin: false),
+              icon: _locatingDestination
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -243,8 +276,10 @@ class _PlanTripPageState extends State<PlanTripPage> {
                 controller: _consumptionController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration:
-                    const InputDecoration(labelText: 'Consumption (L/100 km)'),
+                decoration: const InputDecoration(
+                  labelText: 'Consumption',
+                  suffixText: 'L/100km',
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -253,40 +288,15 @@ class _PlanTripPageState extends State<PlanTripPage> {
                 controller: _priceController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Fuel price (/L)'),
+                decoration: const InputDecoration(
+                  labelText: 'Fuel price',
+                  suffixText: '/L',
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        SectionHeader(
-          'Destination',
-          action: IconButton(
-            tooltip: 'Use current location as destination',
-            onPressed: _locatingDestination
-                ? null
-                : () => _useCurrentLocation(origin: false),
-            icon: _locatingDestination
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.my_location),
-          ),
-        ),
-        TextField(
-          controller: _destinationController,
-          onChanged: (value) => setState(() {
-            _destination = _parse(value);
-            _routes = const [];
-          }),
-          decoration: const InputDecoration(
-            labelText: 'Destination (lat, lon)',
-            hintText: 'Choose on map or enter coordinates',
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _loading ? null : _plan,
           icon: _loading
@@ -295,106 +305,162 @@ class _PlanTripPageState extends State<PlanTripPage> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.route_outlined),
-          label: Text(_loading ? 'Planning...' : 'Plan route'),
+              : const Icon(Icons.route_rounded),
+          label: Text(_loading ? 'Planning route…' : 'Plan route'),
         ),
         if (_error != null) ...[
-          const SizedBox(height: 8),
-          Text(_error!, style: const TextStyle(color: Colors.red))
+          const SizedBox(height: 10),
+          Text(
+            _error!,
+            style: TextStyle(
+              color: scheme.error,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         SegmentedButton<bool>(
           segments: const [
-            ButtonSegment(value: true, label: Text('Pick origin')),
-            ButtonSegment(value: false, label: Text('Pick destination')),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.trip_origin, size: 16),
+              label: Text('Set origin on map'),
+            ),
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.flag_outlined, size: 16),
+              label: Text('Set destination'),
+            ),
           ],
           selected: {_selectingOrigin},
           onSelectionChanged: (selection) =>
               setState(() => _selectingOrigin = selection.first),
         ),
         const SizedBox(height: 8),
-        const Text('Tap the map to set the selected endpoint.'),
-        const SizedBox(height: 8),
-        SizedBox(
+        Text(
+          'Tap anywhere on the map to place the selected pin.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 10),
+        Container(
           height: 320,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter:
-                    _origin ?? _destination ?? const LatLng(0.3476, 32.5825),
-                initialZoom: _origin != null || _destination != null ? 12 : 6,
-                onTap: (_, point) => _selectMapPoint(point),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter:
+                  _origin ?? _destination ?? const LatLng(0.3476, 32.5825),
+              initialZoom: _origin != null || _destination != null ? 12 : 6,
+              onTap: (_, point) => _selectMapPoint(point),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'fuel_cost_and_maintenance_app',
               ),
-              children: [
-                TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'fuel_cost_and_maintenance_app'),
-                PolylineLayer(polylines: [
+              PolylineLayer(
+                polylines: [
                   for (int i = 0; i < _routes.length; i++)
                     Polyline(
-                        points: _routes[i].points,
-                        strokeWidth: i == _selectedIndex ? 5 : 3,
-                        color: i == _selectedIndex
-                            ? const Color(0xFF0C5B55)
-                            : Colors.grey)
-                ]),
-                if (_origin != null || _destination != null)
-                  MarkerLayer(markers: [
+                      points: _routes[i].points,
+                      strokeWidth: i == _selectedIndex ? 5 : 3.5,
+                      color: i == _selectedIndex
+                          ? AppColors.brand
+                          : Colors.blueGrey.withOpacity(0.65),
+                    ),
+                ],
+              ),
+              if (_origin != null || _destination != null)
+                MarkerLayer(
+                  markers: [
                     if (_origin != null)
                       Marker(
                         point: _origin!,
                         width: 40,
                         height: 40,
                         child: const Icon(Icons.trip_origin,
-                            color: Colors.green, size: 28),
+                            color: AppColors.ok, size: 28),
                       ),
                     if (_destination != null)
                       Marker(
                         point: _destination!,
                         width: 40,
                         height: 40,
-                        child:
-                            const Icon(Icons.flag, color: Colors.red, size: 30),
+                        child: const Icon(Icons.flag_rounded,
+                            color: AppColors.danger, size: 30),
                       ),
-                  ]),
-                if (selected != null && selected.points.isNotEmpty)
-                  MarkerLayer(markers: [
+                  ],
+                ),
+              if (selected != null && selected.points.isNotEmpty)
+                MarkerLayer(
+                  markers: [
                     Marker(
-                        point: selected.points.first,
-                        width: 40,
-                        height: 40,
-                        child: const Icon(Icons.place,
-                            color: Colors.green, size: 32)),
+                      point: selected.points.first,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(Icons.place,
+                          color: AppColors.ok, size: 32),
+                    ),
                     Marker(
-                        point: selected.points.last,
-                        width: 40,
-                        height: 40,
-                        child: const Icon(Icons.flag,
-                            color: Colors.red, size: 32)),
-                  ]),
-              ],
-            ),
+                      point: selected.points.last,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(Icons.flag_rounded,
+                          color: AppColors.danger, size: 32),
+                    ),
+                  ],
+                ),
+            ],
           ),
         ),
         if (_routes.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const SectionHeader('Alternatives'),
-          const SizedBox(height: 8),
+          const SectionHeader('Route alternatives'),
           for (int i = 0; i < _routes.length; i++)
             AppCard(
-              color: i == _selectedIndex ? const Color(0xFFE6F2F0) : null,
+              padding: EdgeInsets.zero,
+              color: i == _selectedIndex
+                  ? scheme.primaryContainer
+                  : scheme.surface,
+              borderColor:
+                  i == _selectedIndex ? scheme.primary : scheme.outlineVariant,
+              onTap: () => setState(() => _selectedIndex = i),
               child: ListTile(
-                onTap: () => setState(() => _selectedIndex = i),
-                leading: CircleAvatar(child: Text('${i + 1}')),
-                title: Text('Route ${i + 1}'),
+                leading: CircleAvatar(
+                  backgroundColor: i == _selectedIndex
+                      ? scheme.primary
+                      : scheme.primary.withOpacity(0.14),
+                  foregroundColor:
+                      i == _selectedIndex ? scheme.onPrimary : scheme.primary,
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                title: Text(
+                  'Route ${i + 1}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: i == _selectedIndex
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurface,
+                  ),
+                ),
                 subtitle: Text(
-                  '${_routes[i].distanceKm.toStringAsFixed(1)} km • ${_routes[i].durationMin.toStringAsFixed(0)} min${_routes[i].fuelCost != null ? ' • ${_routes[i].fuelCost!.toStringAsFixed(2)} est. cost' : ''}',
+                  '${_routes[i].distanceKm.toStringAsFixed(1)} km • '
+                  '${_routes[i].durationMin.toStringAsFixed(0)} min'
+                  '${_routes[i].fuelCost != null ? ' • ${_routes[i].fuelCost!.toStringAsFixed(2)} est. cost' : ''}',
+                  style: TextStyle(
+                    color: i == _selectedIndex
+                        ? scheme.onPrimaryContainer.withOpacity(0.85)
+                        : scheme.onSurfaceVariant,
+                  ),
                 ),
                 trailing: i == _selectedIndex
-                    ? const Icon(Icons.check_circle, color: Color(0xFF0C5B55))
+                    ? Icon(Icons.check_circle_rounded, color: scheme.primary)
                     : null,
               ),
             ),
@@ -405,11 +471,12 @@ class _PlanTripPageState extends State<PlanTripPage> {
 }
 
 class _RouteOption {
-  const _RouteOption(
-      {required this.points,
-      required this.distanceKm,
-      required this.durationMin,
-      this.fuelCost});
+  const _RouteOption({
+    required this.points,
+    required this.distanceKm,
+    required this.durationMin,
+    this.fuelCost,
+  });
   final List<LatLng> points;
   final double distanceKm;
   final double durationMin;

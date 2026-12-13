@@ -113,7 +113,10 @@ class _TelemetryPageState extends State<TelemetryPage> {
         content: TextField(
           controller: nameController,
           maxLength: 100,
-          decoration: const InputDecoration(labelText: 'Gateway name'),
+          decoration: const InputDecoration(
+            labelText: 'Gateway name',
+            prefixIcon: Icon(Icons.router_outlined),
+          ),
         ),
         actions: [
           TextButton(
@@ -172,16 +175,24 @@ class _TelemetryPageState extends State<TelemetryPage> {
                 'This credential is shown once. Store it securely in the gateway; revoke and replace it if lost.',
               ),
               const SizedBox(height: 12),
-              SelectableText(token),
+              AppCard(
+                margin: EdgeInsets.zero,
+                padding: const EdgeInsets.all(12),
+                child: SelectableText(
+                  token,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Send measured samples to /api/v1/telemetry/ingest/ with the Telemetry authorization scheme. Use the supported signal codes listed below.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Done'),
           ),
@@ -259,7 +270,6 @@ class _TelemetryPageState extends State<TelemetryPage> {
     return 0.0;
   }
 
-
   @override
   Widget build(BuildContext context) {
     final vehicle = widget.vehicle;
@@ -275,31 +285,49 @@ class _TelemetryPageState extends State<TelemetryPage> {
         _devices.where((device) => device['revoked_at'] == null).toList();
     final connectionStatus =
         (_latest?['connection_status'] ?? 'not_paired').toString();
+    final scheme = Theme.of(context).colorScheme;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          'Telemetry',
-          style: Theme.of(context)
-              .textTheme
-              .headlineSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        Text('Telemetry', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
-        Text(vehicle?.name ?? 'Select a vehicle to view live telemetry.'),
-        const SizedBox(height: 12),
+        Text(
+          vehicle?.name ?? 'Select a vehicle to view live telemetry.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
         if (vehicle == null)
-          const Text('Add or select a vehicle to continue.')
+          AppCard(
+            child: Text(
+              'Add or select a vehicle to continue.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
         else ...[
           AppCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 ListTile(
-                  leading: Icon(
-                    connectionStatus == 'online'
-                        ? Icons.sensors
-                        : Icons.sensors_off_outlined,
+                  leading: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: (connectionStatus == 'online'
+                              ? AppColors.ok
+                              : scheme.primary)
+                          .withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      connectionStatus == 'online'
+                          ? Icons.sensors_rounded
+                          : Icons.sensors_off_outlined,
+                      color: connectionStatus == 'online'
+                          ? AppColors.ok
+                          : scheme.primary,
+                    ),
                   ),
                   title: Text(switch (connectionStatus) {
                     'online' => 'Gateway online',
@@ -322,46 +350,42 @@ class _TelemetryPageState extends State<TelemetryPage> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.refresh),
+                        : const Icon(Icons.refresh_rounded),
                   ),
                 ),
-                // Fuel level gauge
                 if (readings.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: GaugeRing(
-                            value: _getFuelLevel(readings),
-                            centerText:
-                                '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
-                            size: 64,
-                            color: _getFuelLevel(readings) > 0.2
-                                ? AppColors.ok
-                                : AppColors.warn,
-                          ),
+                        GaugeRing(
+                          value: _getFuelLevel(readings),
+                          centerText:
+                              '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
+                          size: 68,
+                          color: _getFuelLevel(readings) > 0.2
+                              ? AppColors.ok
+                              : AppColors.warn,
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Fuel Level',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge),
+                              Text(
+                                'Fuel Level',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                               Text(
                                 '${(_getFuelLevel(readings) * 100).toStringAsFixed(0)}%',
                                 style: Theme.of(context)
                                     .textTheme
                                     .headlineSmall
                                     ?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        fontFeatures: tabularFigures,
-                                        color: _getFuelLevel(readings) > 0.2
-                                            ? AppColors.ok
-                                            : AppColors.warn),
+                                      color: _getFuelLevel(readings) > 0.2
+                                          ? AppColors.ok
+                                          : AppColors.warn,
+                                    ),
                               ),
                             ],
                           ),
@@ -372,24 +396,28 @@ class _TelemetryPageState extends State<TelemetryPage> {
               ],
             ),
           ),
-
           if (_error != null)
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                _error!,
+                style: TextStyle(color: scheme.error),
+              ),
             ),
-          const SizedBox(height: 8),
           const SectionHeader('Latest readings'),
           if (readings.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(_loading
-                  ? 'Checking for received signals…'
-                  : 'No vehicle readings have been received.'),
+            AppCard(
+              child: Text(
+                _loading
+                    ? 'Checking for received signals…'
+                    : 'No vehicle readings have been received.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             )
           else
             for (final reading in readings)
               AppCard(
+                padding: EdgeInsets.zero,
                 child: ListTile(
                   title:
                       Text((reading['label'] ?? reading['code']).toString()),
@@ -398,77 +426,106 @@ class _TelemetryPageState extends State<TelemetryPage> {
                   ),
                   trailing: Text(
                     '${_formatValue(reading['value'])} ${reading['unit'] ?? ''}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontFeatures: tabularFigures,
+                          color: scheme.primary,
+                        ),
                   ),
                 ),
               ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(
             children: [
               const Expanded(
                 child: SectionHeader('Reading history'),
               ),
-              DropdownButton<String>(
-                value: _periodLabel,
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _periodLabel = value);
-                    unawaited(_load(includeHistory: true));
-                  }
-                },
-                items: _periods.keys
-                    .map((label) => DropdownMenuItem(
-                          value: label,
-                          child: Text(label),
-                        ))
-                    .toList(),
+              SizedBox(
+                width: 165,
+                child: DropdownButtonFormField<String>(
+                  value: _periodLabel,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _periodLabel = value);
+                      unawaited(_load(includeHistory: true));
+                    }
+                  },
+                  items: _periods.keys
+                      .map((label) => DropdownMenuItem(
+                            value: label,
+                            child: Text(label),
+                          ))
+                      .toList(),
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 8),
           if (_history.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('No stored samples in this period.'),
+            AppCard(
+              child: Text(
+                'No stored samples in this period.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             )
           else
             for (final reading in _history)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text((reading['label'] ?? reading['code']).toString()),
-                subtitle: Text(_formatTime(reading['observed_at'])),
-                trailing: Text(
-                  '${_formatValue(reading['value'])} ${reading['unit'] ?? ''}',
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  dense: true,
+                  title:
+                      Text((reading['label'] ?? reading['code']).toString()),
+                  subtitle: Text(_formatTime(reading['observed_at'])),
+                  trailing: Text(
+                    '${_formatValue(reading['value'])} ${reading['unit'] ?? ''}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: tabularFigures,
+                    ),
+                  ),
                 ),
               ),
-          const SizedBox(height: 12),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const SectionHeader('Supported signal codes'),
-            children: [
-              for (final signal in supportedSignals)
-                ListTile(
-                  dense: true,
-                  title: Text((signal['label'] ?? signal['code']).toString()),
-                  subtitle: Text(
-                    '${signal['code']} • PID ${signal['pid']}',
+          const SizedBox(height: 8),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(
+                'Supported signal codes',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              children: [
+                for (final signal in supportedSignals)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text((signal['label'] ?? signal['code']).toString()),
+                    subtitle: Text(
+                      '${signal['code']} • PID ${signal['pid']}',
+                    ),
+                    trailing: Text((signal['unit'] ?? '').toString()),
                   ),
-                  trailing: Text((signal['unit'] ?? '').toString()),
-                ),
-            ],
+              ],
+            ),
           ),
           if (widget.access.can(Permission.telemetryManage)) ...[
-            const SizedBox(height: 8),
             const SectionHeader('Gateway management'),
             FilledButton.icon(
               onPressed: _registering ? null : _registerDevice,
               icon: const Icon(Icons.add_link),
-              label:
-                  Text(_registering ? 'Registering…' : 'Register gateway'),
+              label: Text(_registering ? 'Registering…' : 'Register gateway'),
             ),
+            const SizedBox(height: 12),
             for (final device in activeDevices)
               AppCard(
+                padding: EdgeInsets.zero,
                 child: ListTile(
+                  leading: Icon(Icons.router_outlined, color: scheme.primary),
                   title: Text((device['name'] ?? 'Gateway').toString()),
                   subtitle: Text(
                     'Last contact: ${_formatTime(device['last_seen_at'])}',
@@ -490,8 +547,13 @@ class _TelemetryPageState extends State<TelemetryPage> {
               ),
           ],
           if (_provisionedToken != null)
-            const Text(
-                'Credential was displayed once and is no longer retained.'),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Credential was displayed once and is no longer retained.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
         ],
       ],
     );
