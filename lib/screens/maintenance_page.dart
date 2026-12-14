@@ -258,8 +258,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
                         odometerError = 'Enter a valid odometer reading.');
                     hasError = true;
                   } else if (parsed > 9999999) {
-                    setDialogState(() =>
-                        odometerError = 'Odometer seems too high.');
+                    setDialogState(
+                        () => odometerError = 'Odometer seems too high.');
                     hasError = true;
                   } else {
                     odo = parsed;
@@ -333,7 +333,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Header with title and description
-          Text('Maintenance', style: Theme.of(context).textTheme.headlineMedium),
+          Text('Maintenance',
+              style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
             'Track service history and upcoming reminders.',
@@ -342,7 +343,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
           const SizedBox(height: 16),
 
           // Upcoming reminders section
-          SectionHeader('Upcoming reminders'),
+          const SectionHeader('Upcoming reminders'),
           _loadingReminders
               ? const SkeletonList(itemCount: 3, itemHeight: 72)
               : _reminderError != null
@@ -380,8 +381,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                               const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             final reminder = _reminders[index];
-                            final isOverdue =
-                                (reminder['computed_status'] ??
+                            final isOverdue = (reminder['computed_status'] ??
                                     reminder['status']) ==
                                 'overdue';
                             return AppCard(
@@ -401,31 +401,34 @@ class _MaintenancePageState extends State<MaintenancePage> {
                                     isOverdue
                                         ? Icons.warning_amber_rounded
                                         : Icons.event_note_outlined,
-                                    color:
-                                        isOverdue ? AppColors.danger : scheme.primary,
+                                    color: isOverdue
+                                        ? AppColors.danger
+                                        : scheme.primary,
                                   ),
                                 ),
                                 title: Text(
                                     (reminder['service_type'] ?? 'Service')
                                         .toString()),
                                 subtitle: Text(_reminderDetail(reminder)),
-                                trailing: widget.access.can(Permission.maintenanceEdit)
+                                trailing: widget.access
+                                        .can(Permission.maintenanceEdit)
                                     ? IconButton(
                                         tooltip: 'Mark complete',
-                                        onPressed:
-                                            _completingReminderId ==
-                                                    reminder['id'].toString()
-                                                ? null
-                                                : () => _completeReminder(reminder),
+                                        onPressed: _completingReminderId ==
+                                                reminder['id'].toString()
+                                            ? null
+                                            : () => _completeReminder(reminder),
                                         icon: _completingReminderId ==
                                                 reminder['id'].toString()
                                             ? const SizedBox(
                                                 width: 18,
                                                 height: 18,
-                                                child: CircularProgressIndicator(
-                                                    strokeWidth: 2),
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2),
                                               )
-                                            : const Icon(Icons.check_circle_outline),
+                                            : const Icon(
+                                                Icons.check_circle_outline),
                                       )
                                     : null,
                               ),

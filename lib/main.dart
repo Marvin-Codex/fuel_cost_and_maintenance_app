@@ -130,6 +130,8 @@ class _DashboardPageState extends State<DashboardPage> {
   List<Map<String, dynamic>> _dashboardReminders = const [];
   bool _dashboardLoading = false;
   String? _dashboardError;
+  bool _vehiclesLoading = true;
+  bool _fuelLoading = true;
 
   // Connectivity and sync monitoring
   final Connectivity _connectivity = Connectivity();
@@ -163,7 +165,8 @@ class _DashboardPageState extends State<DashboardPage> {
     });
 
     // Listen for connectivity changes
-    _connectivitySubscription = _connectivity.onConnectivityChanged.listen((results) {
+    _connectivitySubscription =
+        _connectivity.onConnectivityChanged.listen((results) {
       final wasOnline = _isOnline;
       final isNowOnline = results.any((r) => r != ConnectivityResult.none);
       if (mounted) {
@@ -270,16 +273,30 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _loadStores() async {
-    await _vehicleStore.load();
-    await _fuelStore.load();
-    await _tripStore.load();
-    await _maintenanceStore.load();
-    final activeVehicles = _vehicleStore.vehicles.where((v) => v.isActive);
-    if (!_vehicleStore.vehicles.any(
-        (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive)) {
-      _selectedVehicleId = activeVehicles.firstOrNull?.id;
+    if (mounted) {
+      setState(() {
+        _vehiclesLoading = true;
+        _fuelLoading = true;
+      });
     }
-    if (mounted) setState(() {});
+    try {
+      await _vehicleStore.load();
+      await _fuelStore.load();
+      await _tripStore.load();
+      await _maintenanceStore.load();
+      final activeVehicles = _vehicleStore.vehicles.where((v) => v.isActive);
+      if (!_vehicleStore.vehicles.any(
+          (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive)) {
+        _selectedVehicleId = activeVehicles.firstOrNull?.id;
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _vehiclesLoading = false;
+          _fuelLoading = false;
+        });
+      }
+    }
     await _loadDashboardOverview();
   }
 
@@ -1660,6 +1677,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ? _confirmPermanentVehicleDelete
             : null,
         onRefresh: _vehicleStore.load,
+        loading: _vehiclesLoading,
       ),
       _FuelContent(
         records: _fuelStore.records,
@@ -1668,6 +1686,7 @@ class _DashboardPageState extends State<DashboardPage> {
         currency: _currency,
         onAdd: _access.canLogFuel ? _showAddFuelDialog : null,
         onRefresh: _fuelStore.load,
+        loading: _fuelLoading,
       ),
       TripsPage(
         store: _tripStore,
@@ -1849,9 +1868,7 @@ class _MoreSheetTile extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary
-                : scheme.primary.withOpacity(0.12),
+            color: selected ? scheme.primary : scheme.primary.withOpacity(0.12),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(
@@ -2274,7 +2291,9 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   String _sanitizeInput(String input, int maxLength) {
     // Remove control characters and limit length
     final sanitized = input.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '');
-    return sanitized.length > maxLength ? sanitized.substring(0, maxLength) : sanitized;
+    return sanitized.length > maxLength
+        ? sanitized.substring(0, maxLength)
+        : sanitized;
   }
 
   @override
@@ -2514,7 +2533,8 @@ class _DashboardContent extends StatelessWidget {
               items: vehicles
                   .map((vehicle) => DropdownMenuItem(
                         value: vehicle.id,
-                        child: Text(vehicle.name, overflow: TextOverflow.ellipsis),
+                        child:
+                            Text(vehicle.name, overflow: TextOverflow.ellipsis),
                       ))
                   .toList(),
               onChanged: onVehicleSelected,
@@ -2526,7 +2546,8 @@ class _DashboardContent extends StatelessWidget {
           ],
           const SizedBox(height: 18),
           HeroCard(
-            eyebrow: summary == null ? 'Recorded fuel spend' : 'Fuel this month',
+            eyebrow:
+                summary == null ? 'Recorded fuel spend' : 'Fuel this month',
             title: '$currency ${fuelCost.toStringAsFixed(0)}',
             caption: '$vehicleCount vehicle${vehicleCount == 1 ? '' : 's'} • '
                 '$fuelCount fill-up${fuelCount == 1 ? '' : 's'} logged',
@@ -2600,8 +2621,8 @@ class _DashboardContent extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 child: ListTile(
                   leading: const Icon(Icons.event_note_outlined),
-                  title: Text(
-                      (reminder['service_type'] ?? 'Service reminder').toString()),
+                  title: Text((reminder['service_type'] ?? 'Service reminder')
+                      .toString()),
                   subtitle: Text(_reminderSummary(reminder)),
                 ),
               ),
@@ -2632,7 +2653,7 @@ class _FuelContent extends StatefulWidget {
     required this.currency,
     this.onAdd,
     this.onRefresh,
-    this.loading = false,
+    required this.loading,
   });
   final List<FuelRecord> records;
   final List<Vehicle> vehicles;
@@ -2708,7 +2729,8 @@ class _FuelContentState extends State<_FuelContent> {
         padding: const EdgeInsets.all(20),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
+          Text('Fuel records',
+              style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
             records.isEmpty
@@ -2834,7 +2856,7 @@ class _VehiclesContent extends StatelessWidget {
     this.onReactivate,
     this.onPermanentDelete,
     this.onRefresh,
-    this.loading = false,
+    required this.loading,
   });
   final List<Vehicle> vehicles;
   final double fuelPricePerLitre;
@@ -2849,8 +2871,10 @@ class _VehiclesContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeVehicles = vehicles.where((vehicle) => vehicle.isActive).toList();
-    final inactiveVehicles = vehicles.where((vehicle) => !vehicle.isActive).toList();
+    final activeVehicles =
+        vehicles.where((vehicle) => vehicle.isActive).toList();
+    final inactiveVehicles =
+        vehicles.where((vehicle) => !vehicle.isActive).toList();
     final scheme = Theme.of(context).colorScheme;
 
     // Show skeleton while loading
@@ -2888,7 +2912,8 @@ class _VehiclesContent extends StatelessWidget {
             EmptyListState(
               icon: Icons.directions_car_outlined,
               title: 'No vehicles yet',
-              message: 'Add your first vehicle to start tracking fuel and maintenance.',
+              message:
+                  'Add your first vehicle to start tracking fuel and maintenance.',
               onRefresh: onRefresh,
               action: onAdd,
               actionLabel: 'Add vehicle',
@@ -2901,7 +2926,8 @@ class _VehiclesContent extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   padding: EdgeInsets.zero,
                   itemCount: activeVehicles.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final vehicle = activeVehicles[index];
                     return AppCard(
@@ -2914,7 +2940,8 @@ class _VehiclesContent extends StatelessWidget {
                             color: scheme.primary.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(_vehicleIcon(vehicle.type), color: scheme.primary),
+                          child: Icon(_vehicleIcon(vehicle.type),
+                              color: scheme.primary),
                         ),
                         title: Text(vehicle.name),
                         subtitle: Text(
@@ -2977,7 +3004,8 @@ class _VehiclesContent extends StatelessWidget {
                     physics: const NeverScrollableScrollPhysics(),
                     padding: EdgeInsets.zero,
                     itemCount: inactiveVehicles.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 12),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final vehicle = inactiveVehicles[index];
                       return AppCard(

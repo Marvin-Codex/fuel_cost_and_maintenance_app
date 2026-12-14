@@ -54,7 +54,11 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
             return LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [widget.baseColor, widget.highlightColor, widget.baseColor],
+              colors: [
+                widget.baseColor,
+                widget.highlightColor,
+                widget.baseColor
+              ],
               stops: const [0.3, 0.5, 0.7],
               transform: _SlidingGradientTransform(_controller.value),
             ).createShader(bounds);
@@ -131,7 +135,8 @@ const tabularFigures = [FontFeature.tabularFigures()];
 // ---------------------------------------------------------------------------
 
 class SkeletonCard extends StatelessWidget {
-  const SkeletonCard({super.key, this.width, this.height, this.borderRadius = 16});
+  const SkeletonCard(
+      {super.key, this.width, this.height, this.borderRadius = 16});
 
   final double? width;
   final double? height;
@@ -142,7 +147,8 @@ class SkeletonCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Shimmer(
       baseColor: theme.colorScheme.surfaceContainerHighest,
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      highlightColor:
+          theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
       child: Container(
         width: width,
         height: height,
@@ -165,7 +171,8 @@ class SkeletonTile extends StatelessWidget {
     final theme = Theme.of(context);
     return Shimmer(
       baseColor: theme.colorScheme.surfaceContainerHighest,
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      highlightColor:
+          theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
       child: Container(
         height: height,
         decoration: BoxDecoration(
@@ -187,7 +194,8 @@ class SkeletonLoading extends StatelessWidget {
     final theme = Theme.of(context);
     return Shimmer(
       baseColor: theme.colorScheme.surfaceContainerHighest,
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      highlightColor:
+          theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
       child: Container(
         width: double.infinity,
         height: height,
@@ -318,7 +326,8 @@ class EmptyListState extends StatelessWidget {
                       color: scheme.primaryContainer,
                       borderRadius: BorderRadius.circular(40),
                     ),
-                    child: Icon(icon, size: 40, color: scheme.onPrimaryContainer),
+                    child:
+                        Icon(icon, size: 40, color: scheme.onPrimaryContainer),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -380,7 +389,8 @@ class SkeletonList extends StatelessWidget {
     final theme = Theme.of(context);
     return Shimmer(
       baseColor: theme.colorScheme.surfaceContainerHighest,
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      highlightColor:
+          theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: itemCount,
@@ -412,7 +422,8 @@ class SkeletonStats extends StatelessWidget {
     final theme = Theme.of(context);
     return Shimmer(
       baseColor: theme.colorScheme.surfaceContainerHighest,
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      highlightColor:
+          theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
       child: Row(
         children: List.generate(count, (index) {
           return Expanded(
@@ -439,19 +450,19 @@ class SkeletonDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Greeting skeleton
-        const SkeletonCard(width: 180, height: 32, borderRadius: 8),
-        const SizedBox(height: 4),
-        const SkeletonCard(width: 120, height: 16, borderRadius: 4),
-        const SizedBox(height: 18),
+        SkeletonCard(width: 180, height: 32, borderRadius: 8),
+        SizedBox(height: 4),
+        SkeletonCard(width: 120, height: 16, borderRadius: 4),
+        SizedBox(height: 18),
         // Main card skeleton
-        const SkeletonCard(height: 120, borderRadius: 16),
-        const SizedBox(height: 16),
+        SkeletonCard(height: 120, borderRadius: 16),
+        SizedBox(height: 16),
         // Stats row
-        const SkeletonStats(count: 2),
+        SkeletonStats(count: 2),
       ],
     );
   }

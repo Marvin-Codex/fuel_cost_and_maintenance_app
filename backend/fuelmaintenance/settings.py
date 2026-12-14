@@ -67,6 +67,8 @@ INSTALLED_APPS = [
     'dashboard',
     'routing',
     'telemetry',
+    'places',
+    'reports',
 ]
 
 MIDDLEWARE = [
@@ -106,6 +108,10 @@ WSGI_APPLICATION = 'fuelmaintenance.wsgi.application'
 # PostgreSQL is the default via DATABASE_URL (e.g. Neon). SQLite is available
 # only as an explicit opt-in fallback (USE_SQLITE=1), not the default. See
 # README §6.
+#
+# The map feature (places/reports) is storage-agnostic: it stores plain
+# lat/lng floats + geohash strings and computes distance in Python, so plain
+# sqlite3 and plain postgres engines work — no PostGIS/SpatiaLite/GDAL needed.
 
 DATABASE_URL = os.environ.get('DATABASE_URL')
 USE_SQLITE = os.environ.get('USE_SQLITE') == '1'  # explicit opt-in only
@@ -153,6 +159,11 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'routing': '60/minute',
         'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
+        # Community map rate limits (per user per day)
+        'places_review': '20/day',
+        'places_suggest': '10/day',
+        'reports': '10/hour',
+        'flags': '30/day',
     },
 }
 

@@ -26,6 +26,9 @@ urlpatterns = [
     # Routing proxy (same-origin OSRM for the trip map).
     path('api/v1/', include('routing.urls')),
     path('api/v1/', include('telemetry.urls')),
+    # Community map APIs (places and reports are platform-level, not workspace-scoped).
+    path('api/v1/map/', include('places.urls')),
+    path('api/v1/map/', include('reports.urls')),
     # OpenAPI schema (public � both clients codegen/reference from it).
     path(
         'api/schema/',
