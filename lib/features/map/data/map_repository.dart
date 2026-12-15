@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../domain/place.dart';
 import '../domain/review.dart';
 import '../domain/report.dart';

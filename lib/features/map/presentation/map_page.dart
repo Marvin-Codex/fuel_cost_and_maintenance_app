@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' hide MapController;
+import 'package:flutter_map/flutter_map.dart' as flutter_map;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
-import 'map_controller.dart';
+import 'map_controller.dart' as presentation_map_controller;
 import 'widgets/add_place_sheet.dart';
 import 'widgets/add_report_sheet.dart';
 import 'widgets/category_chips.dart';
 import 'widgets/packs_page.dart';
 import 'widgets/place_marker.dart';
 import 'widgets/report_marker.dart';
-import '../../data/map_repository.dart';
-import '../../domain/place.dart';
-import '../../domain/report.dart';
-import '../../domain/specialization.dart';
+import '../domain/place.dart';
+import '../domain/report.dart';
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -23,8 +21,8 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
-  late final MapController _mapController;
-  late final FlutterMapController _flutterMapController;
+  late final presentation_map_controller.MapController _mapController;
+  late final flutter_map.MapController _flutterMapController;
   late final AnimationController _fabAnimationController;
   late final Animation<double> _fabAnimation;
 
@@ -36,8 +34,8 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _mapController = context.read<MapController>();
-    _flutterMapController = FlutterMapController();
+    _mapController = context.read<presentation_map_controller.MapController>();
+    _flutterMapController = flutter_map.MapController();
     _fabAnimationController = AnimationController(
       duration: const Duration(milliseconds: 250),
       vsync: this,
@@ -70,42 +68,70 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   }
 
   void _onPlaceTap(MapPlace place) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => AddPlaceSheet(
-        initialPlace: place,
-        onSaved: (savedPlace) {
-          _mapController.refreshPlaces();
-          Navigator.pop(context);
-        },
-      ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(place.name)),
     );
   }
 
   void _onReportTap(MapReport report) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => AddReportSheet(
-        initialReport: report,
-        onSaved: (savedReport) {
-          _mapController.refreshReports();
-          Navigator.pop(context);
-        },
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          report.note.isNotEmpty ? report.note : 'Report',
+        ),
       ),
     );
   }
 
   void _onAddPlace() {
     _toggleFab();
+    final controller = context.read<presentation_map_controller.MapController>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) => AddPlaceSheet(
-        onSaved: (savedPlace) {
-          _mapController.refreshPlaces();
-          Navigator.pop(context);
+        categories: controller.categories,
+        allSpecializations: controller.allSpecializations,
+        initialLocation: _mapController.mapCenter,
+        onSubmit: (payload) async {
+          final categoryId = payload['category'] as String? ?? '';
+          final category = controller.categories.firstWhere(
+            (c) => c.id == categoryId,
+            orElse: () => controller.categories.first,
+          );
+          final specIds = (payload['specializations'] as List<dynamic>? ?? [])
+              .map((e) => e as String)
+              .toSet();
+          final specs = controller.allSpecializations
+              .where((s) => specIds.contains(s.id))
+              .toList();
+          await _mapController.suggestPlace(
+            MapPlace(
+              id: 'local_${DateTime.now().millisecondsSinceEpoch}',
+              category: category,
+              specializations: specs,
+              name: payload['name'] as String? ?? '',
+              description: payload['description'] as String? ?? '',
+              location: LatLng(
+                payload['lat'] as double? ?? 0,
+                payload['lng'] as double? ?? 0,
+              ),
+              addressText: payload['address_text'] as String?,
+              phone: payload['phone'] as String?,
+              whatsapp: payload['whatsapp'] as String?,
+              email: payload['email'] as String?,
+              hours: const {},
+              attributes: const {},
+              source: PlaceSource.user,
+              status: PlaceStatus.pending,
+              verified: false,
+              ratingAvg: 0.0,
+              ratingCount: 0,
+              serverUpdatedAt: DateTime.now(),
+            ),
+          );
+          await _mapController.refreshPlaces();
+          if (context.mounted) Navigator.pop(context);
         },
       ),
     );
@@ -113,13 +139,41 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
 
   void _onAddReport() {
     _toggleFab();
+    final controller = context.read<presentation_map_controller.MapController>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) => AddReportSheet(
-        onSaved: (savedReport) {
-          _mapController.refreshReports();
-          Navigator.pop(context);
+        reportTypeConfigs: controller.reportTypeConfigs,
+        initialLocation: _mapController.mapCenter,
+        onSubmit: (payload) async {
+          final now = DateTime.now();
+          final typeKey = payload['type'] as String? ?? '';
+          await _mapController.createReport(
+            MapReport(
+              id: 'local_${now.millisecondsSinceEpoch}',
+              type: ReportType.values.firstWhere(
+                (t) => t.name == typeKey,
+                orElse: () => ReportType.hazard,
+              ),
+              location: LatLng(
+                payload['lat'] as double? ?? 0,
+                payload['lng'] as double? ?? 0,
+              ),
+              radiusM: payload['radius_m'] as int? ?? 200,
+              note: payload['note'] as String? ?? '',
+              severity: payload['severity'] as int? ?? 1,
+              source: ReportSource.user,
+              createdAt: now,
+              expiresAt: now.add(const Duration(hours: 24)),
+              confirmations: 0,
+              dismissals: 0,
+              status: ReportStatus.active,
+              serverUpdatedAt: now,
+            ),
+          );
+          await _mapController.refreshReports();
+          if (context.mounted) Navigator.pop(context);
         },
       ),
     );
@@ -140,14 +194,14 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<MapController>(
+    return Consumer<presentation_map_controller.MapController>(
       builder: (context, controller, child) {
         return Scaffold(
           body: Stack(
             children: [
-              FlutterMap(
+              flutter_map.FlutterMap(
                 mapController: _flutterMapController,
-                options: MapOptions(
+                options: flutter_map.MapOptions(
                   initialCenter: controller.mapCenter,
                   initialZoom: 13.0,
                   minZoom: 3.0,
@@ -160,11 +214,11 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                   },
                 ),
                 children: [
-                  TileLayer(
+                  flutter_map.TileLayer(
                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.fuelcost.maintenance.app',
                   ),
-                  MarkerLayer(
+                  flutter_map.MarkerLayer(
                     markers: controller.places
                         .map((place) => buildPlaceMarker(
                               place: place,
@@ -172,7 +226,7 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                             ))
                         .toList(),
                   ),
-                  MarkerLayer(
+                  flutter_map.MarkerLayer(
                     markers: controller.reports
                         .map((report) => buildReportMarker(
                               report: report,
@@ -181,9 +235,9 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                         .toList(),
                   ),
                   if (_selectedCells.isNotEmpty)
-                    PolygonLayer(
+                    flutter_map.PolygonLayer(
                       polygons: [
-                        Polygon(
+                        flutter_map.Polygon(
                           points: _selectedCells,
                           color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
                           borderColor: Theme.of(context).colorScheme.primary,
@@ -256,7 +310,8 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-              if (controller.state == MapViewState.loading)
+              if (controller.state ==
+                  presentation_map_controller.MapViewState.loading)
                 const Center(child: CircularProgressIndicator()),
               if (controller.errorMessage != null)
                 Positioned(

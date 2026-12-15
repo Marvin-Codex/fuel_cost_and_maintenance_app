@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map/flutter_map.dart' as flutter_map;
 import '../../domain/report.dart';
 
-Marker buildReportMarker({
+flutter_map.Marker buildReportMarker({
   required MapReport report,
   required VoidCallback onTap,
 }) {
@@ -34,7 +34,7 @@ Marker buildReportMarker({
       case ReportType.accident:
         return Icons.car_crash;
       case ReportType.traffic:
-        return Icons.traffic;
+        return Icons.traffic_outlined;
       case ReportType.roadwork:
         return Icons.construction;
       case ReportType.closure:
@@ -48,7 +48,7 @@ Marker buildReportMarker({
     }
   }
 
-  return Marker(
+  return flutter_map.Marker(
     point: report.location,
     width: 36,
     height: 36,

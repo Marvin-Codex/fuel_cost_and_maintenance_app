@@ -135,11 +135,11 @@ class CategoryChips extends StatelessWidget {
       'customs': Icons.business,
       'ferry': Icons.directions_boat,
       'tunnel': Icons.subway,
-      'bridge': Icons.linear_scale,
+      'bridge': Icons.architecture,
       'viewpoint': Icons.visibility,
       'park': Icons.park,
       'beach': Icons.beach_access,
-      'picnic': Icons.outdoor_grill,
+      'picnic': Icons.local_dining,
       'playground': Icons.park,
     };
     return icons[iconName] ?? Icons.place;

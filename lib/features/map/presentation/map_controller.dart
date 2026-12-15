@@ -31,6 +31,7 @@ class MapController extends ChangeNotifier {
   final List<String> _selectedSpecializationIds = [];
   List<MapCategory> _categories = [];
   List<MapSpecialization> _allSpecializations = [];
+  List<MapReportTypeConfig> _reportTypeConfigs = [];
 
   List<MapPlace> _places = [];
   List<MapReport> _reports = [];
@@ -60,6 +61,7 @@ class MapController extends ChangeNotifier {
   List<String> get selectedSpecializationIds => _selectedSpecializationIds;
   List<MapCategory> get categories => _categories;
   List<MapSpecialization> get allSpecializations => _allSpecializations;
+  List<MapReportTypeConfig> get reportTypeConfigs => _reportTypeConfigs;
   List<MapSpecialization> get filteredSpecializations => _allSpecializations
       .where((s) => _selectedCategoryIds.contains(s.categoryId))
       .toList();
@@ -93,6 +95,7 @@ class MapController extends ChangeNotifier {
   Future<void> _loadReferenceData() async {
     _categories = await _repository.getCategories();
     _allSpecializations = await _repository.getAllSpecializations();
+    _reportTypeConfigs = await _repository.getReportTypeConfigs();
     notifyListeners();
   }
 
@@ -286,7 +289,11 @@ class MapController extends ChangeNotifier {
     // Refresh to get updated count
     if (_selectedPlace != null) {
       final reviews = await _repository.getReviewsForPlace(_selectedPlace!.id);
-      _selectedPlace = _selectedPlace!.copyWith(); // Trigger rebuild
+      _selectedPlace = _selectedPlace!.copyWith(
+        ratingAvg: _selectedPlace!.ratingAvg,
+        ratingCount: _selectedPlace!.ratingCount,
+        serverUpdatedAt: DateTime.now(),
+      ); // Trigger rebuild
     }
     notifyListeners();
   }
@@ -418,6 +425,14 @@ class MapController extends ChangeNotifier {
   void _setError(String message) {
     _state = MapViewState.error;
     _errorMessage = message;
+    notifyListeners();
+  }
+
+  void clearErrorMessage() {
+    _errorMessage = null;
+    if (_state == MapViewState.error) {
+      _state = MapViewState.loaded;
+    }
     notifyListeners();
   }
 }

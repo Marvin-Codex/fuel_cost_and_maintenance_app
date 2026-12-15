@@ -39,16 +39,18 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<List<MapCategory>> getAllCategories() async {
     final rows = await (select(mapCategories)
-          ..where((t) => t.isActive.equals(true))
-          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+          ..where(mapCategories.isActive.equals(true))
+          ..orderBy([(t) => OrderingTerm.asc(mapCategories.sortOrder)]))
         .get();
-    return rows.map((row) => _mapCategoryFromRow(row as db.MapCategory)).toList();
+    return rows
+        .map((row) => _mapCategoryFromRow(row))
+        .toList();
   }
 
   Future<MapCategory?> getCategoryById(String id) async {
-    final row = await (select(mapCategories)..where((t) => t.id.equals(id)))
+    final row = await (select(mapCategories)..where(mapCategories.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _mapCategoryFromRow(row as db.MapCategory) : null;
+    return row != null ? _mapCategoryFromRow(row) : null;
   }
 
   Future<void> upsertCategories(List<MapCategory> categories) async {
@@ -79,16 +81,20 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
       String categoryId) async {
     final rows = await (select(mapSpecializations)
           ..where(
-              (t) => t.categoryId.equals(categoryId) & t.isActive.equals(true)))
+              mapSpecializations.categoryId.equals(categoryId) & mapSpecializations.isActive.equals(true)))
         .get();
-    return rows.map((row) => _mapSpecializationFromRow(row as db.MapSpecialization)).toList();
+    return rows
+        .map((row) => _mapSpecializationFromRow(row))
+        .toList();
   }
 
   Future<List<MapSpecialization>> getAllActiveSpecializations() async {
     final rows = await (select(mapSpecializations)
-          ..where((t) => t.isActive.equals(true)))
+          ..where(mapSpecializations.isActive.equals(true)))
         .get();
-    return rows.map((row) => _mapSpecializationFromRow(row as db.MapSpecialization)).toList();
+    return rows
+        .map((row) => _mapSpecializationFromRow(row))
+        .toList();
   }
 
   Future<void> upsertSpecializations(
@@ -117,12 +123,12 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   Future<List<MapPlace>> getPlacesByCategory(String categoryId,
       {double? lat, double? lng, double? radiusKm}) async {
     final query = select(mapPlaces)
-      ..where((t) =>
-          t.categoryId.equals(categoryId) &
-          t.status.equals(PlaceStatus.approved.name));
+      ..where(mapPlaces.categoryId.equals(categoryId) &
+          mapPlaces.status.equals(PlaceStatus.approved.name));
 
     final rows = await query.get();
-    var places = rows.map((row) => _mapPlaceFromRow(row as db.MapPlace)).toList();
+    var places =
+        rows.map((row) => _mapPlaceFromRow(row)).toList();
 
     if (lat != null && lng != null && radiusKm != null) {
       places = places
@@ -145,18 +151,17 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         radiusKm / (111.0 * math.cos(_deg2rad(lat.abs().clamp(0.1, 89.9))));
 
     var query = select(mapPlaces)
-      ..where((t) =>
-          t.latitude.isBetweenValues(lat - latDelta, lat + latDelta) &
-          t.longitude.isBetweenValues(lng - lngDelta, lng + lngDelta) &
-          t.status.equals(PlaceStatus.approved.name));
+      ..where(mapPlaces.latitude.isBetweenValues(lat - latDelta, lat + latDelta) &
+          mapPlaces.longitude.isBetweenValues(lng - lngDelta, lng + lngDelta) &
+          mapPlaces.status.equals(PlaceStatus.approved.name));
 
     if (categoryIds != null && categoryIds.isNotEmpty) {
-      query = query..where((t) => t.categoryId.isIn(categoryIds));
+      query = query..where(mapPlaces.categoryId.isIn(categoryIds));
     }
 
     final rows = await query.get();
     var places = rows
-        .map((row) => _mapPlaceFromRow(row as db.MapPlace))
+        .map((row) => _mapPlaceFromRow(row))
         .map((p) => p.copyWith(
             distance: _haversineDistance(
                 lat, lng, p.location.latitude, p.location.longitude)))
@@ -166,7 +171,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
     if (specializationIds != null && specializationIds.isNotEmpty) {
       final placeIdsWithSpecs = await (select(mapPlaceSpecializations)
-            ..where((t) => t.specializationId.isIn(specializationIds)))
+            ..where(mapPlaceSpecializations.specializationId.isIn(specializationIds)))
           .get();
       final allowedPlaceIds = placeIdsWithSpecs.map((r) => r.placeId).toSet();
       places = places.where((p) => allowedPlaceIds.contains(p.id)).toList();
@@ -176,27 +181,26 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   Future<MapPlace?> getPlaceById(String id) async {
-    final row = await (select(mapPlaces)..where((t) => t.id.equals(id)))
+    final row = await (select(mapPlaces)..where(mapPlaces.id.equals(id)))
         .getSingleOrNull();
     if (row == null) return null;
-    final place = _mapPlaceFromRow(row as db.MapPlace);
+    final place = _mapPlaceFromRow(row);
     final specs = await getSpecializationsForPlace(id);
     return place.copyWith(specializations: specs);
   }
 
   Future<List<MapPlace>> getPlacesByIds(List<String> ids) async {
     if (ids.isEmpty) return [];
-    final rows = await (select(mapPlaces)..where((t) => t.id.isIn(ids))).get();
-    return rows.map((row) => _mapPlaceFromRow(row as db.MapPlace)).toList();
+    final rows = await (select(mapPlaces)..where(mapPlaces.id.isIn(ids))).get();
+    return rows.map((row) => _mapPlaceFromRow(row)).toList();
   }
 
   Future<List<MapPlace>> getUserPendingPlaces(String userId) async {
     final rows = await (select(mapPlaces)
-          ..where((t) =>
-              t.createdBy.equals(userId) &
-              t.status.equals(PlaceStatus.pending.name)))
+          ..where(mapPlaces.createdBy.equals(userId) &
+              mapPlaces.status.equals(PlaceStatus.pending.name)))
         .get();
-    return rows.map((row) => _mapPlaceFromRow(row as db.MapPlace)).toList();
+    return rows.map((row) => _mapPlaceFromRow(row)).toList();
   }
 
   Future<void> upsertPlace(MapPlace place) async {
@@ -230,7 +234,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
     await batch((batch) {
       batch.deleteWhere(
-          mapPlaceSpecializations, (t) => t.placeId.equals(place.id));
+          mapPlaceSpecializations, mapPlaceSpecializations.placeId.equals(place.id));
       for (final spec in place.specializations) {
         batch.insert(
           mapPlaceSpecializations,
@@ -246,22 +250,24 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   Future<void> deletePlace(String id) async {
-    await (delete(mapPlaces)..where((t) => t.id.equals(id))).go();
+    await (delete(mapPlaces)..where(mapPlaces.id.equals(id))).go();
   }
 
   Future<List<MapSpecialization>> getSpecializationsForPlace(
       String placeId) async {
     final rows = await (select(mapPlaceSpecializations)
-          ..where((t) => t.placeId.equals(placeId)))
+          ..where(mapPlaceSpecializations.placeId.equals(placeId)))
         .get();
 
     final specIds = rows.map((r) => r.specializationId).toList();
     if (specIds.isEmpty) return [];
 
     final specs = await (select(mapSpecializations)
-          ..where((t) => t.id.isIn(specIds)))
+          ..where(mapSpecializations.id.isIn(specIds)))
         .get();
-    return specs.map((row) => _mapSpecializationFromRow(row as db.MapSpecialization)).toList();
+    return specs
+        .map((row) => _mapSpecializationFromRow(row))
+        .toList();
   }
 
   // ============================================================
@@ -271,30 +277,30 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   Future<List<MapReview>> getReviewsForPlace(String placeId,
       {ReviewStatus? status, int limit = 20, int offset = 0}) async {
     var query = select(mapReviews)
-      ..where((t) => t.placeId.equals(placeId))
-      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+      ..where(mapReviews.placeId.equals(placeId))
+      ..orderBy([(t) => OrderingTerm.desc(mapReviews.createdAt)])
       ..limit(limit, offset: offset);
 
     if (status != null) {
-      query = query..where((t) => t.status.equals(status.name));
+      query = query..where(mapReviews.status.equals(status.name));
     }
 
     final rows = await query.get();
-    return rows.map((row) => _mapReviewFromRow(row as db.MapReview)).toList();
+    return rows.map((row) => _mapReviewFromRow(row)).toList();
   }
 
   Future<MapReview?> getReviewById(String id) async {
-    final row = await (select(mapReviews)..where((t) => t.id.equals(id)))
+    final row = await (select(mapReviews)..where(mapReviews.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _mapReviewFromRow(row as db.MapReview) : null;
+    return row != null ? _mapReviewFromRow(row) : null;
   }
 
   Future<MapReview?> getUserReviewForPlace(
       String userId, String placeId) async {
     final row = await (select(mapReviews)
-          ..where((t) => t.userId.equals(userId) & t.placeId.equals(placeId)))
+          ..where(mapReviews.userId.equals(userId) & mapReviews.placeId.equals(placeId)))
         .getSingleOrNull();
-    return row != null ? _mapReviewFromRow(row as db.MapReview) : null;
+    return row != null ? _mapReviewFromRow(row) : null;
   }
 
   Future<void> upsertReview(MapReview review) async {
@@ -317,7 +323,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   Future<void> deleteReview(String id) async {
-    await (delete(mapReviews)..where((t) => t.id.equals(id))).go();
+    await (delete(mapReviews)..where(mapReviews.id.equals(id))).go();
   }
 
   // ============================================================
@@ -326,14 +332,14 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<MapReviewVote?> getReviewVote(String reviewId, String userId) async {
     final row = await (select(mapReviewVotes)
-          ..where((t) => t.reviewId.equals(reviewId) & t.userId.equals(userId)))
+          ..where(mapReviewVotes.reviewId.equals(reviewId) & mapReviewVotes.userId.equals(userId)))
         .getSingleOrNull();
-    return row != null ? _mapReviewVoteFromRow(row as db.MapReviewVote) : null;
+    return row != null ? _mapReviewVoteFromRow(row) : null;
   }
 
   Future<int> getHelpfulCount(String reviewId) async {
     return (select(mapReviewVotes)
-          ..where((t) => t.reviewId.equals(reviewId) & t.helpful.equals(true)))
+          ..where(mapReviewVotes.reviewId.equals(reviewId) & mapReviewVotes.helpful.equals(true)))
         .get()
         .then((rows) => rows.length);
   }
@@ -356,11 +362,13 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   Future<List<MapFuelPriceReport>> getPriceReportsForPlace(String placeId,
       {int limit = 10}) async {
     final rows = await (select(mapFuelPriceReports)
-          ..where((t) => t.placeId.equals(placeId))
-          ..orderBy([(t) => OrderingTerm.desc(t.reportedAt)])
+          ..where(mapFuelPriceReports.placeId.equals(placeId))
+          ..orderBy([(t) => OrderingTerm.desc(mapFuelPriceReports.reportedAt)])
           ..limit(limit))
         .get();
-    return rows.map((row) => _mapFuelPriceReportFromRow(row as db.MapFuelPriceReport)).toList();
+    return rows
+        .map((row) => _mapFuelPriceReportFromRow(row))
+        .toList();
   }
 
   Future<void> upsertPriceReport(MapFuelPriceReport report) async {
@@ -387,10 +395,13 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   Future<List<MapPlaceEditProposal>> getProposalsForPlace(
       String placeId) async {
     final rows = await (select(mapPlaceEditProposals)
-          ..where((t) => t.placeId.equals(placeId))
-          ..orderBy([(t) => OrderingTerm.desc(t.serverUpdatedAt)]))
+          ..where(mapPlaceEditProposals.placeId.equals(placeId))
+          ..orderBy([(t) => OrderingTerm.desc(mapPlaceEditProposals.serverUpdatedAt)]))
         .get();
-    return rows.map((row) => _mapPlaceEditProposalFromRow(row as db.MapPlaceEditProposal)).toList();
+    return rows
+        .map((row) =>
+            _mapPlaceEditProposalFromRow(row))
+        .toList();
   }
 
   Future<void> upsertProposal(MapPlaceEditProposal proposal) async {
@@ -423,19 +434,18 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         radiusKm / (111.0 * math.cos(_deg2rad(lat.abs().clamp(0.1, 89.9))));
 
     var query = select(mapReports)
-      ..where((t) =>
-          t.latitude.isBetweenValues(lat - latDelta, lat + latDelta) &
-          t.longitude.isBetweenValues(lng - lngDelta, lng + lngDelta) &
-          t.status.equals(ReportStatus.active.name) &
-          t.expiresAt.isBiggerThan(Variable(DateTime.now())));
+      ..where(mapReports.latitude.isBetweenValues(lat - latDelta, lat + latDelta) &
+          mapReports.longitude.isBetweenValues(lng - lngDelta, lng + lngDelta) &
+          mapReports.status.equals(ReportStatus.active.name) &
+          mapReports.expiresAt.isBiggerThan(Variable(DateTime.now())));
 
     if (typeKeys != null && typeKeys.isNotEmpty) {
-      query = query..where((t) => t.type.isIn(typeKeys));
+      query = query..where(mapReports.type.isIn(typeKeys));
     }
 
     final rows = await query.get();
     final reports = rows
-        .map((row) => _mapReportFromRow(row as db.MapReport))
+        .map((row) => _mapReportFromRow(row))
         .map((r) => r.copyWith(
             distance: _haversineDistance(
                 lat, lng, r.location.latitude, r.location.longitude)))
@@ -448,9 +458,9 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   Future<MapReport?> getReportById(String id) async {
-    final row = await (select(mapReports)..where((t) => t.id.equals(id)))
+    final row = await (select(mapReports)..where(mapReports.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _mapReportFromRow(row as db.MapReport) : null;
+    return row != null ? _mapReportFromRow(row) : null;
   }
 
   Future<void> upsertReport(MapReport report) async {
@@ -483,9 +493,9 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<MapReportVote?> getReportVote(String reportId, String userId) async {
     final row = await (select(mapReportVotes)
-          ..where((t) => t.reportId.equals(reportId) & t.userId.equals(userId)))
+          ..where(mapReportVotes.reportId.equals(reportId) & mapReportVotes.userId.equals(userId)))
         .getSingleOrNull();
-    return row != null ? _mapReportVoteFromRow(row as db.MapReportVote) : null;
+    return row != null ? _mapReportVoteFromRow(row) : null;
   }
 
   Future<void> upsertReportVote(MapReportVote vote) async {
@@ -525,11 +535,10 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   Future<List<MapFlag>> getFlagsForTarget(
       FlagTargetType targetType, String targetId) async {
     final rows = await (select(mapFlags)
-          ..where((t) =>
-              t.targetType.equals(targetType.name) &
-              t.targetId.equals(targetId)))
+          ..where(mapFlags.targetType.equals(targetType.name) &
+              mapFlags.targetId.equals(targetId)))
         .get();
-    return rows.map((row) => _mapFlagFromRow(row as db.MapFlag)).toList();
+    return rows.map((row) => _mapFlagFromRow(row)).toList();
   }
 
   // ============================================================
@@ -556,9 +565,11 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<MapUserTrust?> getUserTrust(String userId) async {
     final row = await (select(mapUserTrust)
-          ..where((t) => t.userId.equals(userId)))
+          ..where(mapUserTrust.userId.equals(userId)))
         .getSingleOrNull();
-    return row != null ? _mapUserTrustFromRow(row as db.MapUserTrustData) : null;
+    return row != null
+        ? _mapUserTrustFromRow(row)
+        : null;
   }
 
   Future<void> upsertUserTrust(MapUserTrust trust) async {
@@ -581,7 +592,10 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<List<MapReportTypeConfig>> getAllReportTypeConfigs() async {
     final rows = await select(mapReportTypeConfigs).get();
-    return rows.map((row) => _mapReportTypeConfigFromRow(row as db.MapReportTypeConfig)).toList();
+    return rows
+        .map(
+            (row) => _mapReportTypeConfigFromRow(row))
+        .toList();
   }
 
   Future<void> upsertReportTypeConfigs(
@@ -607,13 +621,13 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<List<MapPack>> getAllPacks() async {
     final rows = await select(mapPacks).get();
-    return rows.map((row) => _mapPackFromRow(row as db.MapPack)).toList();
+    return rows.map((row) => _mapPackFromRow(row)).toList();
   }
 
   Future<MapPack?> getPackById(String id) async {
-    final row = await (select(mapPacks)..where((t) => t.id.equals(id)))
+    final row = await (select(mapPacks)..where(mapPacks.id.equals(id)))
         .getSingleOrNull();
-    return row != null ? _mapPackFromRow(row as db.MapPack) : null;
+    return row != null ? _mapPackFromRow(row) : null;
   }
 
   Future<void> upsertPack(MapPack pack) async {
@@ -632,7 +646,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   Future<void> deletePack(String id) async {
-    await (delete(mapPacks)..where((t) => t.id.equals(id))).go();
+    await (delete(mapPacks)..where(mapPacks.id.equals(id))).go();
   }
 
   // ============================================================
@@ -641,11 +655,13 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<List<MapOutboxRecord>> getPendingOutbox({int limit = 50}) async {
     final rows = await (select(mapOutbox)
-          ..where((t) => t.status.equals(OutboxStatus.pending.name))
-          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
+          ..where(mapOutbox.status.equals(OutboxStatus.pending.name))
+          ..orderBy([(t) => OrderingTerm.asc(mapOutbox.createdAt)])
           ..limit(limit))
         .get();
-    return rows.map((row) => _mapOutboxFromRow(row as db.MapOutboxData)).toList();
+    return rows
+        .map((row) => _mapOutboxFromRow(row))
+        .toList();
   }
 
   Future<void> insertOutbox(MapOutboxRecord record) async {
@@ -660,7 +676,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
 
   Future<void> updateOutboxStatus(int id, OutboxStatus status,
       {String? rejectCode}) async {
-    await (update(mapOutbox)..where((t) => t.id.equals(id)))
+    await (update(mapOutbox)..where(mapOutbox.id.equals(id)))
         .write(db.MapOutboxCompanion(
       status: Value(status.name),
       rejectCode: Value(rejectCode),
@@ -679,7 +695,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         name: row.name,
         icon: row.icon,
         color: row.color,
-        attributeSchema: row.attributeSchema,
+        attributeSchema: jsonDecode(row.attributeSchema) as Map<String, dynamic>,
         isActive: row.isActive,
         sortOrder: row.sortOrder,
       );
@@ -712,8 +728,8 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         phone: row.phone,
         whatsapp: row.whatsapp,
         email: row.email,
-        hours: row.hours,
-        attributes: row.attributes,
+        hours: jsonDecode(row.hours) as Map<String, dynamic>,
+        attributes: jsonDecode(row.attributes) as Map<String, dynamic>,
         source: PlaceSource.values.byName(row.source),
         externalId: row.externalId,
         status: PlaceStatus.values.byName(row.status),
@@ -766,7 +782,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         id: row.id,
         placeId: row.placeId,
         proposedBy: row.proposedBy,
-        changes: row.changes,
+        changes: jsonDecode(row.changes) as Map<String, dynamic>,
         status: row.status,
         reviewedBy: row.reviewedBy,
         reviewedAt: row.reviewedAt,
@@ -822,8 +838,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         suspendedUntil: row.suspendedUntil,
       );
 
-  MapReportTypeConfig _mapReportTypeConfigFromRow(
-          db.MapReportTypeConfig row) =>
+  MapReportTypeConfig _mapReportTypeConfigFromRow(db.MapReportTypeConfig row) =>
       MapReportTypeConfig(
         typeKey: row.typeKey,
         name: row.name,
@@ -833,7 +848,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   MapPack _mapPackFromRow(db.MapPack row) => MapPack(
         id: row.id,
         name: row.name,
-        cells: row.cells,
+        cells: jsonDecode(row.cells) as List<String>,
         cellCount: row.cellCount,
         downloadedAt: row.downloadedAt,
         lastSyncedAt: row.lastSyncedAt,

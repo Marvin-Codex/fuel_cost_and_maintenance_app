@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map/flutter_map.dart' as flutter_map;
 import '../../domain/place.dart';
 
-Marker buildPlaceMarker({
+flutter_map.Marker buildPlaceMarker({
   required MapPlace place,
   required VoidCallback onTap,
 }) {
@@ -34,7 +34,7 @@ Marker buildPlaceMarker({
     return icons[categoryId] ?? Icons.place;
   }
 
-  return Marker(
+  return flutter_map.Marker(
     point: place.location,
     width: 40,
     height: 40,
