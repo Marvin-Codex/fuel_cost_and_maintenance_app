@@ -1,6 +1,5 @@
 from django.utils import timezone
 from datetime import timedelta
-from django.db.models import Median, Avg
 from places.models import FuelPriceReport
 
 def compute_median_price(place, fuel_type, window_hours=72):

@@ -84,10 +84,12 @@ class PlaceSerializer(serializers.ModelSerializer):
 
 class PlaceNestedSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
+    distance = serializers.FloatField(read_only=True)  # Added by nearby endpoint
 
     class Meta:
         model = Place
-        fields = ['id', 'name', 'category', 'lat', 'lng', 'rating_avg', 'verified']
+        fields = ['id', 'name', 'category', 'lat', 'lng', 'rating_avg', 'verified', 'distance']
+        read_only_fields = ['distance']
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -97,7 +99,7 @@ class ReviewSerializer(serializers.ModelSerializer):
         model = Review
         fields = [
             'id', 'place', 'user', 'rating', 'text',
-            'visited_verified', 'status', 'created_at'
+            'visited_verified', 'status', 'server_updated_at'
         ]
         read_only_fields = ['status', 'visited_verified', 'user', 'place']
 

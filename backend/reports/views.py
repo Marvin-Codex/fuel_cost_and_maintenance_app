@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.permissions import IsAuthenticated
 
-from reports.models import Report, ReportVote
+from reports.models import Report, ReportTypeConfig, ReportVote
 from reports.serializers import ReportSerializer, ReportTypeConfigSerializer, ReportVoteSerializer
 
 
