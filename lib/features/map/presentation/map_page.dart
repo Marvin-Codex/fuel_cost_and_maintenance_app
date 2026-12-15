@@ -27,8 +27,8 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   late final Animation<double> _fabAnimation;
 
   final List<LatLng> _selectedCells = [];
-  bool _showCategoryChips = true;
-  bool _showPacksButton = true;
+  final bool _showCategoryChips = true;
+  final bool _showPacksButton = true;
   bool _isFabOpen = false;
 
   @override
@@ -85,7 +85,8 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
 
   void _onAddPlace() {
     _toggleFab();
-    final controller = context.read<presentation_map_controller.MapController>();
+    final controller =
+        context.read<presentation_map_controller.MapController>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -139,7 +140,8 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
 
   void _onAddReport() {
     _toggleFab();
-    final controller = context.read<presentation_map_controller.MapController>();
+    final controller =
+        context.read<presentation_map_controller.MapController>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -215,7 +217,8 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                 ),
                 children: [
                   flutter_map.TileLayer(
-                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.fuelcost.maintenance.app',
                   ),
                   flutter_map.MarkerLayer(
@@ -239,7 +242,10 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                       polygons: [
                         flutter_map.Polygon(
                           points: _selectedCells,
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withOpacity(0.2),
                           borderColor: Theme.of(context).colorScheme.primary,
                           borderStrokeWidth: 2,
                         ),
@@ -328,7 +334,9 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                             child: Text(
                               controller.errorMessage!,
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.onErrorContainer,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer,
                               ),
                             ),
                           ),
@@ -337,7 +345,9 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                             child: Text(
                               'Dismiss',
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.onErrorContainer,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer,
                               ),
                             ),
                           ),

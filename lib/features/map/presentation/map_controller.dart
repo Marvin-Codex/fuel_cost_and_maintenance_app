@@ -288,10 +288,7 @@ class MapController extends ChangeNotifier {
     await _repository.voteReviewHelpful(reviewId, _currentUserId, helpful);
     // Refresh to get updated count
     if (_selectedPlace != null) {
-      final reviews = await _repository.getReviewsForPlace(_selectedPlace!.id);
       _selectedPlace = _selectedPlace!.copyWith(
-        ratingAvg: _selectedPlace!.ratingAvg,
-        ratingCount: _selectedPlace!.ratingCount,
         serverUpdatedAt: DateTime.now(),
       ); // Trigger rebuild
     }
