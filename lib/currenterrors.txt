@@ -1,0 +1,5977 @@
+[{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function_expression",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function_expression",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The expression doesn't evaluate to a function, so it can't be invoked.",
+	"source": "dart",
+	"startLineNumber": 196,
+	"startColumn": 24,
+	"endLineNumber": 196,
+	"endColumn": 28,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function_expression",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function_expression",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The expression doesn't evaluate to a function, so it can't be invoked.",
+	"source": "dart",
+	"startLineNumber": 198,
+	"startColumn": 7,
+	"endLineNumber": 198,
+	"endColumn": 11,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function_expression",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function_expression",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The expression doesn't evaluate to a function, so it can't be invoked.",
+	"source": "dart",
+	"startLineNumber": 199,
+	"startColumn": 28,
+	"endLineNumber": 199,
+	"endColumn": 32,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "conflicting_field_and_method",
+	"severity": 8,
+	"message": "Class 'MapReviews' can't define field 'text' and have method 'Table.text' with the same name.\nTry converting the getter to a method, or renaming the field to a name that doesn't conflict.",
+	"source": "dart",
+	"startLineNumber": 201,
+	"startColumn": 18,
+	"endLineNumber": 201,
+	"endColumn": 22,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function_expression",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function_expression",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The expression doesn't evaluate to a function, so it can't be invoked.",
+	"source": "dart",
+	"startLineNumber": 201,
+	"startColumn": 26,
+	"endLineNumber": 201,
+	"endColumn": 30,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function_expression",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function_expression",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The expression doesn't evaluate to a function, so it can't be invoked.",
+	"source": "dart",
+	"startLineNumber": 203,
+	"startColumn": 28,
+	"endLineNumber": 203,
+	"endColumn": 32,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function_expression",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function_expression",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The expression doesn't evaluate to a function, so it can't be invoked.",
+	"source": "dart",
+	"startLineNumber": 204,
+	"startColumn": 30,
+	"endLineNumber": 204,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 403,
+	"startColumn": 40,
+	"endLineNumber": 403,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "annotate_overrides",
+		"target": {
+			"$mid": 1,
+			"path": "/lints/annotate_overrides",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 2,
+	"message": "The member 'text' overrides an inherited member but isn't annotated with '@override'.\nTry adding the '@override' annotation.",
+	"source": "dart",
+	"startLineNumber": 201,
+	"startColumn": 18,
+	"endLineNumber": 201,
+	"endColumn": 22,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/database/app_database.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "recursive_getters",
+		"target": {
+			"$mid": 1,
+			"path": "/lints/recursive_getters",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 2,
+	"message": "The getter 'text' recursively returns itself.\nTry changing the value being returned.",
+	"source": "dart",
+	"startLineNumber": 201,
+	"startColumn": 26,
+	"endLineNumber": 201,
+	"endColumn": 30,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/api_client.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_type_as_type_argument",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_type_as_type_argument",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'T' isn't a type, so it can't be used as a type argument.\nTry correcting the name to an existing type, or defining a type named 'T'.",
+	"source": "dart",
+	"startLineNumber": 45,
+	"startColumn": 8,
+	"endLineNumber": 45,
+	"endColumn": 9,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/api_client.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'T'.\nTry changing the name to the name of an existing class, or creating a class with the name 'T'.",
+	"source": "dart",
+	"startLineNumber": 45,
+	"startColumn": 36,
+	"endLineNumber": 45,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/api_client.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "Unused import: 'package:latlong2/latlong.dart'.\nTry removing the import directive.",
+	"source": "dart",
+	"startLineNumber": 3,
+	"startColumn": 8,
+	"endLineNumber": 3,
+	"endColumn": 39,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "uri_does_not_exist",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/uri_does_not_exist",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Target of URI doesn't exist: '../../database/app_database.dart'.\nTry creating the file referenced by the URI, or try using a URI for a file that does exist.",
+	"source": "dart",
+	"startLineNumber": 3,
+	"startColumn": 8,
+	"endLineNumber": 3,
+	"endColumn": 42,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapCategories'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 12,
+	"startColumn": 3,
+	"endLineNumber": 12,
+	"endColumn": 16,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 12,
+	"startColumn": 3,
+	"endLineNumber": 12,
+	"endColumn": 16,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "const_with_non_constant_argument",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/const_with_non_constant_argument",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Arguments of a constant creation must be constant expressions.\nTry making the argument a valid constant, or use 'new' to call the constructor.",
+	"source": "dart",
+	"startLineNumber": 12,
+	"startColumn": 3,
+	"endLineNumber": 12,
+	"endColumn": 16,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 13,
+	"startColumn": 3,
+	"endLineNumber": 13,
+	"endColumn": 21,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 13,
+	"startColumn": 3,
+	"endLineNumber": 13,
+	"endColumn": 21,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 14,
+	"startColumn": 3,
+	"endLineNumber": 14,
+	"endColumn": 12,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 14,
+	"startColumn": 3,
+	"endLineNumber": 14,
+	"endColumn": 12,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPlaceSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 15,
+	"startColumn": 3,
+	"endLineNumber": 15,
+	"endColumn": 26,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 15,
+	"startColumn": 3,
+	"endLineNumber": 15,
+	"endColumn": 26,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 16,
+	"startColumn": 3,
+	"endLineNumber": 16,
+	"endColumn": 13,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 16,
+	"startColumn": 3,
+	"endLineNumber": 16,
+	"endColumn": 13,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReviewVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 17,
+	"startColumn": 3,
+	"endLineNumber": 17,
+	"endColumn": 17,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 17,
+	"startColumn": 3,
+	"endLineNumber": 17,
+	"endColumn": 17,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapFuelPriceReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 18,
+	"startColumn": 3,
+	"endLineNumber": 18,
+	"endColumn": 22,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 18,
+	"startColumn": 3,
+	"endLineNumber": 18,
+	"endColumn": 22,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPlaceEditProposals'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 19,
+	"startColumn": 3,
+	"endLineNumber": 19,
+	"endColumn": 24,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 19,
+	"startColumn": 3,
+	"endLineNumber": 19,
+	"endColumn": 24,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 20,
+	"startColumn": 3,
+	"endLineNumber": 20,
+	"endColumn": 13,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 20,
+	"startColumn": 3,
+	"endLineNumber": 20,
+	"endColumn": 13,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReportVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 21,
+	"startColumn": 3,
+	"endLineNumber": 21,
+	"endColumn": 17,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 21,
+	"startColumn": 3,
+	"endLineNumber": 21,
+	"endColumn": 17,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapFlags'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 22,
+	"startColumn": 3,
+	"endLineNumber": 22,
+	"endColumn": 11,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 22,
+	"startColumn": 3,
+	"endLineNumber": 22,
+	"endColumn": 11,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapModerationActions'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 23,
+	"startColumn": 3,
+	"endLineNumber": 23,
+	"endColumn": 23,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 23,
+	"startColumn": 3,
+	"endLineNumber": 23,
+	"endColumn": 23,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReportTypeConfigs'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 25,
+	"startColumn": 3,
+	"endLineNumber": 25,
+	"endColumn": 23,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 25,
+	"startColumn": 3,
+	"endLineNumber": 25,
+	"endColumn": 23,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPacks'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 26,
+	"startColumn": 3,
+	"endLineNumber": 26,
+	"endColumn": 11,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 26,
+	"startColumn": 3,
+	"endLineNumber": 26,
+	"endColumn": 11,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapOutbox'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 27,
+	"startColumn": 3,
+	"endLineNumber": 27,
+	"endColumn": 12,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_constant_list_element",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_constant_list_element",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The values in a const list literal must be constants.\nTry removing the keyword 'const' from the list literal.",
+	"source": "dart",
+	"startLineNumber": 27,
+	"startColumn": 3,
+	"endLineNumber": 27,
+	"endColumn": 12,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_type_as_type_argument",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_type_as_type_argument",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'AppDatabase' isn't a type, so it can't be used as a type argument.\nTry correcting the name to an existing type, or defining a type named 'AppDatabase'.",
+	"source": "dart",
+	"startLineNumber": 29,
+	"startColumn": 39,
+	"endLineNumber": 29,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapCategories'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 37,
+	"startColumn": 32,
+	"endLineNumber": 37,
+	"endColumn": 45,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'isActive' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'isActive', correcting the name to the name of an existing getter, or defining a getter or field named 'isActive'.",
+	"source": "dart",
+	"startLineNumber": 38,
+	"startColumn": 28,
+	"endLineNumber": 38,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'sortOrder' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'sortOrder', correcting the name to the name of an existing getter, or defining a getter or field named 'sortOrder'.",
+	"source": "dart",
+	"startLineNumber": 39,
+	"startColumn": 48,
+	"endLineNumber": 39,
+	"endColumn": 57,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getAllCategories' because it has a return type of 'Future<List<MapCategory>>'.",
+	"source": "dart",
+	"startLineNumber": 41,
+	"startColumn": 12,
+	"endLineNumber": 41,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapCategories'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 45,
+	"startColumn": 31,
+	"endLineNumber": 45,
+	"endColumn": 44,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 45,
+	"startColumn": 62,
+	"endLineNumber": 45,
+	"endColumn": 64,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'insertOnConflictUpdate' isn't defined for the type 'Batch'.\nTry correcting the name to the name of an existing method, or defining a method named 'insertOnConflictUpdate'.",
+	"source": "dart",
+	"startLineNumber": 52,
+	"startColumn": 15,
+	"endLineNumber": 52,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapCategories'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 52,
+	"startColumn": 38,
+	"endLineNumber": 52,
+	"endColumn": 51,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapCategoriesCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 52,
+	"startColumn": 53,
+	"endLineNumber": 52,
+	"endColumn": 75,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 70,
+	"startColumn": 32,
+	"endLineNumber": 70,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'categoryId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'categoryId', correcting the name to the name of an existing getter, or defining a getter or field named 'categoryId'.",
+	"source": "dart",
+	"startLineNumber": 71,
+	"startColumn": 28,
+	"endLineNumber": 71,
+	"endColumn": 38,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'isActive' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'isActive', correcting the name to the name of an existing getter, or defining a getter or field named 'isActive'.",
+	"source": "dart",
+	"startLineNumber": 71,
+	"startColumn": 62,
+	"endLineNumber": 71,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getSpecializationsByCategory' because it has a return type of 'Future<List<MapSpecialization>>'.",
+	"source": "dart",
+	"startLineNumber": 73,
+	"startColumn": 12,
+	"endLineNumber": 73,
+	"endColumn": 56,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 77,
+	"startColumn": 32,
+	"endLineNumber": 77,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'isActive' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'isActive', correcting the name to the name of an existing getter, or defining a getter or field named 'isActive'.",
+	"source": "dart",
+	"startLineNumber": 78,
+	"startColumn": 28,
+	"endLineNumber": 78,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getAllActiveSpecializations' because it has a return type of 'Future<List<MapSpecialization>>'.",
+	"source": "dart",
+	"startLineNumber": 80,
+	"startColumn": 12,
+	"endLineNumber": 80,
+	"endColumn": 56,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'insertOnConflictUpdate' isn't defined for the type 'Batch'.\nTry correcting the name to the name of an existing method, or defining a method named 'insertOnConflictUpdate'.",
+	"source": "dart",
+	"startLineNumber": 86,
+	"startColumn": 15,
+	"endLineNumber": 86,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 86,
+	"startColumn": 38,
+	"endLineNumber": 86,
+	"endColumn": 56,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapSpecializationsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 86,
+	"startColumn": 58,
+	"endLineNumber": 86,
+	"endColumn": 85,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 103,
+	"startColumn": 24,
+	"endLineNumber": 103,
+	"endColumn": 33,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'categoryId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'categoryId', correcting the name to the name of an existing getter, or defining a getter or field named 'categoryId'.",
+	"source": "dart",
+	"startLineNumber": 104,
+	"startColumn": 24,
+	"endLineNumber": 104,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'status' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'status', correcting the name to the name of an existing getter, or defining a getter or field named 'status'.",
+	"source": "dart",
+	"startLineNumber": 104,
+	"startColumn": 58,
+	"endLineNumber": 104,
+	"endColumn": 64,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getPlacesByCategory' because it has a return type of 'Future<List<MapPlace>>'.",
+	"source": "dart",
+	"startLineNumber": 118,
+	"startColumn": 12,
+	"endLineNumber": 118,
+	"endColumn": 18,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'cos' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'cos'.",
+	"source": "dart",
+	"startLineNumber": 125,
+	"startColumn": 69,
+	"endLineNumber": 125,
+	"endColumn": 72,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 127,
+	"startColumn": 24,
+	"endLineNumber": 127,
+	"endColumn": 33,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'lat' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'lat', correcting the name to the name of an existing getter, or defining a getter or field named 'lat'.",
+	"source": "dart",
+	"startLineNumber": 128,
+	"startColumn": 11,
+	"endLineNumber": 128,
+	"endColumn": 14,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'lng' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'lng', correcting the name to the name of an existing getter, or defining a getter or field named 'lng'.",
+	"source": "dart",
+	"startLineNumber": 129,
+	"startColumn": 11,
+	"endLineNumber": 129,
+	"endColumn": 14,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'status' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'status', correcting the name to the name of an existing getter, or defining a getter or field named 'status'.",
+	"source": "dart",
+	"startLineNumber": 130,
+	"startColumn": 11,
+	"endLineNumber": 130,
+	"endColumn": 17,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'categoryId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'categoryId', correcting the name to the name of an existing getter, or defining a getter or field named 'categoryId'.",
+	"source": "dart",
+	"startLineNumber": 133,
+	"startColumn": 37,
+	"endLineNumber": 133,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaceSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 151,
+	"startColumn": 47,
+	"endLineNumber": 151,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'specializationId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'specializationId', correcting the name to the name of an existing getter, or defining a getter or field named 'specializationId'.",
+	"source": "dart",
+	"startLineNumber": 152,
+	"startColumn": 30,
+	"endLineNumber": 152,
+	"endColumn": 46,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getPlacesNearby' because it has a return type of 'Future<List<MapPlace>>'.",
+	"source": "dart",
+	"startLineNumber": 158,
+	"startColumn": 12,
+	"endLineNumber": 158,
+	"endColumn": 18,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 162,
+	"startColumn": 31,
+	"endLineNumber": 162,
+	"endColumn": 40,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 162,
+	"startColumn": 58,
+	"endLineNumber": 162,
+	"endColumn": 60,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 171,
+	"startColumn": 32,
+	"endLineNumber": 171,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 171,
+	"startColumn": 59,
+	"endLineNumber": 171,
+	"endColumn": 61,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getPlacesByIds' because it has a return type of 'Future<List<MapPlace>>'.",
+	"source": "dart",
+	"startLineNumber": 172,
+	"startColumn": 12,
+	"endLineNumber": 172,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 176,
+	"startColumn": 32,
+	"endLineNumber": 176,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'createdBy' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'createdBy', correcting the name to the name of an existing getter, or defining a getter or field named 'createdBy'.",
+	"source": "dart",
+	"startLineNumber": 177,
+	"startColumn": 28,
+	"endLineNumber": 177,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'status' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'status', correcting the name to the name of an existing getter, or defining a getter or field named 'status'.",
+	"source": "dart",
+	"startLineNumber": 177,
+	"startColumn": 57,
+	"endLineNumber": 177,
+	"endColumn": 63,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getUserPendingPlaces' because it has a return type of 'Future<List<MapPlace>>'.",
+	"source": "dart",
+	"startLineNumber": 179,
+	"startColumn": 12,
+	"endLineNumber": 179,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 183,
+	"startColumn": 16,
+	"endLineNumber": 183,
+	"endColumn": 25,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPlacesCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 183,
+	"startColumn": 50,
+	"endLineNumber": 183,
+	"endColumn": 68,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaceSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 211,
+	"startColumn": 25,
+	"endLineNumber": 211,
+	"endColumn": 48,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'placeId' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 212,
+	"startColumn": 20,
+	"endLineNumber": 212,
+	"endColumn": 27,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaceSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 215,
+	"startColumn": 22,
+	"endLineNumber": 215,
+	"endColumn": 45,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPlaceSpecializationsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 215,
+	"startColumn": 47,
+	"endLineNumber": 215,
+	"endColumn": 79,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaces'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 224,
+	"startColumn": 19,
+	"endLineNumber": 224,
+	"endColumn": 28,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'Table'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 224,
+	"startColumn": 46,
+	"endLineNumber": 224,
+	"endColumn": 48,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaceSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 228,
+	"startColumn": 32,
+	"endLineNumber": 228,
+	"endColumn": 55,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'placeId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'placeId', correcting the name to the name of an existing getter, or defining a getter or field named 'placeId'.",
+	"source": "dart",
+	"startLineNumber": 229,
+	"startColumn": 28,
+	"endLineNumber": 229,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapSpecializations'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 235,
+	"startColumn": 33,
+	"endLineNumber": 235,
+	"endColumn": 51,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 236,
+	"startColumn": 28,
+	"endLineNumber": 236,
+	"endColumn": 30,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getSpecializationsForPlace' because it has a return type of 'Future<List<MapSpecialization>>'.",
+	"source": "dart",
+	"startLineNumber": 238,
+	"startColumn": 12,
+	"endLineNumber": 238,
+	"endColumn": 57,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 247,
+	"startColumn": 24,
+	"endLineNumber": 247,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'placeId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'placeId', correcting the name to the name of an existing getter, or defining a getter or field named 'placeId'.",
+	"source": "dart",
+	"startLineNumber": 248,
+	"startColumn": 24,
+	"endLineNumber": 248,
+	"endColumn": 31,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'createdAt' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'createdAt', correcting the name to the name of an existing getter, or defining a getter or field named 'createdAt'.",
+	"source": "dart",
+	"startLineNumber": 249,
+	"startColumn": 45,
+	"endLineNumber": 249,
+	"endColumn": 54,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'status' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'status', correcting the name to the name of an existing getter, or defining a getter or field named 'status'.",
+	"source": "dart",
+	"startLineNumber": 253,
+	"startColumn": 37,
+	"endLineNumber": 253,
+	"endColumn": 43,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getReviewsForPlace' because it has a return type of 'Future<List<MapReview>>'.",
+	"source": "dart",
+	"startLineNumber": 257,
+	"startColumn": 12,
+	"endLineNumber": 257,
+	"endColumn": 48,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 261,
+	"startColumn": 31,
+	"endLineNumber": 261,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 261,
+	"startColumn": 59,
+	"endLineNumber": 261,
+	"endColumn": 61,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 266,
+	"startColumn": 31,
+	"endLineNumber": 266,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'userId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'userId', correcting the name to the name of an existing getter, or defining a getter or field named 'userId'.",
+	"source": "dart",
+	"startLineNumber": 267,
+	"startColumn": 28,
+	"endLineNumber": 267,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'placeId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'placeId', correcting the name to the name of an existing getter, or defining a getter or field named 'placeId'.",
+	"source": "dart",
+	"startLineNumber": 267,
+	"startColumn": 54,
+	"endLineNumber": 267,
+	"endColumn": 61,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 273,
+	"startColumn": 16,
+	"endLineNumber": 273,
+	"endColumn": 26,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReviewsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 273,
+	"startColumn": 51,
+	"endLineNumber": 273,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviews'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 289,
+	"startColumn": 19,
+	"endLineNumber": 289,
+	"endColumn": 29,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'Table'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 289,
+	"startColumn": 47,
+	"endLineNumber": 289,
+	"endColumn": 49,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviewVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 297,
+	"startColumn": 31,
+	"endLineNumber": 297,
+	"endColumn": 45,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'reviewId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'reviewId', correcting the name to the name of an existing getter, or defining a getter or field named 'reviewId'.",
+	"source": "dart",
+	"startLineNumber": 298,
+	"startColumn": 28,
+	"endLineNumber": 298,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'userId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'userId', correcting the name to the name of an existing getter, or defining a getter or field named 'userId'.",
+	"source": "dart",
+	"startLineNumber": 298,
+	"startColumn": 58,
+	"endLineNumber": 298,
+	"endColumn": 64,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviewVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 304,
+	"startColumn": 26,
+	"endLineNumber": 304,
+	"endColumn": 40,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'reviewId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'reviewId', correcting the name to the name of an existing getter, or defining a getter or field named 'reviewId'.",
+	"source": "dart",
+	"startLineNumber": 305,
+	"startColumn": 28,
+	"endLineNumber": 305,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'helpful' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'helpful', correcting the name to the name of an existing getter, or defining a getter or field named 'helpful'.",
+	"source": "dart",
+	"startLineNumber": 305,
+	"startColumn": 58,
+	"endLineNumber": 305,
+	"endColumn": 65,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReviewVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 311,
+	"startColumn": 16,
+	"endLineNumber": 311,
+	"endColumn": 30,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReviewVotesCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 311,
+	"startColumn": 55,
+	"endLineNumber": 311,
+	"endColumn": 78,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapFuelPriceReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 324,
+	"startColumn": 32,
+	"endLineNumber": 324,
+	"endColumn": 51,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'placeId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'placeId', correcting the name to the name of an existing getter, or defining a getter or field named 'placeId'.",
+	"source": "dart",
+	"startLineNumber": 325,
+	"startColumn": 28,
+	"endLineNumber": 325,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'reportedAt' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'reportedAt', correcting the name to the name of an existing getter, or defining a getter or field named 'reportedAt'.",
+	"source": "dart",
+	"startLineNumber": 326,
+	"startColumn": 49,
+	"endLineNumber": 326,
+	"endColumn": 59,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getPriceReportsForPlace' because it has a return type of 'Future<List<MapFuelPriceReport>>'.",
+	"source": "dart",
+	"startLineNumber": 329,
+	"startColumn": 12,
+	"endLineNumber": 329,
+	"endColumn": 57,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapFuelPriceReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 333,
+	"startColumn": 16,
+	"endLineNumber": 333,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapFuelPriceReportsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 333,
+	"startColumn": 60,
+	"endLineNumber": 333,
+	"endColumn": 88,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaceEditProposals'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 351,
+	"startColumn": 32,
+	"endLineNumber": 351,
+	"endColumn": 53,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'placeId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'placeId', correcting the name to the name of an existing getter, or defining a getter or field named 'placeId'.",
+	"source": "dart",
+	"startLineNumber": 352,
+	"startColumn": 28,
+	"endLineNumber": 352,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'serverUpdatedAt' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'serverUpdatedAt', correcting the name to the name of an existing getter, or defining a getter or field named 'serverUpdatedAt'.",
+	"source": "dart",
+	"startLineNumber": 353,
+	"startColumn": 49,
+	"endLineNumber": 353,
+	"endColumn": 64,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getProposalsForPlace' because it has a return type of 'Future<List<MapPlaceEditProposal>>'.",
+	"source": "dart",
+	"startLineNumber": 355,
+	"startColumn": 12,
+	"endLineNumber": 355,
+	"endColumn": 59,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPlaceEditProposals'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 359,
+	"startColumn": 16,
+	"endLineNumber": 359,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPlaceEditProposalsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 359,
+	"startColumn": 62,
+	"endLineNumber": 359,
+	"endColumn": 92,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'cos' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'cos'.",
+	"source": "dart",
+	"startLineNumber": 381,
+	"startColumn": 69,
+	"endLineNumber": 381,
+	"endColumn": 72,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 383,
+	"startColumn": 24,
+	"endLineNumber": 383,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'lat' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'lat', correcting the name to the name of an existing getter, or defining a getter or field named 'lat'.",
+	"source": "dart",
+	"startLineNumber": 384,
+	"startColumn": 11,
+	"endLineNumber": 384,
+	"endColumn": 14,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'lng' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'lng', correcting the name to the name of an existing getter, or defining a getter or field named 'lng'.",
+	"source": "dart",
+	"startLineNumber": 385,
+	"startColumn": 11,
+	"endLineNumber": 385,
+	"endColumn": 14,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'status' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'status', correcting the name to the name of an existing getter, or defining a getter or field named 'status'.",
+	"source": "dart",
+	"startLineNumber": 386,
+	"startColumn": 11,
+	"endLineNumber": 386,
+	"endColumn": 17,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'expiresAt' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'expiresAt', correcting the name to the name of an existing getter, or defining a getter or field named 'expiresAt'.",
+	"source": "dart",
+	"startLineNumber": 387,
+	"startColumn": 11,
+	"endLineNumber": 387,
+	"endColumn": 20,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'type' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'type', correcting the name to the name of an existing getter, or defining a getter or field named 'type'.",
+	"source": "dart",
+	"startLineNumber": 390,
+	"startColumn": 37,
+	"endLineNumber": 390,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getActiveReportsNearby' because it has a return type of 'Future<List<MapReport>>'.",
+	"source": "dart",
+	"startLineNumber": 405,
+	"startColumn": 12,
+	"endLineNumber": 405,
+	"endColumn": 19,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 409,
+	"startColumn": 31,
+	"endLineNumber": 409,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 409,
+	"startColumn": 59,
+	"endLineNumber": 409,
+	"endColumn": 61,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReports'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 414,
+	"startColumn": 16,
+	"endLineNumber": 414,
+	"endColumn": 26,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReportsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 414,
+	"startColumn": 51,
+	"endLineNumber": 414,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReportVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 439,
+	"startColumn": 31,
+	"endLineNumber": 439,
+	"endColumn": 45,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'reportId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'reportId', correcting the name to the name of an existing getter, or defining a getter or field named 'reportId'.",
+	"source": "dart",
+	"startLineNumber": 440,
+	"startColumn": 28,
+	"endLineNumber": 440,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'userId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'userId', correcting the name to the name of an existing getter, or defining a getter or field named 'userId'.",
+	"source": "dart",
+	"startLineNumber": 440,
+	"startColumn": 58,
+	"endLineNumber": 440,
+	"endColumn": 64,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReportVotes'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 446,
+	"startColumn": 16,
+	"endLineNumber": 446,
+	"endColumn": 30,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReportVotesCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 446,
+	"startColumn": 55,
+	"endLineNumber": 446,
+	"endColumn": 78,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapFlags'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 458,
+	"startColumn": 16,
+	"endLineNumber": 458,
+	"endColumn": 24,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapFlagsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 458,
+	"startColumn": 49,
+	"endLineNumber": 458,
+	"endColumn": 66,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapFlags'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 474,
+	"startColumn": 32,
+	"endLineNumber": 474,
+	"endColumn": 40,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'targetType' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'targetType', correcting the name to the name of an existing getter, or defining a getter or field named 'targetType'.",
+	"source": "dart",
+	"startLineNumber": 475,
+	"startColumn": 28,
+	"endLineNumber": 475,
+	"endColumn": 38,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'targetId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'targetId', correcting the name to the name of an existing getter, or defining a getter or field named 'targetId'.",
+	"source": "dart",
+	"startLineNumber": 475,
+	"startColumn": 67,
+	"endLineNumber": 475,
+	"endColumn": 75,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getFlagsForTarget' because it has a return type of 'Future<List<MapFlag>>'.",
+	"source": "dart",
+	"startLineNumber": 477,
+	"startColumn": 12,
+	"endLineNumber": 477,
+	"endColumn": 46,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapModerationActions'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 485,
+	"startColumn": 16,
+	"endLineNumber": 485,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapModerationActionsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 485,
+	"startColumn": 45,
+	"endLineNumber": 485,
+	"endColumn": 74,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapUserTrust'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 502,
+	"startColumn": 31,
+	"endLineNumber": 502,
+	"endColumn": 43,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'userId' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'userId', correcting the name to the name of an existing getter, or defining a getter or field named 'userId'.",
+	"source": "dart",
+	"startLineNumber": 502,
+	"startColumn": 61,
+	"endLineNumber": 502,
+	"endColumn": 67,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapUserTrust'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 507,
+	"startColumn": 16,
+	"endLineNumber": 507,
+	"endColumn": 28,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapUserTrustCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 507,
+	"startColumn": 53,
+	"endLineNumber": 507,
+	"endColumn": 74,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReportTypeConfigs'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 522,
+	"startColumn": 31,
+	"endLineNumber": 522,
+	"endColumn": 51,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getAllReportTypeConfigs' because it has a return type of 'Future<List<MapReportTypeConfig>>'.",
+	"source": "dart",
+	"startLineNumber": 523,
+	"startColumn": 12,
+	"endLineNumber": 523,
+	"endColumn": 58,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'insertOnConflictUpdate' isn't defined for the type 'Batch'.\nTry correcting the name to the name of an existing method, or defining a method named 'insertOnConflictUpdate'.",
+	"source": "dart",
+	"startLineNumber": 529,
+	"startColumn": 15,
+	"endLineNumber": 529,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapReportTypeConfigs'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 529,
+	"startColumn": 38,
+	"endLineNumber": 529,
+	"endColumn": 58,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapReportTypeConfigsCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 529,
+	"startColumn": 60,
+	"endLineNumber": 529,
+	"endColumn": 89,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPacks'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 543,
+	"startColumn": 31,
+	"endLineNumber": 543,
+	"endColumn": 39,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getAllPacks' because it has a return type of 'Future<List<MapPack>>'.",
+	"source": "dart",
+	"startLineNumber": 544,
+	"startColumn": 12,
+	"endLineNumber": 544,
+	"endColumn": 46,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPacks'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 548,
+	"startColumn": 31,
+	"endLineNumber": 548,
+	"endColumn": 39,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 548,
+	"startColumn": 57,
+	"endLineNumber": 548,
+	"endColumn": 59,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPacks'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 553,
+	"startColumn": 16,
+	"endLineNumber": 553,
+	"endColumn": 24,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapPacksCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 553,
+	"startColumn": 49,
+	"endLineNumber": 553,
+	"endColumn": 66,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapPacks'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 565,
+	"startColumn": 19,
+	"endLineNumber": 565,
+	"endColumn": 27,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'Table'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 565,
+	"startColumn": 45,
+	"endLineNumber": 565,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapOutbox'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 573,
+	"startColumn": 32,
+	"endLineNumber": 573,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'status' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'status', correcting the name to the name of an existing getter, or defining a getter or field named 'status'.",
+	"source": "dart",
+	"startLineNumber": 574,
+	"startColumn": 28,
+	"endLineNumber": 574,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'createdAt' isn't defined for the type 'HasResultSet'.\nTry importing the library that defines 'createdAt', correcting the name to the name of an existing getter, or defining a getter or field named 'createdAt'.",
+	"source": "dart",
+	"startLineNumber": 575,
+	"startColumn": 48,
+	"endLineNumber": 575,
+	"endColumn": 57,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'List<dynamic>' can't be returned from the method 'getPendingOutbox' because it has a return type of 'Future<List<MapOutboxRecord>>'.",
+	"source": "dart",
+	"startLineNumber": 578,
+	"startColumn": 12,
+	"endLineNumber": 578,
+	"endColumn": 48,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapOutbox'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 582,
+	"startColumn": 16,
+	"endLineNumber": 582,
+	"endColumn": 25,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'MapOutboxCompanion'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 582,
+	"startColumn": 34,
+	"endLineNumber": 582,
+	"endColumn": 52,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'mapOutbox'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 592,
+	"startColumn": 19,
+	"endLineNumber": 592,
+	"endColumn": 28,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'id' isn't defined for the type 'Table'.\nTry importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'.",
+	"source": "dart",
+	"startLineNumber": 592,
+	"startColumn": 46,
+	"endLineNumber": 592,
+	"endColumn": 48,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'MapOutboxCompanion' isn't defined for the type 'MapDao'.\nTry correcting the name to the name of an existing method, or defining a method named 'MapOutboxCompanion'.",
+	"source": "dart",
+	"startLineNumber": 592,
+	"startColumn": 68,
+	"endLineNumber": 592,
+	"endColumn": 86,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapCategoryRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapCategoryRow'.",
+	"source": "dart",
+	"startLineNumber": 603,
+	"startColumn": 35,
+	"endLineNumber": 603,
+	"endColumn": 49,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapSpecializationRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapSpecializationRow'.",
+	"source": "dart",
+	"startLineNumber": 613,
+	"startColumn": 47,
+	"endLineNumber": 613,
+	"endColumn": 67,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapPlaceRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapPlaceRow'.",
+	"source": "dart",
+	"startLineNumber": 621,
+	"startColumn": 29,
+	"endLineNumber": 621,
+	"endColumn": 40,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapReviewRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapReviewRow'.",
+	"source": "dart",
+	"startLineNumber": 655,
+	"startColumn": 31,
+	"endLineNumber": 655,
+	"endColumn": 43,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapReviewVoteRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapReviewVoteRow'.",
+	"source": "dart",
+	"startLineNumber": 669,
+	"startColumn": 39,
+	"endLineNumber": 669,
+	"endColumn": 55,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapFuelPriceReportRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapFuelPriceReportRow'.",
+	"source": "dart",
+	"startLineNumber": 675,
+	"startColumn": 49,
+	"endLineNumber": 675,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapPlaceEditProposalRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapPlaceEditProposalRow'.",
+	"source": "dart",
+	"startLineNumber": 687,
+	"startColumn": 53,
+	"endLineNumber": 687,
+	"endColumn": 76,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapReportRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapReportRow'.",
+	"source": "dart",
+	"startLineNumber": 701,
+	"startColumn": 31,
+	"endLineNumber": 701,
+	"endColumn": 43,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapReportVoteRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapReportVoteRow'.",
+	"source": "dart",
+	"startLineNumber": 719,
+	"startColumn": 39,
+	"endLineNumber": 719,
+	"endColumn": 55,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapFlagRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapFlagRow'.",
+	"source": "dart",
+	"startLineNumber": 725,
+	"startColumn": 27,
+	"endLineNumber": 725,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapUserTrustRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapUserTrustRow'.",
+	"source": "dart",
+	"startLineNumber": 739,
+	"startColumn": 37,
+	"endLineNumber": 739,
+	"endColumn": 52,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapReportTypeConfigRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapReportTypeConfigRow'.",
+	"source": "dart",
+	"startLineNumber": 748,
+	"startColumn": 51,
+	"endLineNumber": 748,
+	"endColumn": 73,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapPackRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapPackRow'.",
+	"source": "dart",
+	"startLineNumber": 755,
+	"startColumn": 27,
+	"endLineNumber": 755,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapOutboxRow'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapOutboxRow'.",
+	"source": "dart",
+	"startLineNumber": 765,
+	"startColumn": 37,
+	"endLineNumber": 765,
+	"endColumn": 49,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'sin' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'sin'.",
+	"source": "dart",
+	"startLineNumber": 781,
+	"startColumn": 26,
+	"endLineNumber": 781,
+	"endColumn": 29,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'sin' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'sin'.",
+	"source": "dart",
+	"startLineNumber": 781,
+	"startColumn": 45,
+	"endLineNumber": 781,
+	"endColumn": 48,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'cos' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'cos'.",
+	"source": "dart",
+	"startLineNumber": 782,
+	"startColumn": 24,
+	"endLineNumber": 782,
+	"endColumn": 27,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'cos' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'cos'.",
+	"source": "dart",
+	"startLineNumber": 782,
+	"startColumn": 47,
+	"endLineNumber": 782,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'sin' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'sin'.",
+	"source": "dart",
+	"startLineNumber": 783,
+	"startColumn": 20,
+	"endLineNumber": 783,
+	"endColumn": 23,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_dao.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'sin' isn't defined for the type 'double'.\nTry correcting the name to the name of an existing method, or defining a method named 'sin'.",
+	"source": "dart",
+	"startLineNumber": 783,
+	"startColumn": 39,
+	"endLineNumber": 783,
+	"endColumn": 42,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "'MapController' isn't a function.\nTry correcting the name to match an existing function, or define a method or function named 'MapController'.",
+	"source": "dart",
+	"startLineNumber": 23,
+	"startColumn": 22,
+	"endLineNumber": 23,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 23,
+	"startColumn": 22,
+	"endLineNumber": 23,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 40,
+	"startColumn": 9,
+	"endLineNumber": 40,
+	"endColumn": 22,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "'MapController' isn't a function.\nTry correcting the name to match an existing function, or define a method or function named 'MapController'.",
+	"source": "dart",
+	"startLineNumber": 40,
+	"startColumn": 40,
+	"endLineNumber": 40,
+	"endColumn": 53,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 40,
+	"startColumn": 40,
+	"endLineNumber": 40,
+	"endColumn": 53,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 41,
+	"startColumn": 9,
+	"endLineNumber": 41,
+	"endColumn": 22,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "invocation_of_non_function",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/invocation_of_non_function",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "'MapController' isn't a function.\nTry correcting the name to match an existing function, or define a method or function named 'MapController'.",
+	"source": "dart",
+	"startLineNumber": 41,
+	"startColumn": 37,
+	"endLineNumber": 41,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 41,
+	"startColumn": 37,
+	"endLineNumber": 41,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 42,
+	"startColumn": 14,
+	"endLineNumber": 42,
+	"endColumn": 27,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 52,
+	"startColumn": 21,
+	"endLineNumber": 52,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'mapCenter' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 61,
+	"startColumn": 45,
+	"endLineNumber": 61,
+	"endColumn": 54,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'mapZoom' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 62,
+	"startColumn": 43,
+	"endLineNumber": 62,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'setMapCenter' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 67,
+	"startColumn": 34,
+	"endLineNumber": 67,
+	"endColumn": 46,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'setMapZoom' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 68,
+	"startColumn": 34,
+	"endLineNumber": 68,
+	"endColumn": 44,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'clearSelectedPlace' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 72,
+	"startColumn": 32,
+	"endLineNumber": 72,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'clearSelectedReport' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 73,
+	"startColumn": 32,
+	"endLineNumber": 73,
+	"endColumn": 51,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'showPlaces' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 83,
+	"startColumn": 34,
+	"endLineNumber": 83,
+	"endColumn": 44,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'places' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 85,
+	"startColumn": 43,
+	"endLineNumber": 85,
+	"endColumn": 49,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'selectPlace' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 87,
+	"startColumn": 49,
+	"endLineNumber": 87,
+	"endColumn": 60,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'showReports' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 91,
+	"startColumn": 34,
+	"endLineNumber": 91,
+	"endColumn": 45,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'reports' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 93,
+	"startColumn": 43,
+	"endLineNumber": 93,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'selectReport' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 95,
+	"startColumn": 49,
+	"endLineNumber": 95,
+	"endColumn": 61,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'mapCenter' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 102,
+	"startColumn": 43,
+	"endLineNumber": 102,
+	"endColumn": 52,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'showCategories' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 117,
+	"startColumn": 30,
+	"endLineNumber": 117,
+	"endColumn": 44,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'categories' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 117,
+	"startColumn": 59,
+	"endLineNumber": 117,
+	"endColumn": 69,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'categories' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 123,
+	"startColumn": 44,
+	"endLineNumber": 123,
+	"endColumn": 54,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedCategoryIds' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 124,
+	"startColumn": 53,
+	"endLineNumber": 124,
+	"endColumn": 72,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'toggleCategory' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 125,
+	"startColumn": 47,
+	"endLineNumber": 125,
+	"endColumn": 61,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'toggleSpecialization' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 126,
+	"startColumn": 53,
+	"endLineNumber": 126,
+	"endColumn": 73,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'allSpecializations' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 127,
+	"startColumn": 52,
+	"endLineNumber": 127,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'withValues' isn't defined for the type 'Color'.\nTry correcting the name to the name of an existing method, or defining a method named 'withValues'.",
+	"source": "dart",
+	"startLineNumber": 142,
+	"startColumn": 45,
+	"endLineNumber": 142,
+	"endColumn": 55,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'searchRadiusKm' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 158,
+	"startColumn": 39,
+	"endLineNumber": 158,
+	"endColumn": 53,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedPlace' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 208,
+	"startColumn": 30,
+	"endLineNumber": 208,
+	"endColumn": 43,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedPlace' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 210,
+	"startColumn": 37,
+	"endLineNumber": 210,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'clearSelectedPlace' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 211,
+	"startColumn": 39,
+	"endLineNumber": 211,
+	"endColumn": 57,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'createReview' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 212,
+	"startColumn": 58,
+	"endLineNumber": 212,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'updateReview' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 213,
+	"startColumn": 58,
+	"endLineNumber": 213,
+	"endColumn": 70,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'proposePlaceEdit' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 215,
+	"startColumn": 34,
+	"endLineNumber": 215,
+	"endColumn": 50,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedPlace' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 215,
+	"startColumn": 62,
+	"endLineNumber": 215,
+	"endColumn": 75,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'reportFuelPrice' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 216,
+	"startColumn": 57,
+	"endLineNumber": 216,
+	"endColumn": 72,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "argument_type_not_assignable",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/argument_type_not_assignable",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The argument type 'InvalidType Function(Object?, String)' can't be assigned to the parameter type 'Future<void> Function(InvalidType, String, InvalidType, String?)'. ",
+	"source": "dart",
+	"startLineNumber": 217,
+	"startColumn": 27,
+	"endLineNumber": 222,
+	"endColumn": 20,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'flagContent' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 217,
+	"startColumn": 56,
+	"endLineNumber": 217,
+	"endColumn": 67,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'FlagTargetType'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 218,
+	"startColumn": 33,
+	"endLineNumber": 218,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedPlace' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 219,
+	"startColumn": 42,
+	"endLineNumber": 219,
+	"endColumn": 55,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedReport' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 226,
+	"startColumn": 30,
+	"endLineNumber": 226,
+	"endColumn": 44,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedReport' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 228,
+	"startColumn": 38,
+	"endLineNumber": 228,
+	"endColumn": 52,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'clearSelectedReport' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 229,
+	"startColumn": 39,
+	"endLineNumber": 229,
+	"endColumn": 58,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'voteReport' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 230,
+	"startColumn": 49,
+	"endLineNumber": 230,
+	"endColumn": 59,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedReport' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 230,
+	"startColumn": 71,
+	"endLineNumber": 230,
+	"endColumn": 85,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "argument_type_not_assignable",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/argument_type_not_assignable",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The argument type 'InvalidType Function(FlagTargetType, String)' can't be assigned to the parameter type 'Future<void> Function(FlagTargetType, String, FlagReason, String?)'. ",
+	"source": "dart",
+	"startLineNumber": 231,
+	"startColumn": 27,
+	"endLineNumber": 236,
+	"endColumn": 20,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'flagContent' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 231,
+	"startColumn": 56,
+	"endLineNumber": 231,
+	"endColumn": 67,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_identifier",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_identifier",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined name 'FlagTargetType'.\nTry correcting the name to one that is defined, or defining the name.",
+	"source": "dart",
+	"startLineNumber": 232,
+	"startColumn": 33,
+	"endLineNumber": 232,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'selectedReport' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 233,
+	"startColumn": 42,
+	"endLineNumber": 233,
+	"endColumn": 56,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'state' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 240,
+	"startColumn": 30,
+	"endLineNumber": 240,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'withValues' isn't defined for the type 'Color'.\nTry correcting the name to the name of an existing method, or defining a method named 'withValues'.",
+	"source": "dart",
+	"startLineNumber": 242,
+	"startColumn": 39,
+	"endLineNumber": 242,
+	"endColumn": 49,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'state' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 247,
+	"startColumn": 30,
+	"endLineNumber": 247,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'errorMessage' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 247,
+	"startColumn": 72,
+	"endLineNumber": 247,
+	"endColumn": 84,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The property 'errorMessage' can't be unconditionally accessed because the receiver can be 'null'.\nTry making the access conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 261,
+	"startColumn": 42,
+	"endLineNumber": 261,
+	"endColumn": 54,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unchecked_use_of_nullable_value",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unchecked_use_of_nullable_value",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'refreshAll' can't be unconditionally invoked because the receiver can be 'null'.\nTry making the call conditional (using '?.') or adding a null check to the target ('!').",
+	"source": "dart",
+	"startLineNumber": 268,
+	"startColumn": 57,
+	"endLineNumber": 268,
+	"endColumn": 67,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 283,
+	"startColumn": 49,
+	"endLineNumber": 283,
+	"endColumn": 62,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'AddPlaceSheet' isn't defined for the type '_MapPageViewState'.\nTry correcting the name to the name of an existing method, or defining a method named 'AddPlaceSheet'.",
+	"source": "dart",
+	"startLineNumber": 287,
+	"startColumn": 23,
+	"endLineNumber": 287,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 296,
+	"startColumn": 50,
+	"endLineNumber": 296,
+	"endColumn": 63,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_method",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_method",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The method 'AddReportSheet' isn't defined for the type '_MapPageViewState'.\nTry correcting the name to the name of an existing method, or defining a method named 'AddReportSheet'.",
+	"source": "dart",
+	"startLineNumber": 300,
+	"startColumn": 23,
+	"endLineNumber": 300,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 308,
+	"startColumn": 47,
+	"endLineNumber": 308,
+	"endColumn": 60,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "creation_with_non_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/creation_with_non_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'PacksPage' isn't a class.\nTry correcting the name to match an existing class.",
+	"source": "dart",
+	"startLineNumber": 334,
+	"startColumn": 47,
+	"endLineNumber": 334,
+	"endColumn": 56,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "ambiguous_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/ambiguous_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapController' is defined in the libraries 'package:flutter_map/src/map/controller/map_controller.dart (via package:flutter_map/flutter_map.dart)' and 'package:fuel_cost_and_maintenance_app/features/map/presentation/map_controller.dart'.\nTry using 'as prefix' for one of the import directives, or hiding the name from all but one of the imports.",
+	"source": "dart",
+	"startLineNumber": 338,
+	"startColumn": 44,
+	"endLineNumber": 338,
+	"endColumn": 57,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "Unused import: 'package:latlong2/latlong.dart'.\nTry removing the import directive.",
+	"source": "dart",
+	"startLineNumber": 3,
+	"startColumn": 8,
+	"endLineNumber": 3,
+	"endColumn": 39,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "Unused import: '../domain/place.dart'.\nTry removing the import directive.",
+	"source": "dart",
+	"startLineNumber": 5,
+	"startColumn": 8,
+	"endLineNumber": 5,
+	"endColumn": 30,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "Unused import: '../domain/report.dart'.\nTry removing the import directive.",
+	"source": "dart",
+	"startLineNumber": 6,
+	"startColumn": 8,
+	"endLineNumber": 6,
+	"endColumn": 31,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_field",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_field",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "The value of the field '_controller' isn't used.\nTry removing the field, or using it.",
+	"source": "dart",
+	"startLineNumber": 41,
+	"startColumn": 23,
+	"endLineNumber": 41,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unnecessary_non_null_assertion",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unnecessary_non_null_assertion",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "The '!' will have no effect because the receiver can't be null.\nTry removing the '!' operator.",
+	"source": "dart",
+	"startLineNumber": 67,
+	"startColumn": 62,
+	"endLineNumber": 67,
+	"endColumn": 63,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unnecessary_non_null_assertion",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unnecessary_non_null_assertion",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "The '!' will have no effect because the receiver can't be null.\nTry removing the '!' operator.",
+	"source": "dart",
+	"startLineNumber": 68,
+	"startColumn": 58,
+	"endLineNumber": 68,
+	"endColumn": 59,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: Get actual user location from geolocator",
+	"source": "dart",
+	"startLineNumber": 339,
+	"startColumn": 8,
+	"endLineNumber": 339,
+	"endColumn": 54,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/category_chips.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'tunnel' isn't defined for the type 'Icons'.\nTry importing the library that defines 'tunnel', correcting the name to the name of an existing getter, or defining a getter or field named 'tunnel'.",
+	"source": "dart",
+	"startLineNumber": 139,
+	"startColumn": 23,
+	"endLineNumber": 139,
+	"endColumn": 29,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/category_chips.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'bridge' isn't defined for the type 'Icons'.\nTry importing the library that defines 'bridge', correcting the name to the name of an existing getter, or defining a getter or field named 'bridge'.",
+	"source": "dart",
+	"startLineNumber": 140,
+	"startColumn": 23,
+	"endLineNumber": 140,
+	"endColumn": 29,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/category_chips.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_getter",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_getter",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The getter 'playground' isn't defined for the type 'Icons'.\nTry importing the library that defines 'playground', correcting the name to the name of an existing getter, or defining a getter or field named 'playground'.",
+	"source": "dart",
+	"startLineNumber": 145,
+	"startColumn": 27,
+	"endLineNumber": 145,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/category_chips.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_local_variable",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_local_variable",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "The value of the local variable 'hasSelectedSpecializations' isn't used.\nTry removing the variable or using it.",
+	"source": "dart",
+	"startLineNumber": 38,
+	"startColumn": 17,
+	"endLineNumber": 38,
+	"endColumn": 43,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/packs_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "uri_does_not_exist",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/uri_does_not_exist",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Target of URI doesn't exist: '../data/map_repository.dart'.\nTry creating the file referenced by the URI, or try using a URI for a file that does exist.",
+	"source": "dart",
+	"startLineNumber": 4,
+	"startColumn": 8,
+	"endLineNumber": 4,
+	"endColumn": 37,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/packs_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "non_type_as_type_argument",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/non_type_as_type_argument",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "The name 'MapRepository' isn't a type, so it can't be used as a type argument.\nTry correcting the name to an existing type, or defining a type named 'MapRepository'.",
+	"source": "dart",
+	"startLineNumber": 15,
+	"startColumn": 22,
+	"endLineNumber": 15,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/packs_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "prefer_const_constructors",
+		"target": {
+			"$mid": 1,
+			"path": "/lints/prefer_const_constructors",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 2,
+	"message": "Use 'const' with the constructor to improve performance.\nTry adding the 'const' keyword to the constructor invocation.",
+	"source": "dart",
+	"startLineNumber": 166,
+	"startColumn": 17,
+	"endLineNumber": 170,
+	"endColumn": 18,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/packs_page.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "prefer_final_fields",
+		"target": {
+			"$mid": 1,
+			"path": "/lints/prefer_final_fields",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 2,
+	"message": "The private field _selectedCells could be 'final'.\nTry making the field 'final'.",
+	"source": "dart",
+	"startLineNumber": 269,
+	"startColumn": 16,
+	"endLineNumber": 269,
+	"endColumn": 35,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_marker.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'Marker' can't be returned from the method 'build' because it has a return type of 'Widget'.",
+	"source": "dart",
+	"startLineNumber": 33,
+	"startColumn": 12,
+	"endLineNumber": 62,
+	"endColumn": 6,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'MapFuelPriceReport'.\nTry changing the name to the name of an existing class, or creating a class with the name 'MapFuelPriceReport'.",
+	"source": "dart",
+	"startLineNumber": 24,
+	"startColumn": 31,
+	"endLineNumber": 24,
+	"endColumn": 49,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'FlagTargetType'.\nTry changing the name to the name of an existing class, or creating a class with the name 'FlagTargetType'.",
+	"source": "dart",
+	"startLineNumber": 25,
+	"startColumn": 31,
+	"endLineNumber": 25,
+	"endColumn": 45,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "undefined_class",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/undefined_class",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "Undefined class 'FlagReason'.\nTry changing the name to the name of an existing class, or creating a class with the name 'FlagReason'.",
+	"source": "dart",
+	"startLineNumber": 25,
+	"startColumn": 55,
+	"endLineNumber": 25,
+	"endColumn": 65,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "Unused import: '../map_controller.dart'.\nTry removing the import directive.",
+	"source": "dart",
+	"startLineNumber": 4,
+	"startColumn": 8,
+	"endLineNumber": 4,
+	"endColumn": 32,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: Implement review sheet",
+	"source": "dart",
+	"startLineNumber": 239,
+	"startColumn": 8,
+	"endLineNumber": 239,
+	"endColumn": 36,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: Implement fuel price sheet",
+	"source": "dart",
+	"startLineNumber": 246,
+	"startColumn": 8,
+	"endLineNumber": 246,
+	"endColumn": 40,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: Implement propose edit sheet",
+	"source": "dart",
+	"startLineNumber": 253,
+	"startColumn": 8,
+	"endLineNumber": 253,
+	"endColumn": 42,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/place_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: Implement flag sheet",
+	"source": "dart",
+	"startLineNumber": 260,
+	"startColumn": 8,
+	"endLineNumber": 260,
+	"endColumn": 34,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/report_marker.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "return_of_invalid_type",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/return_of_invalid_type",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 8,
+	"message": "A value of type 'Marker' can't be returned from the method 'build' because it has a return type of 'Widget'.",
+	"source": "dart",
+	"startLineNumber": 60,
+	"startColumn": 12,
+	"endLineNumber": 89,
+	"endColumn": 6,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_repository.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_import",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_import",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "Unused import: 'package:latlong2/latlong.dart'.\nTry removing the import directive.",
+	"source": "dart",
+	"startLineNumber": 1,
+	"startColumn": 8,
+	"endLineNumber": 1,
+	"endColumn": 39,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/data/map_repository.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: calculate",
+	"source": "dart",
+	"startLineNumber": 460,
+	"startColumn": 24,
+	"endLineNumber": 460,
+	"endColumn": 39,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_controller.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "unused_local_variable",
+		"target": {
+			"$mid": 1,
+			"path": "/diagnostics/unused_local_variable",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 4,
+	"message": "The value of the local variable 'reviews' isn't used.\nTry removing the variable or using it.",
+	"source": "dart",
+	"startLineNumber": 282,
+	"startColumn": 13,
+	"endLineNumber": 282,
+	"endColumn": 20,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_controller.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "prefer_final_fields",
+		"target": {
+			"$mid": 1,
+			"path": "/lints/prefer_final_fields",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 2,
+	"message": "The private field _selectedCategoryIds could be 'final'.\nTry making the field 'final'.",
+	"source": "dart",
+	"startLineNumber": 30,
+	"startColumn": 16,
+	"endLineNumber": 30,
+	"endColumn": 41,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/map_controller.dart",
+	"owner": "dartAnalysisLSP",
+	"code": {
+		"value": "prefer_final_fields",
+		"target": {
+			"$mid": 1,
+			"path": "/lints/prefer_final_fields",
+			"scheme": "https",
+			"authority": "dart.dev"
+		}
+	},
+	"severity": 2,
+	"message": "The private field _selectedSpecializationIds could be 'final'.\nTry making the field 'final'.",
+	"source": "dart",
+	"startLineNumber": 31,
+	"startColumn": 16,
+	"endLineNumber": 31,
+	"endColumn": 47,
+	"origin": "extHost1"
+},{
+	"resource": "/c:/Users/Marvin/Desktop/fuel_cost_and_maintenance_app/lib/features/map/presentation/widgets/report_sheet.dart",
+	"owner": "dartAnalysisLSP",
+	"code": "todo",
+	"severity": 2,
+	"message": "TODO: Implement flag sheet",
+	"source": "dart",
+	"startLineNumber": 180,
+	"startColumn": 8,
+	"endLineNumber": 180,
+	"endColumn": 34,
+	"origin": "extHost1"
+}]

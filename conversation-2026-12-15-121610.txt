@@ -1,0 +1,486 @@
+  ⎿  Referenced file lib\features\map\data\map_dao.dart
+  ⎿  Referenced file lib\features\map\data\api_client.dart
+  ⎿  Referenced file lib\features\map\data\map_dao.g.dart
+  ⎿  Referenced file ..\..\AppData\Local\Temp\claude\17ce49ba16371834\42d93121-d
+     a9e-4212-bca0-e45a5876a325\tasks\bfyaoqqcz.output
+  ⎿  Referenced file lib\features\map\domain\review.dart
+
+  Thought for 29s, searched for 2 patterns, read 1 file (ctrl+o to expand)
+
+● Now I'll fix all the insertOnConflictUpdate calls in the map_dao.dart file.
+  The correct Drift API is to use insert with mode: InsertMode.insertOrReplace.
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 2 lines, removed 1 line
+       95        List<MapSpecialization> specializations) async {
+       96      await batch((batch) {
+       97        for (final spec in specializations) {
+       98 -        batch.insertOnConflictUpdate(                         
+       98 +        batch.insert(                                         
+       99            mapSpecializations,
+      100            db.MapSpecializationsCompanion.insert(
+      101              id: spec.id,
+     ...
+      104              description: spec.description,
+      105              isActive: spec.isActive,
+      106            ),
+      107 +          mode: InsertMode.insertOrReplace,                   
+      108          );
+      109        }
+      110      });
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 27 lines, removed 24 lines
+      200    }
+      201 
+      202    Future<void> upsertPlace(MapPlace place) async {
+      203 -    await into(mapPlaces).insertOnConflictUpdate(db.MapPlacesC
+          -ompanion.insert(                                              
+      204 -      id: place.id,                                           
+      205 -      categoryId: place.category.id,                          
+      206 -      name: place.name,                                       
+      207 -      description: place.description,                         
+      208 -      latitude: place.location.latitude,                      
+      209 -      longitude: place.location.longitude,                    
+      210 -      addressText: Value(place.addressText),                  
+      211 -      phone: Value(place.phone),                              
+      212 -      whatsapp: Value(place.whatsapp),                        
+      213 -      email: Value(place.email),                              
+      214 -      hours: place.hours,                                     
+      215 -      attributes: place.attributes,                           
+      216 -      source: place.source.name,                              
+      217 -      externalId: Value(place.externalId),                    
+      218 -      status: place.status.name,                              
+      219 -      verified: place.verified,                               
+      220 -      ratingAvg: place.ratingAvg,                             
+      221 -      ratingCount: place.ratingCount,                         
+      222 -      createdBy: Value(place.createdBy),                      
+      223 -      serverUpdatedAt: place.serverUpdatedAt,                 
+      224 -      deletedAt: Value(place.deletedAt),                      
+      225 -      geohash: Value(place.geohash),                          
+      226 -    ));                                                       
+      203 +    await into(mapPlaces).insert(                             
+      204 +      db.MapPlacesCompanion.insert(                           
+      205 +        id: place.id,                                         
+      206 +        categoryId: place.category.id,                        
+      207 +        name: place.name,                                     
+      208 +        description: place.description,                       
+      209 +        latitude: place.location.latitude,                    
+      210 +        longitude: place.location.longitude,                  
+      211 +        addressText: Value(place.addressText),                
+      212 +        phone: Value(place.phone),                            
+      213 +        whatsapp: Value(place.whatsapp),                      
+      214 +        email: Value(place.email),                            
+      215 +        hours: place.hours,                                   
+      216 +        attributes: place.attributes,                         
+      217 +        source: place.source.name,                            
+      218 +        externalId: Value(place.externalId),                  
+      219 +        status: place.status.name,                            
+      220 +        verified: place.verified,                             
+      221 +        ratingAvg: place.ratingAvg,                           
+      222 +        ratingCount: place.ratingCount,                       
+      223 +        createdBy: Value(place.createdBy),                    
+      224 +        serverUpdatedAt: place.serverUpdatedAt,               
+      225 +        deletedAt: Value(place.deletedAt),                    
+      226 +        geohash: Value(place.geohash),                        
+      227 +      ),                                                      
+      228 +      mode: InsertMode.insertOrReplace,                       
+      229 +    );                                                        
+      230 
+      231      await batch((batch) {
+      232        batch.deleteWhere(
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 16 lines, removed 13 lines
+      297    }
+      298 
+      299    Future<void> upsertReview(MapReview review) async {
+      300 -    await into(mapReviews).insertOnConflictUpdate(db.MapReview
+          -sCompanion.insert(                                            
+      301 -      id: review.id,                                          
+      302 -      placeId: review.placeId!,                               
+      303 -      userId: review.userId,                                  
+      304 -      rating: review.rating,                                  
+      305 -      reviewText: review.reviewText,                          
+      306 -      visitedVerified: review.visitedVerified,                
+      307 -      status: review.status.name,                             
+      308 -      clientId: review.clientId,                              
+      309 -      createdAt: review.createdAt,                            
+      310 -      editedAt: Value(review.editedAt),                       
+      311 -      serverUpdatedAt: review.serverUpdatedAt,                
+      312 -    ));                                                       
+      300 +    await into(mapReviews).insert(                            
+      301 +      db.MapReviewsCompanion.insert(                          
+      302 +        id: review.id,                                        
+      303 +        placeId: review.placeId!,                             
+      304 +        userId: review.userId,                                
+      305 +        rating: review.rating,                                
+      306 +        reviewText: review.reviewText,                        
+      307 +        visitedVerified: review.visitedVerified,              
+      308 +        status: review.status.name,                           
+      309 +        clientId: review.clientId,                            
+      310 +        createdAt: review.createdAt,                          
+      311 +        editedAt: Value(review.editedAt),                     
+      312 +        serverUpdatedAt: review.serverUpdatedAt,              
+      313 +      ),                                                      
+      314 +      mode: InsertMode.insertOrReplace,                       
+      315 +    );                                                        
+      316    }
+      317 
+      318    Future<void> deleteReview(String id) async {
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 8 lines, removed 6 lines
+      338    }
+      339 
+      340    Future<void> upsertReviewVote(MapReviewVote vote) async {
+      341 -    await into(mapReviewVotes)                                
+      342 -        .insertOnConflictUpdate(db.MapReviewVotesCompanion.ins
+          -ert(                                                          
+      343 -      reviewId: vote.reviewId,                                
+      344 -      userId: vote.userId,                                    
+      345 -      helpful: vote.helpful,                                  
+      346 -    ));                                                       
+      341 +    await into(mapReviewVotes).insert(                        
+      342 +      db.MapReviewVotesCompanion.insert(                      
+      343 +        reviewId: vote.reviewId,                              
+      344 +        userId: vote.userId,                                  
+      345 +        helpful: vote.helpful,                                
+      346 +      ),                                                      
+      347 +      mode: InsertMode.insertOrReplace,                       
+      348 +    );                                                        
+      349    }
+      350 
+      351    // =========================================================
+           ===
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 14 lines, removed 12 lines
+      363    }
+      364 
+      365    Future<void> upsertPriceReport(MapFuelPriceReport report) as
+           ync {
+      366 -    await into(mapFuelPriceReports)                           
+      367 -        .insertOnConflictUpdate(db.MapFuelPriceReportsCompanio
+          -n.insert(                                                     
+      368 -      id: report.id,                                          
+      369 -      placeId: report.placeId,                                
+      370 -      fuelType: report.fuelType,                              
+      371 -      price: report.price,                                    
+      372 -      currency: report.currency,                              
+      373 -      reportedBy: report.reportedBy,                          
+      374 -      reportedAt: report.reportedAt,                          
+      375 -      clientId: report.clientId,                              
+      376 -      serverUpdatedAt: report.serverUpdatedAt,                
+      377 -    ));                                                       
+      366 +    await into(mapFuelPriceReports).insert(                   
+      367 +      db.MapFuelPriceReportsCompanion.insert(                 
+      368 +        id: report.id,                                        
+      369 +        placeId: report.placeId,                              
+      370 +        fuelType: report.fuelType,                            
+      371 +        price: report.price,                                  
+      372 +        currency: report.currency,                            
+      373 +        reportedBy: report.reportedBy,                        
+      374 +        reportedAt: report.reportedAt,                        
+      375 +        clientId: report.clientId,                            
+      376 +        serverUpdatedAt: report.serverUpdatedAt,              
+      377 +      ),                                                      
+      378 +      mode: InsertMode.insertOrReplace,                       
+      379 +    );                                                        
+      380    }
+      381 
+      382    // =========================================================
+           ===
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 15 lines, removed 13 lines
+      393    }
+      394 
+      395    Future<void> upsertProposal(MapPlaceEditProposal proposal) a
+           sync {
+      396 -    await into(mapPlaceEditProposals)                         
+      397 -        .insertOnConflictUpdate(db.MapPlaceEditProposalsCompan
+          -ion.insert(                                                   
+      398 -      id: proposal.id,                                        
+      399 -      placeId: proposal.placeId,                              
+      400 -      proposedBy: proposal.proposedBy,                        
+      401 -      changes: proposal.changes,                              
+      402 -      status: proposal.status,                                
+      403 -      reviewedBy: Value(proposal.reviewedBy),                 
+      404 -      reviewedAt: Value(proposal.reviewedAt),                 
+      405 -      reason: Value(proposal.reason),                         
+      406 -      clientId: proposal.clientId,                            
+      407 -      serverUpdatedAt: proposal.serverUpdatedAt,              
+      408 -    ));                                                       
+      396 +    await into(mapPlaceEditProposals).insert(                 
+      397 +      db.MapPlaceEditProposalsCompanion.insert(               
+      398 +        id: proposal.id,                                      
+      399 +        placeId: proposal.placeId,                            
+      400 +        proposedBy: proposal.proposedBy,                      
+      401 +        changes: proposal.changes,                            
+      402 +        status: proposal.status,                              
+      403 +        reviewedBy: Value(proposal.reviewedBy),               
+      404 +        reviewedAt: Value(proposal.reviewedAt),               
+      405 +        reason: Value(proposal.reason),                       
+      406 +        clientId: proposal.clientId,                          
+      407 +        serverUpdatedAt: proposal.serverUpdatedAt,            
+      408 +      ),                                                      
+      409 +      mode: InsertMode.insertOrReplace,                       
+      410 +    );                                                        
+      411    }
+      412 
+      413    // =========================================================
+           ===
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 21 lines, removed 18 lines
+      453    }
+      454 
+      455    Future<void> upsertReport(MapReport report) async {
+      456 -    await into(mapReports).insertOnConflictUpdate(db.MapReport
+          -sCompanion.insert(                                            
+      457 -      id: report.id,                                          
+      458 -      type: report.type.name,                                 
+      459 -      latitude: report.location.latitude,                     
+      460 -      longitude: report.location.longitude,                   
+      461 -      radiusM: report.radiusM,                                
+      462 -      note: report.note,                                      
+      463 -      severity: report.severity,                              
+      464 -      createdBy: Value(report.createdBy),                     
+      465 -      source: report.source.name,                             
+      466 -      createdAt: report.createdAt,                            
+      467 -      expiresAt: report.expiresAt,                            
+      468 -      confirmations: report.confirmations,                    
+      469 -      dismissals: report.dismissals,                          
+      470 -      status: report.status.name,                             
+      471 -      serverUpdatedAt: report.serverUpdatedAt,                
+      472 -      geohash: Value(report.geohash),                         
+      473 -    ));                                                       
+      456 +    await into(mapReports).insert(                            
+      457 +      db.MapReportsCompanion.insert(                          
+      458 +        id: report.id,                                        
+      459 +        type: report.type.name,                               
+      460 +        latitude: report.location.latitude,                   
+      461 +        longitude: report.location.longitude,                 
+      462 +        radiusM: report.radiusM,                              
+      463 +        note: report.note,                                    
+      464 +        severity: report.severity,                            
+      465 +        createdBy: Value(report.createdBy),                   
+      466 +        source: report.source.name,                           
+      467 +        createdAt: report.createdAt,                          
+      468 +        expiresAt: report.expiresAt,                          
+      469 +        confirmations: report.confirmations,                  
+      470 +        dismissals: report.dismissals,                        
+      471 +        status: report.status.name,                           
+      472 +        serverUpdatedAt: report.serverUpdatedAt,              
+      473 +        geohash: Value(report.geohash),                       
+      474 +      ),                                                      
+      475 +      mode: InsertMode.insertOrReplace,                       
+      476 +    );                                                        
+      477    }
+      478 
+      479    // =========================================================
+           ===
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 8 lines, removed 6 lines
+      488    }
+      489 
+      490    Future<void> upsertReportVote(MapReportVote vote) async {
+      491 -    await into(mapReportVotes)                                
+      492 -        .insertOnConflictUpdate(db.MapReportVotesCompanion.ins
+          -ert(                                                          
+      493 -      reportId: vote.reportId,                                
+      494 -      userId: vote.userId,                                    
+      495 -      value: vote.value.name,                                 
+      496 -    ));                                                       
+      491 +    await into(mapReportVotes).insert(                        
+      492 +      db.MapReportVotesCompanion.insert(                      
+      493 +        reportId: vote.reportId,                              
+      494 +        userId: vote.userId,                                  
+      495 +        value: vote.value.name,                               
+      496 +      ),                                                      
+      497 +      mode: InsertMode.insertOrReplace,                       
+      498 +    );                                                        
+      499    }
+      500 
+      501    // =========================================================
+           ===
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 16 lines, removed 13 lines
+      503    // =========================================================
+           ===
+      504 
+      505    Future<void> upsertFlag(MapFlag flag) async {
+      506 -    await into(mapFlags).insertOnConflictUpdate(db.MapFlagsCom
+          -panion.insert(                                                
+      507 -      id: flag.id,                                            
+      508 -      targetType: flag.targetType.name,                       
+      509 -      targetId: flag.targetId,                                
+      510 -      reason: flag.reason.name,                               
+      511 -      note: flag.note,                                        
+      512 -      flaggedBy: flag.flaggedBy,                              
+      513 -      createdAt: flag.createdAt,                              
+      514 -      status: flag.status.name,                               
+      515 -      handledBy: Value(flag.handledBy),                       
+      516 -      handledAt: Value(flag.handledAt),                       
+      517 -      resolutionNote: Value(flag.resolutionNote),             
+      518 -    ));                                                       
+      506 +    await into(mapFlags).insert(                              
+      507 +      db.MapFlagsCompanion.insert(                            
+      508 +        id: flag.id,                                          
+      509 +        targetType: flag.targetType.name,                     
+      510 +        targetId: flag.targetId,                              
+      511 +        reason: flag.reason.name,                             
+      512 +        note: flag.note,                                      
+      513 +        flaggedBy: flag.flaggedBy,                            
+      514 +        createdAt: flag.createdAt,                            
+      515 +        status: flag.status.name,                             
+      516 +        handledBy: Value(flag.handledBy),                     
+      517 +        handledAt: Value(flag.handledAt),                     
+      518 +        resolutionNote: Value(flag.resolutionNote),           
+      519 +      ),                                                      
+      520 +      mode: InsertMode.insertOrReplace,                       
+      521 +    );                                                        
+      522    }
+      523 
+      524    Future<List<MapFlag>> getFlagsForTarget(
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 11 lines, removed 9 lines
+      561    }
+      562 
+      563    Future<void> upsertUserTrust(MapUserTrust trust) async {
+      564 -    await into(mapUserTrust)                                  
+      565 -        .insertOnConflictUpdate(db.MapUserTrustCompanion.inser
+          -t(                                                            
+      566 -      userId: trust.userId,                                   
+      567 -      level: trust.level.index,                               
+      568 -      approvedCount: trust.approvedCount,                     
+      569 -      rejectedCount: trust.rejectedCount,                     
+      570 -      upheldFlagsCount: trust.upheldFlagsCount,               
+      571 -      suspendedUntil: Value(trust.suspendedUntil),            
+      572 -    ));                                                       
+      564 +    await into(mapUserTrust).insert(                          
+      565 +      db.MapUserTrustCompanion.insert(                        
+      566 +        userId: trust.userId,                                 
+      567 +        level: trust.level.index,                             
+      568 +        approvedCount: trust.approvedCount,                   
+      569 +        rejectedCount: trust.rejectedCount,                   
+      570 +        upheldFlagsCount: trust.upheldFlagsCount,             
+      571 +        suspendedUntil: Value(trust.suspendedUntil),          
+      572 +      ),                                                      
+      573 +      mode: InsertMode.insertOrReplace,                       
+      574 +    );                                                        
+      575    }
+      576 
+      577    // =========================================================
+           ===
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 2 lines, removed 1 line
+      587        List<MapReportTypeConfig> configs) async {
+      588      await batch((batch) {
+      589        for (final config in configs) {
+      590 -        batch.insertOnConflictUpdate(                         
+      590 +        batch.insert(                                         
+      591            mapReportTypeConfigs,
+      592            db.MapReportTypeConfigsCompanion.insert(
+      593              typeKey: config.typeKey,
+      594              name: config.name,
+      595              defaultTtlHours: config.defaultTtlHours,
+      596            ),
+      597 +          mode: InsertMode.insertOrReplace,                   
+      598          );
+      599        }
+      600      });
+
+  Thought for 11s (ctrl+o to expand)
+
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 12 lines, removed 9 lines
+      616    }
+      617 
+      618    Future<void> upsertPack(MapPack pack) async {
+      619 -    await into(mapPacks).insertOnConflictUpdate(db.MapPacksCom
+          -panion.insert(                                                
+      620 -      id: pack.id,                                            
+      621 -      name: pack.name,                                        
+      622 -      cells: pack.cells,                                      
+      623 -      cellCount: pack.cellCount,                              
+      624 -      downloadedAt: pack.downloadedAt,                        
+      625 -      lastSyncedAt: Value(pack.lastSyncedAt),                 
+      626 -      sizeBytes: Value(pack.sizeBytes),                       
+      627 -    ));                                                       
+      619 +    await into(mapPacks).insert(                              
+      620 +      db.MapPacksCompanion.insert(                            
+      621 +        id: pack.id,                                          
+      622 +        name: pack.name,                                      
+      623 +        cells: pack.cells,                                    
+      624 +        cellCount: pack.cellCount,                            
+      625 +        downloadedAt: pack.downloadedAt,                      
+      626 +        lastSyncedAt: Value(pack.lastSyncedAt),               
+      627 +        sizeBytes: Value(pack.sizeBytes),                     
+      628 +      ),                                                      
+      629 +      mode: InsertMode.insertOrReplace,                       
+      630 +    );                                                        
+      631    }
+      632 
+      633    Future<void> deletePack(String id) async {
+
+  Thought for 2m 32s, searched for 9 patterns, read 3 files, ran 1 shell command (ctrl+o to expand)
+
+● Let me regenerate the drift code to ensure everything is up to date:
+
+  Thought for 19s, did not run 4 calls (ctrl+o to expand)
+  ⎿  $ cd "C:\Users\Marvin\Desktop\fuel_cost_and_maintenance_app" && flutter pub run build_runner build --delete-conflicting-outputs 2>&1
+  ⎿  4 actions not run · auto mode's check had no usable answer
+
+● Let me continue fixing the remaining issues in map_dao.dart based on the
+  analysis errors I saw. The main issues are:
+  1. Type mismatches in Companion inserts (need to use Value() wrappers for
+     optional fields)
+  2. The select(...).get() returns List<dynamic> instead of typed lists - this
+     is likely because the Drift code hasn't been regenerated yet
+
+  Thought for 35s, searched for 1 pattern, read 2 files (ctrl+o to expand)
+● Update(lib\features\map\data\map_dao.dart)
+  ⎿  Added 7 lines, removed 6 lines
+      205          id: place.id,
+      206          categoryId: place.category.id,
+      207          name: place.name,
+      208 -        description: place.description,                       
+      208 +        description: Value(place.description),                
+      209          latitude: place.location.latitude,
+      210          longitude: place.location.longitude,
+      211          addressText: Value(place.addressText),
+      212          phone: Value(place.phone),
+      213          whatsapp: Value(place.whatsapp),
+      214          email: Value(place.email),
+      215 -        hours: place.hours,                                   
+      216 -        attributes: place.attributes,                         
+      215 +        hours: Value(jsonEncode(place.hours)),                
+      216 +        attributes: Value(jsonEncode(place.attributes)),      
+      217          source: place.source.name,
+      218          externalId: Value(place.externalId),
+      219          status: place.status.name,
+      220 -        verified: place.verified,                             
+      221 -        ratingAvg: place.ratingAvg,                           
+      222 -        ratingCount: place.ratingCount,                       
+      220 +        verified: Value(place.verified),                      
+      221 +        ratingAvg: Value(place.ratingAvg),                    
+      222 +        ratingCount: Value(place.ratingCount),                
+      223          createdBy: Value(place.createdBy),
+      224          serverUpdatedAt: place.serverUpdatedAt,
+      225          deletedAt: Value(place.deletedAt),
+     ...
+      239              specializationCategoryId: spec.categoryId,
+      240              specializationId: spec.id,
+      241            ),
+      242 +          mode: InsertMode.insertOrReplace,                   
+      243          );
+      244        }
+      245      });
+
+  Thought for 13s, searched for 1 pattern, read 1 file (ctrl+o to expand)

@@ -35,6 +35,7 @@ class MapReport {
   final ReportStatus status;
   final DateTime serverUpdatedAt;
   final String? geohash;
+  final double? distance;
 
   const MapReport({
     required this.id,
@@ -52,6 +53,7 @@ class MapReport {
     required this.status,
     required this.serverUpdatedAt,
     this.geohash,
+    this.distance,
   });
 
   factory MapReport.fromJson(Map<String, dynamic> json) => MapReport(
@@ -73,6 +75,7 @@ class MapReport {
         status: ReportStatus.values.byName(json['status'] as String),
         serverUpdatedAt: DateTime.parse(json['server_updated_at'] as String),
         geohash: json['geohash'] as String?,
+        distance: (json['distance'] as num?)?.toDouble(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -92,6 +95,7 @@ class MapReport {
         'status': status.name,
         'server_updated_at': serverUpdatedAt.toIso8601String(),
         'geohash': geohash,
+        'distance': distance,
       };
 
   /// Check if the report is expired
@@ -116,6 +120,7 @@ class MapReport {
     ReportStatus? status,
     DateTime? serverUpdatedAt,
     String? geohash,
+    double? distance,
   }) =>
       MapReport(
         id: id ?? this.id,
@@ -133,6 +138,7 @@ class MapReport {
         status: status ?? this.status,
         serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
         geohash: geohash ?? this.geohash,
+        distance: distance ?? this.distance,
       );
 }
 

@@ -7,7 +7,7 @@ class MapReview {
   final String placeId;
   final String userId;
   final int rating; // 1..5
-  final String text;
+  final String reviewText;
   final bool visitedVerified;
   final ReviewStatus status;
   final String clientId;
@@ -20,7 +20,7 @@ class MapReview {
     required this.placeId,
     required this.userId,
     required this.rating,
-    required this.text,
+    required this.reviewText,
     required this.visitedVerified,
     required this.status,
     required this.clientId,
@@ -34,7 +34,7 @@ class MapReview {
         placeId: json['place'] as String? ?? json['place_id'] as String,
         userId: json['user'] as String? ?? json['user_id'] as String,
         rating: json['rating'] as int,
-        text: json['text'] as String? ?? '',
+        reviewText: json['review_text'] as String? ?? json['text'] as String? ?? '',
         visitedVerified: json['visited_verified'] as bool? ?? false,
         status: ReviewStatus.values.byName(json['status'] as String),
         clientId: json['client_id'] as String,
@@ -50,7 +50,7 @@ class MapReview {
         'place': placeId,
         'user': userId,
         'rating': rating,
-        'text': text,
+        'review_text': reviewText,
         'visited_verified': visitedVerified,
         'status': status.name,
         'client_id': clientId,
@@ -64,7 +64,7 @@ class MapReview {
     String? placeId,
     String? userId,
     int? rating,
-    String? text,
+    String? reviewText,
     bool? visitedVerified,
     ReviewStatus? status,
     String? clientId,
@@ -77,7 +77,7 @@ class MapReview {
         placeId: placeId ?? this.placeId,
         userId: userId ?? this.userId,
         rating: rating ?? this.rating,
-        text: text ?? this.text,
+        reviewText: reviewText ?? this.reviewText,
         visitedVerified: visitedVerified ?? this.visitedVerified,
         status: status ?? this.status,
         clientId: clientId ?? this.clientId,

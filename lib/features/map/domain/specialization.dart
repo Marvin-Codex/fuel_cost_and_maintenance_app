@@ -222,6 +222,25 @@ class MapPack {
         'last_synced_at': lastSyncedAt?.toIso8601String(),
         'size_bytes': sizeBytes,
       };
+
+  MapPack copyWith({
+    String? id,
+    String? name,
+    List<String>? cells,
+    int? cellCount,
+    DateTime? downloadedAt,
+    DateTime? lastSyncedAt,
+    double? sizeBytes,
+  }) =>
+      MapPack(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        cells: cells ?? this.cells,
+        cellCount: cellCount ?? this.cellCount,
+        downloadedAt: downloadedAt ?? this.downloadedAt,
+        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+        sizeBytes: sizeBytes ?? this.sizeBytes,
+      );
 }
 
 /// Outbox record type enum

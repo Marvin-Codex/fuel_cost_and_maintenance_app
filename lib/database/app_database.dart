@@ -198,7 +198,7 @@ class MapReviews extends Table {
       text().withLength(min: 1, max: 100).references(MapPlaces, #id)();
   TextColumn get userId => text().withLength(min: 1, max: 100)();
   IntColumn get rating => integer()(); // 1..5
-  TextColumn get text => text().withLength(min: 0, max: 1500).withDefault(const Constant(''))();
+  TextColumn get reviewText => text().withLength(min: 0, max: 1500).withDefault(const Constant(''))();
   BoolColumn get visitedVerified => boolean().withDefault(const Constant(false))();
   TextColumn get status => text().withLength(min: 1, max: 20)(); // published, pending, hidden
   TextColumn get clientId => text().withLength(min: 1, max: 64)();
