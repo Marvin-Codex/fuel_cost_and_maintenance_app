@@ -48,6 +48,18 @@ the date, the component touched, the files involved, and how it was verified.
 - **ProposeEditSheet** — Connected to `MapController.proposePlaceEdit()`
 - **MapController** — Added read-path exposure for reviews and price reports:
   - `loadReviewsForPlace(placeId)` — fetch reviews with filtering/pagination
+  - `loadPriceReportsForPlace(placeId)` — fetch fuel price reports
+
+### Fixed — Map Navigation Access (2026-12-16)
+
+- **Map Navigation** — Added MapPage to bottom navigation bar as a main tab:
+  - Added `package:provider/provider.dart` import to `lib/main.dart`
+  - Added imports for `MapDao`, `MapApiClient` from map feature modules
+  - Created proper dependency injection chain: `MapDao(_appDatabase)` → `MapApiClient` → `MapRepository` → `MapPage`
+  - Added Map tab to bottom navigation with `pageIndex: 5`, using `map_rounded` icon
+  - Navigation order: Overview (0), Vehicles (1), Map (2), More (center), Fuel (3), Service (4)
+- **Flutter Analysis** — All errors resolved, zero issues found in `lib/main.dart`
+- **Verification** — Ran `flutter analyze lib/main.dart`, passed with no issues
   - `getReviewHelpfulCount(reviewId)` — get helpful vote count
   - `hasUserVotedReviewHelpful(reviewId, userId)` — check user vote status
   - `voteReviewHelpful(reviewId, helpful)` — submit helpful vote
