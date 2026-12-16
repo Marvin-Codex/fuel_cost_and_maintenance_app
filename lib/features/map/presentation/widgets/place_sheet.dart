@@ -1,29 +1,22 @@
 import 'package:flutter/material.dart';
 import '../../domain/place.dart';
-import '../../domain/review.dart';
-import '../../domain/specialization.dart';
 
 /// Bottom sheet for place details
 class PlaceSheet extends StatelessWidget {
   const PlaceSheet({
     super.key,
     required this.place,
-    required this.onClose,
     required this.onCreateReview,
-    required this.onUpdateReview,
+    required this.onAddFuelPrice,
     required this.onProposeEdit,
-    required this.onReportPrice,
     required this.onFlag,
   });
 
   final MapPlace place;
-  final VoidCallback onClose;
-  final Future<void> Function(MapReview) onCreateReview;
-  final Future<void> Function(MapReview) onUpdateReview;
-  final Future<void> Function(Map<String, dynamic>, String) onProposeEdit;
-  final Future<void> Function(MapFuelPriceReport) onReportPrice;
-  final Future<void> Function(FlagTargetType, String, FlagReason, String?)
-      onFlag;
+  final VoidCallback onCreateReview;
+  final VoidCallback onAddFuelPrice;
+  final VoidCallback onProposeEdit;
+  final VoidCallback onFlag;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +90,7 @@ class PlaceSheet extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      onPressed: onClose,
+                      onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
                     ),
                   ],
@@ -219,28 +212,28 @@ class PlaceSheet extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.rate_review),
                       title: const Text('Write a Review'),
-                      onTap: () => _showReviewSheet(context),
+                      onTap: onCreateReview,
                       contentPadding: EdgeInsets.zero,
                     ),
                     // Report fuel price
                     ListTile(
                       leading: const Icon(Icons.local_gas_station),
                       title: const Text('Report Fuel Price'),
-                      onTap: () => _showFuelPriceSheet(context),
+                      onTap: onAddFuelPrice,
                       contentPadding: EdgeInsets.zero,
                     ),
                     // Propose edit
                     ListTile(
                       leading: const Icon(Icons.edit),
                       title: const Text('Suggest Edit'),
-                      onTap: () => _showProposeEditSheet(context),
+                      onTap: onProposeEdit,
                       contentPadding: EdgeInsets.zero,
                     ),
                     // Flag
                     ListTile(
                       leading: const Icon(Icons.flag),
                       title: const Text('Report Issue'),
-                      onTap: () => _showFlagSheet(context),
+                      onTap: onFlag,
                       contentPadding: EdgeInsets.zero,
                     ),
                   ],
@@ -250,34 +243,6 @@ class PlaceSheet extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  void _showReviewSheet(BuildContext context) {
-    // TODO: Implement review sheet
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Review sheet coming soon')),
-    );
-  }
-
-  void _showFuelPriceSheet(BuildContext context) {
-    // TODO: Implement fuel price sheet
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fuel price sheet coming soon')),
-    );
-  }
-
-  void _showProposeEditSheet(BuildContext context) {
-    // TODO: Implement propose edit sheet
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Propose edit sheet coming soon')),
-    );
-  }
-
-  void _showFlagSheet(BuildContext context) {
-    // TODO: Implement flag sheet
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Flag sheet coming soon')),
     );
   }
 

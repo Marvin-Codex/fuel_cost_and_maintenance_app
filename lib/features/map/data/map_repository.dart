@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import '../domain/place.dart';
 import '../domain/review.dart';
 import '../domain/report.dart';
+import '../domain/fuel_price.dart' as fuel_price;
 import '../domain/specialization.dart';
 import 'map_dao.dart';
 import 'api_client.dart';
@@ -272,7 +273,7 @@ class MapRepository {
   // FUEL PRICES
   // ============================================================
 
-  Future<List<MapFuelPriceReport>> getPriceReportsForPlace(
+  Future<List<fuel_price.MapFuelPriceReport>> getPriceReportsForPlace(
       String placeId) async {
     final local = await _dao.getPriceReportsForPlace(placeId);
     if (local.isNotEmpty) return local;
@@ -288,7 +289,7 @@ class MapRepository {
     }
   }
 
-  Future<MapFuelPriceReport> reportFuelPrice(MapFuelPriceReport report) async {
+  Future<fuel_price.MapFuelPriceReport> reportFuelPrice(fuel_price.MapFuelPriceReport report) async {
     await _dao.insertOutbox(MapOutboxRecord(
       type: OutboxType.priceReport,
       payload: report.toJson(),
@@ -466,6 +467,16 @@ class MapRepository {
       await _dao.upsertReport(report);
     }
 
+    // Create pack record - estimate size from serialized row counts
+    final sizeBytes = places.fold<int>(
+          0,
+          (sum, p) => sum + p.toJson().toString().length,
+        ) +
+        reports.fold<int>(
+          0,
+          (sum, r) => sum + r.toJson().toString().length,
+        );
+
     // Create pack record
     final pack = MapPack(
       id: packId,
@@ -473,7 +484,7 @@ class MapRepository {
       cells: cells,
       cellCount: cells.length,
       downloadedAt: DateTime.now(),
-      sizeBytes: 0, // TODO: calculate
+      sizeBytes: sizeBytes.toDouble(),
     );
 
     await _dao.upsertPack(pack);
@@ -548,7 +559,8 @@ class MapRepository {
         await _api.updateReview(MapReview.fromJson(record.payload));
         break;
       case OutboxType.priceReport:
-        await _api.reportFuelPrice(MapFuelPriceReport.fromJson(record.payload));
+        await _api.reportFuelPrice(
+            fuel_price.MapFuelPriceReport.fromJson(record.payload));
         break;
       case OutboxType.reportCreate:
         await _api.createReport(MapReport.fromJson(record.payload));

@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../domain/place.dart';
 import '../domain/review.dart';
 import '../domain/report.dart';
+import '../domain/fuel_price.dart' as fuel_price;
 import '../domain/specialization.dart';
 
 /// API client for community map endpoints
@@ -248,16 +249,16 @@ class MapApiClient {
   // FUEL PRICES
   // ============================================================
 
-  Future<List<MapFuelPriceReport>> getPriceReportsForPlace(String placeId) async {
+  Future<List<fuel_price.MapFuelPriceReport>> getPriceReportsForPlace(String placeId) async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/v1/map/places/$placeId/prices/'),
       headers: await _headers(),
     );
     return _handleResponse(response, (data) =>
-        _parseList(data, (json) => MapFuelPriceReport.fromJson(json as Map<String, dynamic>)));
+        _parseList(data, (json) => fuel_price.MapFuelPriceReport.fromJson(json as Map<String, dynamic>)));
   }
 
-  Future<MapFuelPriceReport> reportFuelPrice(MapFuelPriceReport report) async {
+  Future<fuel_price.MapFuelPriceReport> reportFuelPrice(fuel_price.MapFuelPriceReport report) async {
     final body = jsonEncode({
       'place': report.placeId,
       'fuel_type': report.fuelType,
@@ -272,7 +273,7 @@ class MapApiClient {
       body: body,
     );
     return _handleResponse(response, (data) =>
-        MapFuelPriceReport.fromJson(data as Map<String, dynamic>));
+        fuel_price.MapFuelPriceReport.fromJson(data as Map<String, dynamic>));
   }
 
   // ============================================================

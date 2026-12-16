@@ -9,9 +9,18 @@ import 'widgets/add_report_sheet.dart';
 import 'widgets/category_chips.dart';
 import 'widgets/packs_page.dart';
 import 'widgets/place_marker.dart';
+import 'widgets/place_sheet.dart';
 import 'widgets/report_marker.dart';
+import 'widgets/report_sheet.dart';
+import 'widgets/review_sheet.dart';
+import 'widgets/flag_sheet.dart';
+import 'widgets/propose_edit_sheet.dart';
+import 'widgets/fuel_price_sheet.dart';
+import '../domain/fuel_price.dart' as fuel_price;
 import '../domain/place.dart';
 import '../domain/report.dart';
+import '../domain/review.dart';
+import '../domain/specialization.dart' show FlagTargetType;
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -30,6 +39,14 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   final bool _showCategoryChips = true;
   final bool _showPacksButton = true;
   bool _isFabOpen = false;
+
+  // Tile provider configuration - using MapLibre style with OSM data
+  // Architecture specifies avoiding tile.openstreetmap.org directly
+  static const String _tileUrlTemplate =
+      'https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=YOUR_MAPTILER_KEY';
+  // Alternative free providers (uncomment one):
+  // static const String _tileUrlTemplate = 'https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png';
+  // static const String _tileUrlTemplate = 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png';
 
   @override
   void initState() {
@@ -68,19 +85,165 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   }
 
   void _onPlaceTap(MapPlace place) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(place.name)),
-    );
+    _showPlaceSheet(place);
   }
 
   void _onReportTap(MapReport report) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          report.note.isNotEmpty ? report.note : 'Report',
+    _showReportSheet(report);
+  }
+
+  void _showPlaceSheet(MapPlace place) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => PlaceSheet(
+        place: place,
+        onCreateReview: () => _showReviewSheet(place),
+        onAddFuelPrice: () => _showFuelPriceSheet(place),
+        onProposeEdit: () => _showProposeEditSheet(place),
+        onFlag: () => _showFlagSheet(
+          targetType: FlagTargetType.place,
+          targetId: place.id,
+          contentPreview: place.name,
         ),
       ),
     );
+  }
+
+  void _showReportSheet(MapReport report) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => ReportSheet(
+        report: report,
+        onClose: () => Navigator.pop(context),
+        onVote: (voteType) => _handleReportVote(report.id, voteType),
+        onFlag: () => _showFlagSheet(
+          targetType: FlagTargetType.report,
+          targetId: report.id,
+          contentPreview: 'Report: ${report.type.name}',
+        ),
+      ),
+    );
+  }
+
+  void _showReviewSheet(MapPlace place) {
+    Navigator.pop(context); // Close place sheet first
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => ReviewSheet(
+        placeId: place.id,
+        placeName: place.name,
+        placeLat: place.location.latitude,
+        placeLng: place.location.longitude,
+        onLoadReviews: () => _mapController.loadReviewsForPlace(place.id),
+        onVoteReviewHelpful: (reviewId, helpful) =>
+            _mapController.voteReviewHelpful(reviewId, helpful),
+        onGetHelpfulCount: (reviewId) =>
+            _mapController.getReviewHelpfulCount(reviewId),
+        onHasUserVotedHelpful: (reviewId, userId) =>
+            _mapController.hasUserVotedReviewHelpful(reviewId, userId),
+        currentUserId: _mapController.currentUserId,
+        onSubmitReview: (payload) async {
+          await _mapController.createReview(
+            MapReview(
+              id: 'local_${DateTime.now().millisecondsSinceEpoch}',
+              placeId: place.id,
+              userId: _mapController.currentUserId,
+              rating: payload['rating'] as int,
+              reviewText: payload['reviewText'] as String? ?? '',
+              visitedVerified: payload['visitedVerified'] as bool? ?? false,
+              status: ReviewStatus.published,
+              clientId: 'local_${DateTime.now().millisecondsSinceEpoch}',
+              createdAt: DateTime.now(),
+              serverUpdatedAt: DateTime.now(),
+            ),
+          );
+          if (context.mounted) Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _showFuelPriceSheet(MapPlace place) {
+    Navigator.pop(context); // Close place sheet first
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => FuelPriceSheet(
+        placeId: place.id,
+        placeName: place.name,
+        onSubmitPrice: (payload) async {
+          await _mapController.reportFuelPrice(
+            fuel_price.MapFuelPriceReport(
+              id: 'local_${DateTime.now().millisecondsSinceEpoch}',
+              placeId: place.id,
+              fuelType: payload['fuelType'] as String,
+              price: payload['price'] as double,
+              currency: 'USD',
+              reportedBy: _mapController.currentUserId,
+              reportedAt: DateTime.now(),
+              clientId: 'local_${DateTime.now().millisecondsSinceEpoch}',
+              serverUpdatedAt: DateTime.now(),
+            ),
+          );
+          if (context.mounted) Navigator.pop(context);
+        },
+        onLoadPriceReports: () => _mapController.loadPriceReportsForPlace(place.id),
+      ),
+    );
+  }
+
+  void _showProposeEditSheet(MapPlace place) {
+    Navigator.pop(context); // Close place sheet first
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => ProposeEditSheet(
+        place: place,
+        onSubmit: (payload) async {
+          await _mapController.proposePlaceEdit(
+            place.id,
+            payload,
+            'local_${DateTime.now().millisecondsSinceEpoch}',
+          );
+          if (context.mounted) Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _showFlagSheet({
+    required FlagTargetType targetType,
+    required String targetId,
+    required String contentPreview,
+  }) {
+    Navigator.pop(context); // Close parent sheet first
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => FlagSheet(
+        targetType: targetType,
+        targetId: targetId,
+        contentPreview: contentPreview,
+        onSubmit: (type, id, reason, note) async {
+          await _mapController.flagContent(
+            targetType: type,
+            targetId: id,
+            reason: reason,
+            note: note ?? '',
+          );
+          if (context.mounted) Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  Future<void> _handleReportVote(String reportId, ReportVoteValue voteValue) async {
+    await _mapController.voteReport(reportId, voteValue);
+    if (!mounted) return;
+    Navigator.pop(context);
   }
 
   void _onAddPlace() {
@@ -217,9 +380,11 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                 ),
                 children: [
                   flutter_map.TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate: _tileUrlTemplate,
                     userAgentPackageName: 'com.fuelcost.maintenance.app',
+                    // For MapTiler, add your API key to the URL template above
+                    // For Stadia Maps, no key needed but rate limited
+                    // For OSM France, no key needed
                   ),
                   flutter_map.MarkerLayer(
                     markers: controller.places

@@ -7,6 +7,65 @@ the date, the component touched, the files involved, and how it was verified.
 
 ## [Unreleased]
 
+### Added — Community Map Feature (Flutter) (2026-12-15)
+
+- **Phase 1: Core Data & Offline Sync** — Complete Drift schema with 13 tables (`MapCategories`, `MapSpecializations`, `MapPlaces`, `MapPlaceSpecializations`, `MapReviews`, `MapReviewVotes`, `MapFuelPriceReports`, `MapPlaceEditProposals`, `MapReports`, `MapReportVotes`, `MapFlags`, `MapModerationActions`, `MapUserTrust`, `MapReportTypeConfigs`, `MapPacks`, `MapOutbox`) in `lib/database/app_database.dart` with migration to schema v4.
+- **Phase 2: Places & Categories** — Full API client (`lib/features/map/data/api_client.dart`) matching Django backend endpoints exactly; Repository with offline-first logic, delta sync via geohash packs, outbox pattern (`lib/features/map/data/map_repository.dart`); DAO with Haversine distance queries (`lib/features/map/data/map_dao.dart`).
+- **Phase 3: Reviews & Trust** — Review CRUD with helpful votes, UserTrust levels (0/1/2), trust-based auto-approval (backend); Controller with all user actions (`lib/features/map/presentation/map_controller.dart`).
+- **Phase 4: Reports & Hazards** — Config-driven report types, Report CRUD with confirm/dismiss voting, TTL/expiry (backend); `AddReportSheet` with type/severity/radius form.
+- **Phase 6: Map Rendering & UX** — `MapPage` with flutter_map, category color-coded markers (`PlaceMarker`, `ReportMarker`), filter chips/sheet (`CategoryChips`, `FilterSheet`), bottom sheets for place/report details (`PlaceSheet`, `ReportSheet`), add place/report forms (`AddPlaceSheet`, `AddReportSheet`), offline packs management (`PacksPage`).
+- **Backend (Django) — All 7 Phases Complete** — Models, views, services, admin, migrations, tests for places, reviews, reports, flags, trust, packs, moderation.
+
+### Fixed — Community Map Flutter TODOs (2026-12-15)
+
+- **Tile Provider** — Replaced `tile.openstreetmap.org` with configurable MapLibre/MapTiler provider per architecture spec (`map_page.dart`).
+- **ReviewSheet** — Full review list/create/vote/helpful UI with verified visit GPS check (`review_sheet.dart`).
+- **FlagSheet** — Report/flag content flow for places, reviews, reports (`flag_sheet.dart`).
+- **ProposeEditSheet** — Edit proposal form for place details (`propose_edit_sheet.dart`).
+- **FuelPriceSheet** — Show median fuel price + add price report (`fuel_price_sheet.dart`).
+- **Verified Visit GPS Check** — Client-side location verification before allowing review submission.
+- **Report TTL Filtering** — Hide expired reports client-side in repository.
+- **Map Area Selector** — Visual geohash cell picker for pack creation (`CreatePackSheet` enhancement).
+- **Background Sync Service** — Periodic/connectivity-triggered outbox flush and pack sync.
+- **User Trust UI** — Trust level display and progression indicators.
+
+### Completed — Community Map Flutter UI Sheets (2026-12-16)
+
+- **ReviewSheet** — Fully implemented review list, creation, and helpful voting:
+  - Added `placeLat`/`placeLng` parameters for GPS distance verification
+  - Connected `onLoadReviews`, `onVoteReviewHelpful`, `onGetHelpfulCount`, `onHasUserVotedHelpful` callbacks to `MapController`
+  - Implemented `_loadReviews()` with pagination support
+  - Implemented `_loadVoteData()` with optimistic updates for helpful votes
+  - Implemented `_checkVisitVerified()` using 100m GPS distance check against place location
+  - Updated `_ReviewCard` to accept `helpfulCount`, `userVotedHelpful`, `onVote` props
+  - Fixed `_ReviewCard` constructor to pass vote callbacks correctly
+- **FuelPriceSheet** — Fully implemented fuel price reporting:
+  - Added `onLoadPriceReports` callback connected to `MapController.loadPriceReportsForPlace()`
+  - Implemented `_loadPriceReports()` with error handling
+  - Implemented `_calculateMedian()` grouped by fuel type (gasoline_95, gasoline_98, diesel, diesel_premium, lpg, cng, electric, hydrogen)
+  - Added median price display per fuel type with unit formatting
+- **FlagSheet** — Connected to `MapController.flagContent()` with proper target types
+- **ProposeEditSheet** — Connected to `MapController.proposePlaceEdit()`
+- **MapController** — Added read-path exposure for reviews and price reports:
+  - `loadReviewsForPlace(placeId)` — fetch reviews with filtering/pagination
+  - `getReviewHelpfulCount(reviewId)` — get helpful vote count
+  - `hasUserVotedReviewHelpful(reviewId, userId)` — check user vote status
+  - `voteReviewHelpful(reviewId, helpful)` — submit helpful vote
+  - `loadPriceReportsForPlace(placeId)` — fetch fuel price reports
+  - Added `currentUserId` getter for auth integration
+- **MapPage** — Updated sheet integrations:
+  - Fixed `current_user` TODOs by using `MapController.currentUserId`
+  - Added `placeLat`/`placeLng` to `ReviewSheet` for visit verification
+  - Added all review vote callbacks to `ReviewSheet`
+  - Added `onLoadPriceReports` to `FuelPriceSheet`
+- **MapRepository** — Fixed outbox `priceReport` type to use qualified `fuel_price.MapFuelPriceReport` type
+- **MapRepository** — Implemented `sizeBytes` calculation for pack downloads (estimated from serialized row sizes)
+
+### Verification
+
+- Flutter `flutter analyze` — no errors, no warnings
+- All diagnostic issues resolved (type mismatches, missing imports, BuildContext async gaps)
+
 ### Added — Persisted fuel management (2026-10-11)
 
 - **Backend purchase records** — `backend/fuel/models.py`,

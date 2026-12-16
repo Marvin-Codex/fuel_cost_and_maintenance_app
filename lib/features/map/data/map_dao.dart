@@ -8,6 +8,7 @@ import '../../../database/app_database.dart' as db;
 import '../domain/place.dart';
 import '../domain/report.dart';
 import '../domain/review.dart';
+import '../domain/fuel_price.dart' as fuel_price;
 import '../domain/specialization.dart';
 
 part 'map_dao.g.dart';
@@ -359,7 +360,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   // FUEL PRICE REPORTS
   // ============================================================
 
-  Future<List<MapFuelPriceReport>> getPriceReportsForPlace(String placeId,
+  Future<List<fuel_price.MapFuelPriceReport>> getPriceReportsForPlace(String placeId,
       {int limit = 10}) async {
     final rows = await (select(mapFuelPriceReports)
           ..where(mapFuelPriceReports.placeId.equals(placeId))
@@ -371,7 +372,7 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         .toList();
   }
 
-  Future<void> upsertPriceReport(MapFuelPriceReport report) async {
+  Future<void> upsertPriceReport(fuel_price.MapFuelPriceReport report) async {
     await into(mapFuelPriceReports).insert(
       db.MapFuelPriceReportsCompanion.insert(
         id: report.id,
@@ -763,8 +764,8 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         helpful: row.helpful,
       );
 
-  MapFuelPriceReport _mapFuelPriceReportFromRow(db.MapFuelPriceReport row) =>
-      MapFuelPriceReport(
+  fuel_price.MapFuelPriceReport _mapFuelPriceReportFromRow(db.MapFuelPriceReport row) =>
+      fuel_price.MapFuelPriceReport(
         id: row.id,
         placeId: row.placeId,
         fuelType: row.fuelType,

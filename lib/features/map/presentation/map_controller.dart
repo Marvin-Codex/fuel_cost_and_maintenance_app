@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import '../domain/place.dart';
 import '../domain/review.dart';
 import '../domain/report.dart';
+import '../domain/fuel_price.dart' as fuel_price;
 import '../domain/specialization.dart';
 import '../data/map_repository.dart';
 
@@ -77,6 +78,8 @@ class MapController extends ChangeNotifier {
   bool get showCategories => _showCategories;
 
   List<MapPack> get packs => _packs;
+
+  String get currentUserId => _currentUserId;
 
   // ============================================================
   // INITIALIZATION
@@ -295,7 +298,35 @@ class MapController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<MapFuelPriceReport> reportFuelPrice(MapFuelPriceReport report) async {
+  Future<List<MapReview>> loadReviewsForPlace(
+      String placeId, {
+        ReviewStatus? status,
+        int limit = 20,
+        int offset = 0,
+        bool forceRefresh = false,
+      }) async {
+    return await _repository.getReviewsForPlace(
+      placeId,
+      status: status,
+      limit: limit,
+      offset: offset,
+      forceRefresh: forceRefresh,
+    );
+  }
+
+  Future<int> getReviewHelpfulCount(String reviewId) async {
+    return await _repository.getHelpfulCount(reviewId);
+  }
+
+  Future<bool> hasUserVotedReviewHelpful(String reviewId, String userId) async {
+    return await _repository.hasUserVotedHelpful(reviewId, userId);
+  }
+
+  Future<List<fuel_price.MapFuelPriceReport>> loadPriceReportsForPlace(String placeId) async {
+    return await _repository.getPriceReportsForPlace(placeId);
+  }
+
+  Future<fuel_price.MapFuelPriceReport> reportFuelPrice(fuel_price.MapFuelPriceReport report) async {
     return await _repository.reportFuelPrice(report);
   }
 

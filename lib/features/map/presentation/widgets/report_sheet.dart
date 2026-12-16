@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../domain/report.dart';
-import '../../domain/specialization.dart';
 
 /// Bottom sheet for report details
 class ReportSheet extends StatelessWidget {
@@ -15,7 +14,7 @@ class ReportSheet extends StatelessWidget {
   final MapReport report;
   final VoidCallback onClose;
   final Future<void> Function(ReportVoteValue) onVote;
-  final Future<void> Function(FlagTargetType, String, FlagReason, String?) onFlag;
+  final VoidCallback onFlag;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +162,7 @@ class ReportSheet extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.flag),
                       title: const Text('Report Issue'),
-                      onTap: () => _showFlagSheet(context),
+                      onTap: onFlag,
                       contentPadding: EdgeInsets.zero,
                     ),
                   ],
@@ -173,13 +172,6 @@ class ReportSheet extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  void _showFlagSheet(BuildContext context) {
-    // TODO: Implement flag sheet
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Flag sheet coming soon')),
     );
   }
 
