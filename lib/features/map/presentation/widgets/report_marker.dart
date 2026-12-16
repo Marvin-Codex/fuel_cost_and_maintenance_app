@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' as flutter_map;
 import '../../domain/report.dart';
 
-flutter_map.Marker buildReportMarker({
+/// Builds the child widget for a report marker
+Widget buildReportMarkerChild({
   required MapReport report,
   required VoidCallback onTap,
 }) {
@@ -48,32 +48,27 @@ flutter_map.Marker buildReportMarker({
     }
   }
 
-  return flutter_map.Marker(
-    point: report.location,
-    width: 36,
-    height: 36,
-    child: GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-          color: getReportColor(report.type),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Center(
-          child: Icon(
-            getReportIcon(report.type),
-            color: Colors.white,
-            size: 16,
+  return GestureDetector(
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: getReportColor(report.type),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.3),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
           ),
+        ],
+      ),
+      child: Center(
+        child: Icon(
+          getReportIcon(report.type),
+          color: Colors.white,
+          size: 16,
         ),
       ),
     ),

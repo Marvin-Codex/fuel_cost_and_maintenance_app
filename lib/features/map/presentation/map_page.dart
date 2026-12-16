@@ -3,7 +3,7 @@ import 'package:flutter_map/flutter_map.dart' as flutter_map;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
-import 'map_controller.dart' as presentation_map_controller;
+import 'map_controller.dart';
 import 'widgets/add_place_sheet.dart';
 import 'widgets/add_report_sheet.dart';
 import 'widgets/category_chips.dart';
@@ -30,7 +30,7 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
-  late final presentation_map_controller.MapController _mapController;
+  late final MapViewController _mapController;
   late final flutter_map.MapController _flutterMapController;
   late final AnimationController _fabAnimationController;
   late final Animation<double> _fabAnimation;
@@ -51,7 +51,7 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _mapController = context.read<presentation_map_controller.MapController>();
+    _mapController = context.read<MapViewController>();
     _flutterMapController = flutter_map.MapController();
     _fabAnimationController = AnimationController(
       duration: const Duration(milliseconds: 250),
@@ -249,7 +249,7 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   void _onAddPlace() {
     _toggleFab();
     final controller =
-        context.read<presentation_map_controller.MapController>();
+        context.read<MapViewController>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -304,7 +304,7 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
   void _onAddReport() {
     _toggleFab();
     final controller =
-        context.read<presentation_map_controller.MapController>();
+        context.read<MapViewController>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -359,7 +359,7 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<presentation_map_controller.MapController>(
+    return Consumer<MapViewController>(
       builder: (context, controller, child) {
         return Scaffold(
           body: Stack(
@@ -388,17 +388,27 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                   ),
                   flutter_map.MarkerLayer(
                     markers: controller.places
-                        .map((place) => buildPlaceMarker(
-                              place: place,
-                              onTap: () => _onPlaceTap(place),
+                        .map((place) => flutter_map.Marker(
+                              point: place.location,
+                              width: 40,
+                              height: 40,
+                              child: buildPlaceMarkerChild(
+                                place: place,
+                                onTap: () => _onPlaceTap(place),
+                              ),
                             ))
                         .toList(),
                   ),
                   flutter_map.MarkerLayer(
                     markers: controller.reports
-                        .map((report) => buildReportMarker(
-                              report: report,
-                              onTap: () => _onReportTap(report),
+                        .map((report) => flutter_map.Marker(
+                              point: report.location,
+                              width: 36,
+                              height: 36,
+                              child: buildReportMarkerChild(
+                                report: report,
+                                onTap: () => _onReportTap(report),
+                              ),
                             ))
                         .toList(),
                   ),
@@ -482,7 +492,7 @@ class _MapPageViewState extends State<MapPage> with TickerProviderStateMixin {
                 ),
               ),
               if (controller.state ==
-                  presentation_map_controller.MapViewState.loading)
+                  MapViewState.loading)
                 const Center(child: CircularProgressIndicator()),
               if (controller.errorMessage != null)
                 Positioned(

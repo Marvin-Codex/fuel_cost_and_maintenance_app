@@ -30,6 +30,21 @@ PERMISSIONS.update(
         "workspace.manage": ("Workspace", "Rename and configure the workspace"),
         "billing.manage": ("Workspace", "See and change the package / billing"),
         "audit.view": ("Workspace", "View the activity log"),
+        # Community Map / Places permissions
+        "places.view": ("Places", "View places on the community map"),
+        "places.add": ("Places", "Add new places to the community map"),
+        "places.edit": ("Places", "Edit existing places"),
+        "places.delete": ("Places", "Delete places"),
+        "places.review.add": ("Places", "Write reviews for places"),
+        "places.review.edit": ("Places", "Edit own reviews"),
+        "places.review.delete": ("Places", "Delete reviews"),
+        "places.review.vote": ("Places", "Vote on review helpfulness"),
+        "places.price.add": ("Places", "Report fuel prices"),
+        "places.flag.add": ("Places", "Flag content for moderation"),
+        "places.flag.vote": ("Places", "Vote on flags"),
+        "places.proposal.add": ("Places", "Suggest edits to places"),
+        "places.proposal.moderate": ("Places", "Moderate place edit proposals"),
+        "places.flag.moderate": ("Places", "Moderate flags"),
     }
 )
 

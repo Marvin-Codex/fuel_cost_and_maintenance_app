@@ -3,7 +3,7 @@
 part of 'map_dao.dart';
 
 // ignore_for_file: type=lint
-mixin _$MapDaoMixin on DatabaseAccessor<db.AppDatabase> {
+mixin _$MapDaoMixin on DatabaseAccessor<AppDatabase> {
   $MapCategoriesTable get mapCategories => attachedDatabase.mapCategories;
   $MapSpecializationsTable get mapSpecializations =>
       attachedDatabase.mapSpecializations;

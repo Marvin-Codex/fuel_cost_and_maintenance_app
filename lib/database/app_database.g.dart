@@ -3328,7 +3328,7 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueData> {
 }
 
 class $MapCategoriesTable extends MapCategories
-    with TableInfo<$MapCategoriesTable, MapCategory> {
+    with TableInfo<$MapCategoriesTable, MapCategoryRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -3400,7 +3400,7 @@ class $MapCategoriesTable extends MapCategories
   String get actualTableName => $name;
   static const String $name = 'map_categories';
   @override
-  VerificationContext validateIntegrity(Insertable<MapCategory> instance,
+  VerificationContext validateIntegrity(Insertable<MapCategoryRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -3447,9 +3447,9 @@ class $MapCategoriesTable extends MapCategories
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapCategory map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapCategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapCategory(
+    return MapCategoryRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       name: attachedDatabase.typeMapping
@@ -3473,7 +3473,7 @@ class $MapCategoriesTable extends MapCategories
   }
 }
 
-class MapCategory extends DataClass implements Insertable<MapCategory> {
+class MapCategoryRow extends DataClass implements Insertable<MapCategoryRow> {
   final String id;
   final String name;
   final String icon;
@@ -3481,7 +3481,7 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
   final String attributeSchema;
   final bool isActive;
   final int sortOrder;
-  const MapCategory(
+  const MapCategoryRow(
       {required this.id,
       required this.name,
       required this.icon,
@@ -3514,10 +3514,10 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
     );
   }
 
-  factory MapCategory.fromJson(Map<String, dynamic> json,
+  factory MapCategoryRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapCategory(
+    return MapCategoryRow(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       icon: serializer.fromJson<String>(json['icon']),
@@ -3541,7 +3541,7 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
     };
   }
 
-  MapCategory copyWith(
+  MapCategoryRow copyWith(
           {String? id,
           String? name,
           String? icon,
@@ -3549,7 +3549,7 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
           String? attributeSchema,
           bool? isActive,
           int? sortOrder}) =>
-      MapCategory(
+      MapCategoryRow(
         id: id ?? this.id,
         name: name ?? this.name,
         icon: icon ?? this.icon,
@@ -3558,8 +3558,8 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
         isActive: isActive ?? this.isActive,
         sortOrder: sortOrder ?? this.sortOrder,
       );
-  MapCategory copyWithCompanion(MapCategoriesCompanion data) {
-    return MapCategory(
+  MapCategoryRow copyWithCompanion(MapCategoriesCompanion data) {
+    return MapCategoryRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       icon: data.icon.present ? data.icon.value : this.icon,
@@ -3574,7 +3574,7 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
 
   @override
   String toString() {
-    return (StringBuffer('MapCategory(')
+    return (StringBuffer('MapCategoryRow(')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('icon: $icon, ')
@@ -3592,7 +3592,7 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapCategory &&
+      (other is MapCategoryRow &&
           other.id == this.id &&
           other.name == this.name &&
           other.icon == this.icon &&
@@ -3602,7 +3602,7 @@ class MapCategory extends DataClass implements Insertable<MapCategory> {
           other.sortOrder == this.sortOrder);
 }
 
-class MapCategoriesCompanion extends UpdateCompanion<MapCategory> {
+class MapCategoriesCompanion extends UpdateCompanion<MapCategoryRow> {
   final Value<String> id;
   final Value<String> name;
   final Value<String> icon;
@@ -3634,7 +3634,7 @@ class MapCategoriesCompanion extends UpdateCompanion<MapCategory> {
         name = Value(name),
         icon = Value(icon),
         color = Value(color);
-  static Insertable<MapCategory> custom({
+  static Insertable<MapCategoryRow> custom({
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? icon,
@@ -3724,7 +3724,7 @@ class MapCategoriesCompanion extends UpdateCompanion<MapCategory> {
 }
 
 class $MapSpecializationsTable extends MapSpecializations
-    with TableInfo<$MapSpecializationsTable, MapSpecialization> {
+    with TableInfo<$MapSpecializationsTable, MapSpecializationRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -3783,7 +3783,8 @@ class $MapSpecializationsTable extends MapSpecializations
   String get actualTableName => $name;
   static const String $name = 'map_specializations';
   @override
-  VerificationContext validateIntegrity(Insertable<MapSpecialization> instance,
+  VerificationContext validateIntegrity(
+      Insertable<MapSpecializationRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -3822,9 +3823,9 @@ class $MapSpecializationsTable extends MapSpecializations
   @override
   Set<GeneratedColumn> get $primaryKey => {id, categoryId};
   @override
-  MapSpecialization map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapSpecializationRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapSpecialization(
+    return MapSpecializationRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       categoryId: attachedDatabase.typeMapping
@@ -3844,14 +3845,14 @@ class $MapSpecializationsTable extends MapSpecializations
   }
 }
 
-class MapSpecialization extends DataClass
-    implements Insertable<MapSpecialization> {
+class MapSpecializationRow extends DataClass
+    implements Insertable<MapSpecializationRow> {
   final String id;
   final String categoryId;
   final String name;
   final String description;
   final bool isActive;
-  const MapSpecialization(
+  const MapSpecializationRow(
       {required this.id,
       required this.categoryId,
       required this.name,
@@ -3878,10 +3879,10 @@ class MapSpecialization extends DataClass
     );
   }
 
-  factory MapSpecialization.fromJson(Map<String, dynamic> json,
+  factory MapSpecializationRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapSpecialization(
+    return MapSpecializationRow(
       id: serializer.fromJson<String>(json['id']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       name: serializer.fromJson<String>(json['name']),
@@ -3901,21 +3902,21 @@ class MapSpecialization extends DataClass
     };
   }
 
-  MapSpecialization copyWith(
+  MapSpecializationRow copyWith(
           {String? id,
           String? categoryId,
           String? name,
           String? description,
           bool? isActive}) =>
-      MapSpecialization(
+      MapSpecializationRow(
         id: id ?? this.id,
         categoryId: categoryId ?? this.categoryId,
         name: name ?? this.name,
         description: description ?? this.description,
         isActive: isActive ?? this.isActive,
       );
-  MapSpecialization copyWithCompanion(MapSpecializationsCompanion data) {
-    return MapSpecialization(
+  MapSpecializationRow copyWithCompanion(MapSpecializationsCompanion data) {
+    return MapSpecializationRow(
       id: data.id.present ? data.id.value : this.id,
       categoryId:
           data.categoryId.present ? data.categoryId.value : this.categoryId,
@@ -3928,7 +3929,7 @@ class MapSpecialization extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapSpecialization(')
+    return (StringBuffer('MapSpecializationRow(')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
           ..write('name: $name, ')
@@ -3943,7 +3944,7 @@ class MapSpecialization extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapSpecialization &&
+      (other is MapSpecializationRow &&
           other.id == this.id &&
           other.categoryId == this.categoryId &&
           other.name == this.name &&
@@ -3951,7 +3952,8 @@ class MapSpecialization extends DataClass
           other.isActive == this.isActive);
 }
 
-class MapSpecializationsCompanion extends UpdateCompanion<MapSpecialization> {
+class MapSpecializationsCompanion
+    extends UpdateCompanion<MapSpecializationRow> {
   final Value<String> id;
   final Value<String> categoryId;
   final Value<String> name;
@@ -3976,7 +3978,7 @@ class MapSpecializationsCompanion extends UpdateCompanion<MapSpecialization> {
   })  : id = Value(id),
         categoryId = Value(categoryId),
         name = Value(name);
-  static Insertable<MapSpecialization> custom({
+  static Insertable<MapSpecializationRow> custom({
     Expression<String>? id,
     Expression<String>? categoryId,
     Expression<String>? name,
@@ -4050,7 +4052,7 @@ class MapSpecializationsCompanion extends UpdateCompanion<MapSpecialization> {
 }
 
 class $MapPlacesTable extends MapPlaces
-    with TableInfo<$MapPlacesTable, MapPlace> {
+    with TableInfo<$MapPlacesTable, MapPlaceRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -4270,7 +4272,7 @@ class $MapPlacesTable extends MapPlaces
   String get actualTableName => $name;
   static const String $name = 'map_places';
   @override
-  VerificationContext validateIntegrity(Insertable<MapPlace> instance,
+  VerificationContext validateIntegrity(Insertable<MapPlaceRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -4401,9 +4403,9 @@ class $MapPlacesTable extends MapPlaces
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapPlace map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapPlaceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapPlace(
+    return MapPlaceRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       categoryId: attachedDatabase.typeMapping
@@ -4459,7 +4461,7 @@ class $MapPlacesTable extends MapPlaces
   }
 }
 
-class MapPlace extends DataClass implements Insertable<MapPlace> {
+class MapPlaceRow extends DataClass implements Insertable<MapPlaceRow> {
   final String id;
   final String categoryId;
   final String name;
@@ -4483,7 +4485,7 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
   final DateTime? deletedAt;
   final String? geohash;
   final double? distance;
-  const MapPlace(
+  const MapPlaceRow(
       {required this.id,
       required this.categoryId,
       required this.name,
@@ -4598,10 +4600,10 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
     );
   }
 
-  factory MapPlace.fromJson(Map<String, dynamic> json,
+  factory MapPlaceRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapPlace(
+    return MapPlaceRow(
       id: serializer.fromJson<String>(json['id']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       name: serializer.fromJson<String>(json['name']),
@@ -4657,7 +4659,7 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
     };
   }
 
-  MapPlace copyWith(
+  MapPlaceRow copyWith(
           {String? id,
           String? categoryId,
           String? name,
@@ -4681,7 +4683,7 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
           Value<DateTime?> deletedAt = const Value.absent(),
           Value<String?> geohash = const Value.absent(),
           Value<double?> distance = const Value.absent()}) =>
-      MapPlace(
+      MapPlaceRow(
         id: id ?? this.id,
         categoryId: categoryId ?? this.categoryId,
         name: name ?? this.name,
@@ -4706,8 +4708,8 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
         geohash: geohash.present ? geohash.value : this.geohash,
         distance: distance.present ? distance.value : this.distance,
       );
-  MapPlace copyWithCompanion(MapPlacesCompanion data) {
-    return MapPlace(
+  MapPlaceRow copyWithCompanion(MapPlacesCompanion data) {
+    return MapPlaceRow(
       id: data.id.present ? data.id.value : this.id,
       categoryId:
           data.categoryId.present ? data.categoryId.value : this.categoryId,
@@ -4744,7 +4746,7 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
 
   @override
   String toString() {
-    return (StringBuffer('MapPlace(')
+    return (StringBuffer('MapPlaceRow(')
           ..write('id: $id, ')
           ..write('categoryId: $categoryId, ')
           ..write('name: $name, ')
@@ -4801,7 +4803,7 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapPlace &&
+      (other is MapPlaceRow &&
           other.id == this.id &&
           other.categoryId == this.categoryId &&
           other.name == this.name &&
@@ -4827,7 +4829,7 @@ class MapPlace extends DataClass implements Insertable<MapPlace> {
           other.distance == this.distance);
 }
 
-class MapPlacesCompanion extends UpdateCompanion<MapPlace> {
+class MapPlacesCompanion extends UpdateCompanion<MapPlaceRow> {
   final Value<String> id;
   final Value<String> categoryId;
   final Value<String> name;
@@ -4911,7 +4913,7 @@ class MapPlacesCompanion extends UpdateCompanion<MapPlace> {
         source = Value(source),
         status = Value(status),
         serverUpdatedAt = Value(serverUpdatedAt);
-  static Insertable<MapPlace> custom({
+  static Insertable<MapPlaceRow> custom({
     Expression<String>? id,
     Expression<String>? categoryId,
     Expression<String>? name,
@@ -5129,7 +5131,7 @@ class MapPlacesCompanion extends UpdateCompanion<MapPlace> {
 }
 
 class $MapPlaceSpecializationsTable extends MapPlaceSpecializations
-    with TableInfo<$MapPlaceSpecializationsTable, MapPlaceSpecialization> {
+    with TableInfo<$MapPlaceSpecializationsTable, MapPlaceSpecializationRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -5178,7 +5180,7 @@ class $MapPlaceSpecializationsTable extends MapPlaceSpecializations
   static const String $name = 'map_place_specializations';
   @override
   VerificationContext validateIntegrity(
-      Insertable<MapPlaceSpecialization> instance,
+      Insertable<MapPlaceSpecializationRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -5212,9 +5214,10 @@ class $MapPlaceSpecializationsTable extends MapPlaceSpecializations
   Set<GeneratedColumn> get $primaryKey =>
       {placeId, specializationId, specializationCategoryId};
   @override
-  MapPlaceSpecialization map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapPlaceSpecializationRow map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapPlaceSpecialization(
+    return MapPlaceSpecializationRow(
       placeId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}place_id'])!,
       specializationId: attachedDatabase.typeMapping.read(
@@ -5231,12 +5234,12 @@ class $MapPlaceSpecializationsTable extends MapPlaceSpecializations
   }
 }
 
-class MapPlaceSpecialization extends DataClass
-    implements Insertable<MapPlaceSpecialization> {
+class MapPlaceSpecializationRow extends DataClass
+    implements Insertable<MapPlaceSpecializationRow> {
   final String placeId;
   final String specializationId;
   final String specializationCategoryId;
-  const MapPlaceSpecialization(
+  const MapPlaceSpecializationRow(
       {required this.placeId,
       required this.specializationId,
       required this.specializationCategoryId});
@@ -5258,10 +5261,10 @@ class MapPlaceSpecialization extends DataClass
     );
   }
 
-  factory MapPlaceSpecialization.fromJson(Map<String, dynamic> json,
+  factory MapPlaceSpecializationRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapPlaceSpecialization(
+    return MapPlaceSpecializationRow(
       placeId: serializer.fromJson<String>(json['placeId']),
       specializationId: serializer.fromJson<String>(json['specializationId']),
       specializationCategoryId:
@@ -5279,19 +5282,19 @@ class MapPlaceSpecialization extends DataClass
     };
   }
 
-  MapPlaceSpecialization copyWith(
+  MapPlaceSpecializationRow copyWith(
           {String? placeId,
           String? specializationId,
           String? specializationCategoryId}) =>
-      MapPlaceSpecialization(
+      MapPlaceSpecializationRow(
         placeId: placeId ?? this.placeId,
         specializationId: specializationId ?? this.specializationId,
         specializationCategoryId:
             specializationCategoryId ?? this.specializationCategoryId,
       );
-  MapPlaceSpecialization copyWithCompanion(
+  MapPlaceSpecializationRow copyWithCompanion(
       MapPlaceSpecializationsCompanion data) {
-    return MapPlaceSpecialization(
+    return MapPlaceSpecializationRow(
       placeId: data.placeId.present ? data.placeId.value : this.placeId,
       specializationId: data.specializationId.present
           ? data.specializationId.value
@@ -5304,7 +5307,7 @@ class MapPlaceSpecialization extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapPlaceSpecialization(')
+    return (StringBuffer('MapPlaceSpecializationRow(')
           ..write('placeId: $placeId, ')
           ..write('specializationId: $specializationId, ')
           ..write('specializationCategoryId: $specializationCategoryId')
@@ -5318,14 +5321,14 @@ class MapPlaceSpecialization extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapPlaceSpecialization &&
+      (other is MapPlaceSpecializationRow &&
           other.placeId == this.placeId &&
           other.specializationId == this.specializationId &&
           other.specializationCategoryId == this.specializationCategoryId);
 }
 
 class MapPlaceSpecializationsCompanion
-    extends UpdateCompanion<MapPlaceSpecialization> {
+    extends UpdateCompanion<MapPlaceSpecializationRow> {
   final Value<String> placeId;
   final Value<String> specializationId;
   final Value<String> specializationCategoryId;
@@ -5344,7 +5347,7 @@ class MapPlaceSpecializationsCompanion
   })  : placeId = Value(placeId),
         specializationId = Value(specializationId),
         specializationCategoryId = Value(specializationCategoryId);
-  static Insertable<MapPlaceSpecialization> custom({
+  static Insertable<MapPlaceSpecializationRow> custom({
     Expression<String>? placeId,
     Expression<String>? specializationId,
     Expression<String>? specializationCategoryId,
@@ -5405,7 +5408,7 @@ class MapPlaceSpecializationsCompanion
 }
 
 class $MapReviewsTable extends MapReviews
-    with TableInfo<$MapReviewsTable, MapReview> {
+    with TableInfo<$MapReviewsTable, MapReviewRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -5517,7 +5520,7 @@ class $MapReviewsTable extends MapReviews
   String get actualTableName => $name;
   static const String $name = 'map_reviews';
   @override
-  VerificationContext validateIntegrity(Insertable<MapReview> instance,
+  VerificationContext validateIntegrity(Insertable<MapReviewRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -5592,9 +5595,9 @@ class $MapReviewsTable extends MapReviews
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapReview map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapReviewRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapReview(
+    return MapReviewRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       placeId: attachedDatabase.typeMapping
@@ -5626,7 +5629,7 @@ class $MapReviewsTable extends MapReviews
   }
 }
 
-class MapReview extends DataClass implements Insertable<MapReview> {
+class MapReviewRow extends DataClass implements Insertable<MapReviewRow> {
   final String id;
   final String placeId;
   final String userId;
@@ -5638,7 +5641,7 @@ class MapReview extends DataClass implements Insertable<MapReview> {
   final DateTime createdAt;
   final DateTime? editedAt;
   final DateTime serverUpdatedAt;
-  const MapReview(
+  const MapReviewRow(
       {required this.id,
       required this.placeId,
       required this.userId,
@@ -5687,10 +5690,10 @@ class MapReview extends DataClass implements Insertable<MapReview> {
     );
   }
 
-  factory MapReview.fromJson(Map<String, dynamic> json,
+  factory MapReviewRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapReview(
+    return MapReviewRow(
       id: serializer.fromJson<String>(json['id']),
       placeId: serializer.fromJson<String>(json['placeId']),
       userId: serializer.fromJson<String>(json['userId']),
@@ -5722,7 +5725,7 @@ class MapReview extends DataClass implements Insertable<MapReview> {
     };
   }
 
-  MapReview copyWith(
+  MapReviewRow copyWith(
           {String? id,
           String? placeId,
           String? userId,
@@ -5734,7 +5737,7 @@ class MapReview extends DataClass implements Insertable<MapReview> {
           DateTime? createdAt,
           Value<DateTime?> editedAt = const Value.absent(),
           DateTime? serverUpdatedAt}) =>
-      MapReview(
+      MapReviewRow(
         id: id ?? this.id,
         placeId: placeId ?? this.placeId,
         userId: userId ?? this.userId,
@@ -5747,8 +5750,8 @@ class MapReview extends DataClass implements Insertable<MapReview> {
         editedAt: editedAt.present ? editedAt.value : this.editedAt,
         serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
       );
-  MapReview copyWithCompanion(MapReviewsCompanion data) {
-    return MapReview(
+  MapReviewRow copyWithCompanion(MapReviewsCompanion data) {
+    return MapReviewRow(
       id: data.id.present ? data.id.value : this.id,
       placeId: data.placeId.present ? data.placeId.value : this.placeId,
       userId: data.userId.present ? data.userId.value : this.userId,
@@ -5770,7 +5773,7 @@ class MapReview extends DataClass implements Insertable<MapReview> {
 
   @override
   String toString() {
-    return (StringBuffer('MapReview(')
+    return (StringBuffer('MapReviewRow(')
           ..write('id: $id, ')
           ..write('placeId: $placeId, ')
           ..write('userId: $userId, ')
@@ -5792,7 +5795,7 @@ class MapReview extends DataClass implements Insertable<MapReview> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapReview &&
+      (other is MapReviewRow &&
           other.id == this.id &&
           other.placeId == this.placeId &&
           other.userId == this.userId &&
@@ -5806,7 +5809,7 @@ class MapReview extends DataClass implements Insertable<MapReview> {
           other.serverUpdatedAt == this.serverUpdatedAt);
 }
 
-class MapReviewsCompanion extends UpdateCompanion<MapReview> {
+class MapReviewsCompanion extends UpdateCompanion<MapReviewRow> {
   final Value<String> id;
   final Value<String> placeId;
   final Value<String> userId;
@@ -5854,7 +5857,7 @@ class MapReviewsCompanion extends UpdateCompanion<MapReview> {
         clientId = Value(clientId),
         createdAt = Value(createdAt),
         serverUpdatedAt = Value(serverUpdatedAt);
-  static Insertable<MapReview> custom({
+  static Insertable<MapReviewRow> custom({
     Expression<String>? id,
     Expression<String>? placeId,
     Expression<String>? userId,
@@ -5976,7 +5979,7 @@ class MapReviewsCompanion extends UpdateCompanion<MapReview> {
 }
 
 class $MapReviewVotesTable extends MapReviewVotes
-    with TableInfo<$MapReviewVotesTable, MapReviewVote> {
+    with TableInfo<$MapReviewVotesTable, MapReviewVoteRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -6017,7 +6020,7 @@ class $MapReviewVotesTable extends MapReviewVotes
   String get actualTableName => $name;
   static const String $name = 'map_review_votes';
   @override
-  VerificationContext validateIntegrity(Insertable<MapReviewVote> instance,
+  VerificationContext validateIntegrity(Insertable<MapReviewVoteRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -6045,9 +6048,9 @@ class $MapReviewVotesTable extends MapReviewVotes
   @override
   Set<GeneratedColumn> get $primaryKey => {reviewId, userId};
   @override
-  MapReviewVote map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapReviewVoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapReviewVote(
+    return MapReviewVoteRow(
       reviewId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}review_id'])!,
       userId: attachedDatabase.typeMapping
@@ -6063,11 +6066,12 @@ class $MapReviewVotesTable extends MapReviewVotes
   }
 }
 
-class MapReviewVote extends DataClass implements Insertable<MapReviewVote> {
+class MapReviewVoteRow extends DataClass
+    implements Insertable<MapReviewVoteRow> {
   final String reviewId;
   final String userId;
   final bool helpful;
-  const MapReviewVote(
+  const MapReviewVoteRow(
       {required this.reviewId, required this.userId, required this.helpful});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6086,10 +6090,10 @@ class MapReviewVote extends DataClass implements Insertable<MapReviewVote> {
     );
   }
 
-  factory MapReviewVote.fromJson(Map<String, dynamic> json,
+  factory MapReviewVoteRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapReviewVote(
+    return MapReviewVoteRow(
       reviewId: serializer.fromJson<String>(json['reviewId']),
       userId: serializer.fromJson<String>(json['userId']),
       helpful: serializer.fromJson<bool>(json['helpful']),
@@ -6105,14 +6109,15 @@ class MapReviewVote extends DataClass implements Insertable<MapReviewVote> {
     };
   }
 
-  MapReviewVote copyWith({String? reviewId, String? userId, bool? helpful}) =>
-      MapReviewVote(
+  MapReviewVoteRow copyWith(
+          {String? reviewId, String? userId, bool? helpful}) =>
+      MapReviewVoteRow(
         reviewId: reviewId ?? this.reviewId,
         userId: userId ?? this.userId,
         helpful: helpful ?? this.helpful,
       );
-  MapReviewVote copyWithCompanion(MapReviewVotesCompanion data) {
-    return MapReviewVote(
+  MapReviewVoteRow copyWithCompanion(MapReviewVotesCompanion data) {
+    return MapReviewVoteRow(
       reviewId: data.reviewId.present ? data.reviewId.value : this.reviewId,
       userId: data.userId.present ? data.userId.value : this.userId,
       helpful: data.helpful.present ? data.helpful.value : this.helpful,
@@ -6121,7 +6126,7 @@ class MapReviewVote extends DataClass implements Insertable<MapReviewVote> {
 
   @override
   String toString() {
-    return (StringBuffer('MapReviewVote(')
+    return (StringBuffer('MapReviewVoteRow(')
           ..write('reviewId: $reviewId, ')
           ..write('userId: $userId, ')
           ..write('helpful: $helpful')
@@ -6134,13 +6139,13 @@ class MapReviewVote extends DataClass implements Insertable<MapReviewVote> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapReviewVote &&
+      (other is MapReviewVoteRow &&
           other.reviewId == this.reviewId &&
           other.userId == this.userId &&
           other.helpful == this.helpful);
 }
 
-class MapReviewVotesCompanion extends UpdateCompanion<MapReviewVote> {
+class MapReviewVotesCompanion extends UpdateCompanion<MapReviewVoteRow> {
   final Value<String> reviewId;
   final Value<String> userId;
   final Value<bool> helpful;
@@ -6159,7 +6164,7 @@ class MapReviewVotesCompanion extends UpdateCompanion<MapReviewVote> {
   })  : reviewId = Value(reviewId),
         userId = Value(userId),
         helpful = Value(helpful);
-  static Insertable<MapReviewVote> custom({
+  static Insertable<MapReviewVoteRow> custom({
     Expression<String>? reviewId,
     Expression<String>? userId,
     Expression<bool>? helpful,
@@ -6217,7 +6222,7 @@ class MapReviewVotesCompanion extends UpdateCompanion<MapReviewVote> {
 }
 
 class $MapFuelPriceReportsTable extends MapFuelPriceReports
-    with TableInfo<$MapFuelPriceReportsTable, MapFuelPriceReport> {
+    with TableInfo<$MapFuelPriceReportsTable, MapFuelPriceReportRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -6313,7 +6318,8 @@ class $MapFuelPriceReportsTable extends MapFuelPriceReports
   String get actualTableName => $name;
   static const String $name = 'map_fuel_price_reports';
   @override
-  VerificationContext validateIntegrity(Insertable<MapFuelPriceReport> instance,
+  VerificationContext validateIntegrity(
+      Insertable<MapFuelPriceReportRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -6380,9 +6386,9 @@ class $MapFuelPriceReportsTable extends MapFuelPriceReports
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapFuelPriceReport map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapFuelPriceReportRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapFuelPriceReport(
+    return MapFuelPriceReportRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       placeId: attachedDatabase.typeMapping
@@ -6410,8 +6416,8 @@ class $MapFuelPriceReportsTable extends MapFuelPriceReports
   }
 }
 
-class MapFuelPriceReport extends DataClass
-    implements Insertable<MapFuelPriceReport> {
+class MapFuelPriceReportRow extends DataClass
+    implements Insertable<MapFuelPriceReportRow> {
   final String id;
   final String placeId;
   final String fuelType;
@@ -6421,7 +6427,7 @@ class MapFuelPriceReport extends DataClass
   final DateTime reportedAt;
   final String clientId;
   final DateTime serverUpdatedAt;
-  const MapFuelPriceReport(
+  const MapFuelPriceReportRow(
       {required this.id,
       required this.placeId,
       required this.fuelType,
@@ -6460,10 +6466,10 @@ class MapFuelPriceReport extends DataClass
     );
   }
 
-  factory MapFuelPriceReport.fromJson(Map<String, dynamic> json,
+  factory MapFuelPriceReportRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapFuelPriceReport(
+    return MapFuelPriceReportRow(
       id: serializer.fromJson<String>(json['id']),
       placeId: serializer.fromJson<String>(json['placeId']),
       fuelType: serializer.fromJson<String>(json['fuelType']),
@@ -6491,7 +6497,7 @@ class MapFuelPriceReport extends DataClass
     };
   }
 
-  MapFuelPriceReport copyWith(
+  MapFuelPriceReportRow copyWith(
           {String? id,
           String? placeId,
           String? fuelType,
@@ -6501,7 +6507,7 @@ class MapFuelPriceReport extends DataClass
           DateTime? reportedAt,
           String? clientId,
           DateTime? serverUpdatedAt}) =>
-      MapFuelPriceReport(
+      MapFuelPriceReportRow(
         id: id ?? this.id,
         placeId: placeId ?? this.placeId,
         fuelType: fuelType ?? this.fuelType,
@@ -6512,8 +6518,8 @@ class MapFuelPriceReport extends DataClass
         clientId: clientId ?? this.clientId,
         serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
       );
-  MapFuelPriceReport copyWithCompanion(MapFuelPriceReportsCompanion data) {
-    return MapFuelPriceReport(
+  MapFuelPriceReportRow copyWithCompanion(MapFuelPriceReportsCompanion data) {
+    return MapFuelPriceReportRow(
       id: data.id.present ? data.id.value : this.id,
       placeId: data.placeId.present ? data.placeId.value : this.placeId,
       fuelType: data.fuelType.present ? data.fuelType.value : this.fuelType,
@@ -6532,7 +6538,7 @@ class MapFuelPriceReport extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapFuelPriceReport(')
+    return (StringBuffer('MapFuelPriceReportRow(')
           ..write('id: $id, ')
           ..write('placeId: $placeId, ')
           ..write('fuelType: $fuelType, ')
@@ -6552,7 +6558,7 @@ class MapFuelPriceReport extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapFuelPriceReport &&
+      (other is MapFuelPriceReportRow &&
           other.id == this.id &&
           other.placeId == this.placeId &&
           other.fuelType == this.fuelType &&
@@ -6564,7 +6570,8 @@ class MapFuelPriceReport extends DataClass
           other.serverUpdatedAt == this.serverUpdatedAt);
 }
 
-class MapFuelPriceReportsCompanion extends UpdateCompanion<MapFuelPriceReport> {
+class MapFuelPriceReportsCompanion
+    extends UpdateCompanion<MapFuelPriceReportRow> {
   final Value<String> id;
   final Value<String> placeId;
   final Value<String> fuelType;
@@ -6606,7 +6613,7 @@ class MapFuelPriceReportsCompanion extends UpdateCompanion<MapFuelPriceReport> {
         reportedAt = Value(reportedAt),
         clientId = Value(clientId),
         serverUpdatedAt = Value(serverUpdatedAt);
-  static Insertable<MapFuelPriceReport> custom({
+  static Insertable<MapFuelPriceReportRow> custom({
     Expression<String>? id,
     Expression<String>? placeId,
     Expression<String>? fuelType,
@@ -6712,7 +6719,7 @@ class MapFuelPriceReportsCompanion extends UpdateCompanion<MapFuelPriceReport> {
 }
 
 class $MapPlaceEditProposalsTable extends MapPlaceEditProposals
-    with TableInfo<$MapPlaceEditProposalsTable, MapPlaceEditProposal> {
+    with TableInfo<$MapPlaceEditProposalsTable, MapPlaceEditProposalRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -6814,7 +6821,7 @@ class $MapPlaceEditProposalsTable extends MapPlaceEditProposals
   static const String $name = 'map_place_edit_proposals';
   @override
   VerificationContext validateIntegrity(
-      Insertable<MapPlaceEditProposal> instance,
+      Insertable<MapPlaceEditProposalRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -6885,9 +6892,10 @@ class $MapPlaceEditProposalsTable extends MapPlaceEditProposals
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapPlaceEditProposal map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapPlaceEditProposalRow map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapPlaceEditProposal(
+    return MapPlaceEditProposalRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       placeId: attachedDatabase.typeMapping
@@ -6917,8 +6925,8 @@ class $MapPlaceEditProposalsTable extends MapPlaceEditProposals
   }
 }
 
-class MapPlaceEditProposal extends DataClass
-    implements Insertable<MapPlaceEditProposal> {
+class MapPlaceEditProposalRow extends DataClass
+    implements Insertable<MapPlaceEditProposalRow> {
   final String id;
   final String placeId;
   final String proposedBy;
@@ -6929,7 +6937,7 @@ class MapPlaceEditProposal extends DataClass
   final String? reason;
   final String clientId;
   final DateTime serverUpdatedAt;
-  const MapPlaceEditProposal(
+  const MapPlaceEditProposalRow(
       {required this.id,
       required this.placeId,
       required this.proposedBy,
@@ -6982,10 +6990,10 @@ class MapPlaceEditProposal extends DataClass
     );
   }
 
-  factory MapPlaceEditProposal.fromJson(Map<String, dynamic> json,
+  factory MapPlaceEditProposalRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapPlaceEditProposal(
+    return MapPlaceEditProposalRow(
       id: serializer.fromJson<String>(json['id']),
       placeId: serializer.fromJson<String>(json['placeId']),
       proposedBy: serializer.fromJson<String>(json['proposedBy']),
@@ -7015,7 +7023,7 @@ class MapPlaceEditProposal extends DataClass
     };
   }
 
-  MapPlaceEditProposal copyWith(
+  MapPlaceEditProposalRow copyWith(
           {String? id,
           String? placeId,
           String? proposedBy,
@@ -7026,7 +7034,7 @@ class MapPlaceEditProposal extends DataClass
           Value<String?> reason = const Value.absent(),
           String? clientId,
           DateTime? serverUpdatedAt}) =>
-      MapPlaceEditProposal(
+      MapPlaceEditProposalRow(
         id: id ?? this.id,
         placeId: placeId ?? this.placeId,
         proposedBy: proposedBy ?? this.proposedBy,
@@ -7038,8 +7046,9 @@ class MapPlaceEditProposal extends DataClass
         clientId: clientId ?? this.clientId,
         serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
       );
-  MapPlaceEditProposal copyWithCompanion(MapPlaceEditProposalsCompanion data) {
-    return MapPlaceEditProposal(
+  MapPlaceEditProposalRow copyWithCompanion(
+      MapPlaceEditProposalsCompanion data) {
+    return MapPlaceEditProposalRow(
       id: data.id.present ? data.id.value : this.id,
       placeId: data.placeId.present ? data.placeId.value : this.placeId,
       proposedBy:
@@ -7060,7 +7069,7 @@ class MapPlaceEditProposal extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapPlaceEditProposal(')
+    return (StringBuffer('MapPlaceEditProposalRow(')
           ..write('id: $id, ')
           ..write('placeId: $placeId, ')
           ..write('proposedBy: $proposedBy, ')
@@ -7081,7 +7090,7 @@ class MapPlaceEditProposal extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapPlaceEditProposal &&
+      (other is MapPlaceEditProposalRow &&
           other.id == this.id &&
           other.placeId == this.placeId &&
           other.proposedBy == this.proposedBy &&
@@ -7095,7 +7104,7 @@ class MapPlaceEditProposal extends DataClass
 }
 
 class MapPlaceEditProposalsCompanion
-    extends UpdateCompanion<MapPlaceEditProposal> {
+    extends UpdateCompanion<MapPlaceEditProposalRow> {
   final Value<String> id;
   final Value<String> placeId;
   final Value<String> proposedBy;
@@ -7139,7 +7148,7 @@ class MapPlaceEditProposalsCompanion
         status = Value(status),
         clientId = Value(clientId),
         serverUpdatedAt = Value(serverUpdatedAt);
-  static Insertable<MapPlaceEditProposal> custom({
+  static Insertable<MapPlaceEditProposalRow> custom({
     Expression<String>? id,
     Expression<String>? placeId,
     Expression<String>? proposedBy,
@@ -7253,7 +7262,7 @@ class MapPlaceEditProposalsCompanion
 }
 
 class $MapReportsTable extends MapReports
-    with TableInfo<$MapReportsTable, MapReport> {
+    with TableInfo<$MapReportsTable, MapReportRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -7404,7 +7413,7 @@ class $MapReportsTable extends MapReports
   String get actualTableName => $name;
   static const String $name = 'map_reports';
   @override
-  VerificationContext validateIntegrity(Insertable<MapReport> instance,
+  VerificationContext validateIntegrity(Insertable<MapReportRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -7501,9 +7510,9 @@ class $MapReportsTable extends MapReports
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapReport map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapReportRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapReport(
+    return MapReportRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       type: attachedDatabase.typeMapping
@@ -7545,7 +7554,7 @@ class $MapReportsTable extends MapReports
   }
 }
 
-class MapReport extends DataClass implements Insertable<MapReport> {
+class MapReportRow extends DataClass implements Insertable<MapReportRow> {
   final String id;
   final String type;
   final double latitude;
@@ -7562,7 +7571,7 @@ class MapReport extends DataClass implements Insertable<MapReport> {
   final String status;
   final DateTime serverUpdatedAt;
   final String? geohash;
-  const MapReport(
+  const MapReportRow(
       {required this.id,
       required this.type,
       required this.latitude,
@@ -7630,10 +7639,10 @@ class MapReport extends DataClass implements Insertable<MapReport> {
     );
   }
 
-  factory MapReport.fromJson(Map<String, dynamic> json,
+  factory MapReportRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapReport(
+    return MapReportRow(
       id: serializer.fromJson<String>(json['id']),
       type: serializer.fromJson<String>(json['type']),
       latitude: serializer.fromJson<double>(json['latitude']),
@@ -7675,7 +7684,7 @@ class MapReport extends DataClass implements Insertable<MapReport> {
     };
   }
 
-  MapReport copyWith(
+  MapReportRow copyWith(
           {String? id,
           String? type,
           double? latitude,
@@ -7692,7 +7701,7 @@ class MapReport extends DataClass implements Insertable<MapReport> {
           String? status,
           DateTime? serverUpdatedAt,
           Value<String?> geohash = const Value.absent()}) =>
-      MapReport(
+      MapReportRow(
         id: id ?? this.id,
         type: type ?? this.type,
         latitude: latitude ?? this.latitude,
@@ -7710,8 +7719,8 @@ class MapReport extends DataClass implements Insertable<MapReport> {
         serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
         geohash: geohash.present ? geohash.value : this.geohash,
       );
-  MapReport copyWithCompanion(MapReportsCompanion data) {
-    return MapReport(
+  MapReportRow copyWithCompanion(MapReportsCompanion data) {
+    return MapReportRow(
       id: data.id.present ? data.id.value : this.id,
       type: data.type.present ? data.type.value : this.type,
       latitude: data.latitude.present ? data.latitude.value : this.latitude,
@@ -7738,7 +7747,7 @@ class MapReport extends DataClass implements Insertable<MapReport> {
 
   @override
   String toString() {
-    return (StringBuffer('MapReport(')
+    return (StringBuffer('MapReportRow(')
           ..write('id: $id, ')
           ..write('type: $type, ')
           ..write('latitude: $latitude, ')
@@ -7780,7 +7789,7 @@ class MapReport extends DataClass implements Insertable<MapReport> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapReport &&
+      (other is MapReportRow &&
           other.id == this.id &&
           other.type == this.type &&
           other.latitude == this.latitude &&
@@ -7799,7 +7808,7 @@ class MapReport extends DataClass implements Insertable<MapReport> {
           other.geohash == this.geohash);
 }
 
-class MapReportsCompanion extends UpdateCompanion<MapReport> {
+class MapReportsCompanion extends UpdateCompanion<MapReportRow> {
   final Value<String> id;
   final Value<String> type;
   final Value<double> latitude;
@@ -7863,7 +7872,7 @@ class MapReportsCompanion extends UpdateCompanion<MapReport> {
         expiresAt = Value(expiresAt),
         status = Value(status),
         serverUpdatedAt = Value(serverUpdatedAt);
-  static Insertable<MapReport> custom({
+  static Insertable<MapReportRow> custom({
     Expression<String>? id,
     Expression<String>? type,
     Expression<double>? latitude,
@@ -8025,7 +8034,7 @@ class MapReportsCompanion extends UpdateCompanion<MapReport> {
 }
 
 class $MapReportVotesTable extends MapReportVotes
-    with TableInfo<$MapReportVotesTable, MapReportVote> {
+    with TableInfo<$MapReportVotesTable, MapReportVoteRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -8065,7 +8074,7 @@ class $MapReportVotesTable extends MapReportVotes
   String get actualTableName => $name;
   static const String $name = 'map_report_votes';
   @override
-  VerificationContext validateIntegrity(Insertable<MapReportVote> instance,
+  VerificationContext validateIntegrity(Insertable<MapReportVoteRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -8093,9 +8102,9 @@ class $MapReportVotesTable extends MapReportVotes
   @override
   Set<GeneratedColumn> get $primaryKey => {reportId, userId};
   @override
-  MapReportVote map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapReportVoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapReportVote(
+    return MapReportVoteRow(
       reportId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}report_id'])!,
       userId: attachedDatabase.typeMapping
@@ -8111,11 +8120,12 @@ class $MapReportVotesTable extends MapReportVotes
   }
 }
 
-class MapReportVote extends DataClass implements Insertable<MapReportVote> {
+class MapReportVoteRow extends DataClass
+    implements Insertable<MapReportVoteRow> {
   final String reportId;
   final String userId;
   final String value;
-  const MapReportVote(
+  const MapReportVoteRow(
       {required this.reportId, required this.userId, required this.value});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8134,10 +8144,10 @@ class MapReportVote extends DataClass implements Insertable<MapReportVote> {
     );
   }
 
-  factory MapReportVote.fromJson(Map<String, dynamic> json,
+  factory MapReportVoteRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapReportVote(
+    return MapReportVoteRow(
       reportId: serializer.fromJson<String>(json['reportId']),
       userId: serializer.fromJson<String>(json['userId']),
       value: serializer.fromJson<String>(json['value']),
@@ -8153,14 +8163,15 @@ class MapReportVote extends DataClass implements Insertable<MapReportVote> {
     };
   }
 
-  MapReportVote copyWith({String? reportId, String? userId, String? value}) =>
-      MapReportVote(
+  MapReportVoteRow copyWith(
+          {String? reportId, String? userId, String? value}) =>
+      MapReportVoteRow(
         reportId: reportId ?? this.reportId,
         userId: userId ?? this.userId,
         value: value ?? this.value,
       );
-  MapReportVote copyWithCompanion(MapReportVotesCompanion data) {
-    return MapReportVote(
+  MapReportVoteRow copyWithCompanion(MapReportVotesCompanion data) {
+    return MapReportVoteRow(
       reportId: data.reportId.present ? data.reportId.value : this.reportId,
       userId: data.userId.present ? data.userId.value : this.userId,
       value: data.value.present ? data.value.value : this.value,
@@ -8169,7 +8180,7 @@ class MapReportVote extends DataClass implements Insertable<MapReportVote> {
 
   @override
   String toString() {
-    return (StringBuffer('MapReportVote(')
+    return (StringBuffer('MapReportVoteRow(')
           ..write('reportId: $reportId, ')
           ..write('userId: $userId, ')
           ..write('value: $value')
@@ -8182,13 +8193,13 @@ class MapReportVote extends DataClass implements Insertable<MapReportVote> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapReportVote &&
+      (other is MapReportVoteRow &&
           other.reportId == this.reportId &&
           other.userId == this.userId &&
           other.value == this.value);
 }
 
-class MapReportVotesCompanion extends UpdateCompanion<MapReportVote> {
+class MapReportVotesCompanion extends UpdateCompanion<MapReportVoteRow> {
   final Value<String> reportId;
   final Value<String> userId;
   final Value<String> value;
@@ -8207,7 +8218,7 @@ class MapReportVotesCompanion extends UpdateCompanion<MapReportVote> {
   })  : reportId = Value(reportId),
         userId = Value(userId),
         value = Value(value);
-  static Insertable<MapReportVote> custom({
+  static Insertable<MapReportVoteRow> custom({
     Expression<String>? reportId,
     Expression<String>? userId,
     Expression<String>? value,
@@ -8264,7 +8275,8 @@ class MapReportVotesCompanion extends UpdateCompanion<MapReportVote> {
   }
 }
 
-class $MapFlagsTable extends MapFlags with TableInfo<$MapFlagsTable, MapFlag> {
+class $MapFlagsTable extends MapFlags
+    with TableInfo<$MapFlagsTable, MapFlagRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -8376,7 +8388,7 @@ class $MapFlagsTable extends MapFlags with TableInfo<$MapFlagsTable, MapFlag> {
   String get actualTableName => $name;
   static const String $name = 'map_flags';
   @override
-  VerificationContext validateIntegrity(Insertable<MapFlag> instance,
+  VerificationContext validateIntegrity(Insertable<MapFlagRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -8447,9 +8459,9 @@ class $MapFlagsTable extends MapFlags with TableInfo<$MapFlagsTable, MapFlag> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapFlag map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapFlagRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapFlag(
+    return MapFlagRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       targetType: attachedDatabase.typeMapping
@@ -8481,7 +8493,7 @@ class $MapFlagsTable extends MapFlags with TableInfo<$MapFlagsTable, MapFlag> {
   }
 }
 
-class MapFlag extends DataClass implements Insertable<MapFlag> {
+class MapFlagRow extends DataClass implements Insertable<MapFlagRow> {
   final String id;
   final String targetType;
   final String targetId;
@@ -8493,7 +8505,7 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
   final String? handledBy;
   final DateTime? handledAt;
   final String? resolutionNote;
-  const MapFlag(
+  const MapFlagRow(
       {required this.id,
       required this.targetType,
       required this.targetId,
@@ -8550,10 +8562,10 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
     );
   }
 
-  factory MapFlag.fromJson(Map<String, dynamic> json,
+  factory MapFlagRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapFlag(
+    return MapFlagRow(
       id: serializer.fromJson<String>(json['id']),
       targetType: serializer.fromJson<String>(json['targetType']),
       targetId: serializer.fromJson<String>(json['targetId']),
@@ -8585,7 +8597,7 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
     };
   }
 
-  MapFlag copyWith(
+  MapFlagRow copyWith(
           {String? id,
           String? targetType,
           String? targetId,
@@ -8597,7 +8609,7 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
           Value<String?> handledBy = const Value.absent(),
           Value<DateTime?> handledAt = const Value.absent(),
           Value<String?> resolutionNote = const Value.absent()}) =>
-      MapFlag(
+      MapFlagRow(
         id: id ?? this.id,
         targetType: targetType ?? this.targetType,
         targetId: targetId ?? this.targetId,
@@ -8611,8 +8623,8 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
         resolutionNote:
             resolutionNote.present ? resolutionNote.value : this.resolutionNote,
       );
-  MapFlag copyWithCompanion(MapFlagsCompanion data) {
-    return MapFlag(
+  MapFlagRow copyWithCompanion(MapFlagsCompanion data) {
+    return MapFlagRow(
       id: data.id.present ? data.id.value : this.id,
       targetType:
           data.targetType.present ? data.targetType.value : this.targetType,
@@ -8632,7 +8644,7 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
 
   @override
   String toString() {
-    return (StringBuffer('MapFlag(')
+    return (StringBuffer('MapFlagRow(')
           ..write('id: $id, ')
           ..write('targetType: $targetType, ')
           ..write('targetId: $targetId, ')
@@ -8654,7 +8666,7 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapFlag &&
+      (other is MapFlagRow &&
           other.id == this.id &&
           other.targetType == this.targetType &&
           other.targetId == this.targetId &&
@@ -8668,7 +8680,7 @@ class MapFlag extends DataClass implements Insertable<MapFlag> {
           other.resolutionNote == this.resolutionNote);
 }
 
-class MapFlagsCompanion extends UpdateCompanion<MapFlag> {
+class MapFlagsCompanion extends UpdateCompanion<MapFlagRow> {
   final Value<String> id;
   final Value<String> targetType;
   final Value<String> targetId;
@@ -8715,7 +8727,7 @@ class MapFlagsCompanion extends UpdateCompanion<MapFlag> {
         flaggedBy = Value(flaggedBy),
         createdAt = Value(createdAt),
         status = Value(status);
-  static Insertable<MapFlag> custom({
+  static Insertable<MapFlagRow> custom({
     Expression<String>? id,
     Expression<String>? targetType,
     Expression<String>? targetId,
@@ -8837,7 +8849,7 @@ class MapFlagsCompanion extends UpdateCompanion<MapFlag> {
 }
 
 class $MapModerationActionsTable extends MapModerationActions
-    with TableInfo<$MapModerationActionsTable, MapModerationAction> {
+    with TableInfo<$MapModerationActionsTable, MapModerationActionRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -8929,7 +8941,7 @@ class $MapModerationActionsTable extends MapModerationActions
   static const String $name = 'map_moderation_actions';
   @override
   VerificationContext validateIntegrity(
-      Insertable<MapModerationAction> instance,
+      Insertable<MapModerationActionRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -8986,9 +8998,9 @@ class $MapModerationActionsTable extends MapModerationActions
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapModerationAction map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapModerationActionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapModerationAction(
+    return MapModerationActionRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       actor: attachedDatabase.typeMapping
@@ -9016,8 +9028,8 @@ class $MapModerationActionsTable extends MapModerationActions
   }
 }
 
-class MapModerationAction extends DataClass
-    implements Insertable<MapModerationAction> {
+class MapModerationActionRow extends DataClass
+    implements Insertable<MapModerationActionRow> {
   final int id;
   final String actor;
   final String action;
@@ -9027,7 +9039,7 @@ class MapModerationAction extends DataClass
   final String after;
   final String? reason;
   final DateTime createdAt;
-  const MapModerationAction(
+  const MapModerationActionRow(
       {required this.id,
       required this.actor,
       required this.action,
@@ -9069,10 +9081,10 @@ class MapModerationAction extends DataClass
     );
   }
 
-  factory MapModerationAction.fromJson(Map<String, dynamic> json,
+  factory MapModerationActionRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapModerationAction(
+    return MapModerationActionRow(
       id: serializer.fromJson<int>(json['id']),
       actor: serializer.fromJson<String>(json['actor']),
       action: serializer.fromJson<String>(json['action']),
@@ -9100,7 +9112,7 @@ class MapModerationAction extends DataClass
     };
   }
 
-  MapModerationAction copyWith(
+  MapModerationActionRow copyWith(
           {int? id,
           String? actor,
           String? action,
@@ -9110,7 +9122,7 @@ class MapModerationAction extends DataClass
           String? after,
           Value<String?> reason = const Value.absent(),
           DateTime? createdAt}) =>
-      MapModerationAction(
+      MapModerationActionRow(
         id: id ?? this.id,
         actor: actor ?? this.actor,
         action: action ?? this.action,
@@ -9121,8 +9133,8 @@ class MapModerationAction extends DataClass
         reason: reason.present ? reason.value : this.reason,
         createdAt: createdAt ?? this.createdAt,
       );
-  MapModerationAction copyWithCompanion(MapModerationActionsCompanion data) {
-    return MapModerationAction(
+  MapModerationActionRow copyWithCompanion(MapModerationActionsCompanion data) {
+    return MapModerationActionRow(
       id: data.id.present ? data.id.value : this.id,
       actor: data.actor.present ? data.actor.value : this.actor,
       action: data.action.present ? data.action.value : this.action,
@@ -9138,7 +9150,7 @@ class MapModerationAction extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapModerationAction(')
+    return (StringBuffer('MapModerationActionRow(')
           ..write('id: $id, ')
           ..write('actor: $actor, ')
           ..write('action: $action, ')
@@ -9158,7 +9170,7 @@ class MapModerationAction extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapModerationAction &&
+      (other is MapModerationActionRow &&
           other.id == this.id &&
           other.actor == this.actor &&
           other.action == this.action &&
@@ -9171,7 +9183,7 @@ class MapModerationAction extends DataClass
 }
 
 class MapModerationActionsCompanion
-    extends UpdateCompanion<MapModerationAction> {
+    extends UpdateCompanion<MapModerationActionRow> {
   final Value<int> id;
   final Value<String> actor;
   final Value<String> action;
@@ -9207,7 +9219,7 @@ class MapModerationActionsCompanion
         targetType = Value(targetType),
         targetId = Value(targetId),
         createdAt = Value(createdAt);
-  static Insertable<MapModerationAction> custom({
+  static Insertable<MapModerationActionRow> custom({
     Expression<int>? id,
     Expression<String>? actor,
     Expression<String>? action,
@@ -9305,7 +9317,7 @@ class MapModerationActionsCompanion
 }
 
 class $MapUserTrustTable extends MapUserTrust
-    with TableInfo<$MapUserTrustTable, MapUserTrustData> {
+    with TableInfo<$MapUserTrustTable, MapUserTrustRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -9370,7 +9382,7 @@ class $MapUserTrustTable extends MapUserTrust
   String get actualTableName => $name;
   static const String $name = 'map_user_trust';
   @override
-  VerificationContext validateIntegrity(Insertable<MapUserTrustData> instance,
+  VerificationContext validateIntegrity(Insertable<MapUserTrustRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -9414,9 +9426,9 @@ class $MapUserTrustTable extends MapUserTrust
   @override
   Set<GeneratedColumn> get $primaryKey => {userId};
   @override
-  MapUserTrustData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapUserTrustRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapUserTrustData(
+    return MapUserTrustRow(
       userId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}user_id'])!,
       level: attachedDatabase.typeMapping
@@ -9438,15 +9450,14 @@ class $MapUserTrustTable extends MapUserTrust
   }
 }
 
-class MapUserTrustData extends DataClass
-    implements Insertable<MapUserTrustData> {
+class MapUserTrustRow extends DataClass implements Insertable<MapUserTrustRow> {
   final String userId;
   final int level;
   final int approvedCount;
   final int rejectedCount;
   final int upheldFlagsCount;
   final DateTime? suspendedUntil;
-  const MapUserTrustData(
+  const MapUserTrustRow(
       {required this.userId,
       required this.level,
       required this.approvedCount,
@@ -9480,10 +9491,10 @@ class MapUserTrustData extends DataClass
     );
   }
 
-  factory MapUserTrustData.fromJson(Map<String, dynamic> json,
+  factory MapUserTrustRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapUserTrustData(
+    return MapUserTrustRow(
       userId: serializer.fromJson<String>(json['userId']),
       level: serializer.fromJson<int>(json['level']),
       approvedCount: serializer.fromJson<int>(json['approvedCount']),
@@ -9505,14 +9516,14 @@ class MapUserTrustData extends DataClass
     };
   }
 
-  MapUserTrustData copyWith(
+  MapUserTrustRow copyWith(
           {String? userId,
           int? level,
           int? approvedCount,
           int? rejectedCount,
           int? upheldFlagsCount,
           Value<DateTime?> suspendedUntil = const Value.absent()}) =>
-      MapUserTrustData(
+      MapUserTrustRow(
         userId: userId ?? this.userId,
         level: level ?? this.level,
         approvedCount: approvedCount ?? this.approvedCount,
@@ -9521,8 +9532,8 @@ class MapUserTrustData extends DataClass
         suspendedUntil:
             suspendedUntil.present ? suspendedUntil.value : this.suspendedUntil,
       );
-  MapUserTrustData copyWithCompanion(MapUserTrustCompanion data) {
-    return MapUserTrustData(
+  MapUserTrustRow copyWithCompanion(MapUserTrustCompanion data) {
+    return MapUserTrustRow(
       userId: data.userId.present ? data.userId.value : this.userId,
       level: data.level.present ? data.level.value : this.level,
       approvedCount: data.approvedCount.present
@@ -9542,7 +9553,7 @@ class MapUserTrustData extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapUserTrustData(')
+    return (StringBuffer('MapUserTrustRow(')
           ..write('userId: $userId, ')
           ..write('level: $level, ')
           ..write('approvedCount: $approvedCount, ')
@@ -9559,7 +9570,7 @@ class MapUserTrustData extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapUserTrustData &&
+      (other is MapUserTrustRow &&
           other.userId == this.userId &&
           other.level == this.level &&
           other.approvedCount == this.approvedCount &&
@@ -9568,7 +9579,7 @@ class MapUserTrustData extends DataClass
           other.suspendedUntil == this.suspendedUntil);
 }
 
-class MapUserTrustCompanion extends UpdateCompanion<MapUserTrustData> {
+class MapUserTrustCompanion extends UpdateCompanion<MapUserTrustRow> {
   final Value<String> userId;
   final Value<int> level;
   final Value<int> approvedCount;
@@ -9594,7 +9605,7 @@ class MapUserTrustCompanion extends UpdateCompanion<MapUserTrustData> {
     this.suspendedUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : userId = Value(userId);
-  static Insertable<MapUserTrustData> custom({
+  static Insertable<MapUserTrustRow> custom({
     Expression<String>? userId,
     Expression<int>? level,
     Expression<int>? approvedCount,
@@ -9676,7 +9687,7 @@ class MapUserTrustCompanion extends UpdateCompanion<MapUserTrustData> {
 }
 
 class $MapReportTypeConfigsTable extends MapReportTypeConfigs
-    with TableInfo<$MapReportTypeConfigsTable, MapReportTypeConfig> {
+    with TableInfo<$MapReportTypeConfigsTable, MapReportTypeConfigRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -9713,7 +9724,7 @@ class $MapReportTypeConfigsTable extends MapReportTypeConfigs
   static const String $name = 'map_report_type_configs';
   @override
   VerificationContext validateIntegrity(
-      Insertable<MapReportTypeConfig> instance,
+      Insertable<MapReportTypeConfigRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -9743,9 +9754,9 @@ class $MapReportTypeConfigsTable extends MapReportTypeConfigs
   @override
   Set<GeneratedColumn> get $primaryKey => {typeKey};
   @override
-  MapReportTypeConfig map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapReportTypeConfigRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapReportTypeConfig(
+    return MapReportTypeConfigRow(
       typeKey: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}type_key'])!,
       name: attachedDatabase.typeMapping
@@ -9761,12 +9772,12 @@ class $MapReportTypeConfigsTable extends MapReportTypeConfigs
   }
 }
 
-class MapReportTypeConfig extends DataClass
-    implements Insertable<MapReportTypeConfig> {
+class MapReportTypeConfigRow extends DataClass
+    implements Insertable<MapReportTypeConfigRow> {
   final String typeKey;
   final String name;
   final int defaultTtlHours;
-  const MapReportTypeConfig(
+  const MapReportTypeConfigRow(
       {required this.typeKey,
       required this.name,
       required this.defaultTtlHours});
@@ -9787,10 +9798,10 @@ class MapReportTypeConfig extends DataClass
     );
   }
 
-  factory MapReportTypeConfig.fromJson(Map<String, dynamic> json,
+  factory MapReportTypeConfigRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapReportTypeConfig(
+    return MapReportTypeConfigRow(
       typeKey: serializer.fromJson<String>(json['typeKey']),
       name: serializer.fromJson<String>(json['name']),
       defaultTtlHours: serializer.fromJson<int>(json['defaultTtlHours']),
@@ -9806,15 +9817,15 @@ class MapReportTypeConfig extends DataClass
     };
   }
 
-  MapReportTypeConfig copyWith(
+  MapReportTypeConfigRow copyWith(
           {String? typeKey, String? name, int? defaultTtlHours}) =>
-      MapReportTypeConfig(
+      MapReportTypeConfigRow(
         typeKey: typeKey ?? this.typeKey,
         name: name ?? this.name,
         defaultTtlHours: defaultTtlHours ?? this.defaultTtlHours,
       );
-  MapReportTypeConfig copyWithCompanion(MapReportTypeConfigsCompanion data) {
-    return MapReportTypeConfig(
+  MapReportTypeConfigRow copyWithCompanion(MapReportTypeConfigsCompanion data) {
+    return MapReportTypeConfigRow(
       typeKey: data.typeKey.present ? data.typeKey.value : this.typeKey,
       name: data.name.present ? data.name.value : this.name,
       defaultTtlHours: data.defaultTtlHours.present
@@ -9825,7 +9836,7 @@ class MapReportTypeConfig extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('MapReportTypeConfig(')
+    return (StringBuffer('MapReportTypeConfigRow(')
           ..write('typeKey: $typeKey, ')
           ..write('name: $name, ')
           ..write('defaultTtlHours: $defaultTtlHours')
@@ -9838,14 +9849,14 @@ class MapReportTypeConfig extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapReportTypeConfig &&
+      (other is MapReportTypeConfigRow &&
           other.typeKey == this.typeKey &&
           other.name == this.name &&
           other.defaultTtlHours == this.defaultTtlHours);
 }
 
 class MapReportTypeConfigsCompanion
-    extends UpdateCompanion<MapReportTypeConfig> {
+    extends UpdateCompanion<MapReportTypeConfigRow> {
   final Value<String> typeKey;
   final Value<String> name;
   final Value<int> defaultTtlHours;
@@ -9864,7 +9875,7 @@ class MapReportTypeConfigsCompanion
   })  : typeKey = Value(typeKey),
         name = Value(name),
         defaultTtlHours = Value(defaultTtlHours);
-  static Insertable<MapReportTypeConfig> custom({
+  static Insertable<MapReportTypeConfigRow> custom({
     Expression<String>? typeKey,
     Expression<String>? name,
     Expression<int>? defaultTtlHours,
@@ -9921,7 +9932,8 @@ class MapReportTypeConfigsCompanion
   }
 }
 
-class $MapPacksTable extends MapPacks with TableInfo<$MapPacksTable, MapPack> {
+class $MapPacksTable extends MapPacks
+    with TableInfo<$MapPacksTable, MapPackRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -9980,7 +9992,7 @@ class $MapPacksTable extends MapPacks with TableInfo<$MapPacksTable, MapPack> {
   String get actualTableName => $name;
   static const String $name = 'map_packs';
   @override
-  VerificationContext validateIntegrity(Insertable<MapPack> instance,
+  VerificationContext validateIntegrity(Insertable<MapPackRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -10031,9 +10043,9 @@ class $MapPacksTable extends MapPacks with TableInfo<$MapPacksTable, MapPack> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapPack map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapPackRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapPack(
+    return MapPackRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       name: attachedDatabase.typeMapping
@@ -10057,7 +10069,7 @@ class $MapPacksTable extends MapPacks with TableInfo<$MapPacksTable, MapPack> {
   }
 }
 
-class MapPack extends DataClass implements Insertable<MapPack> {
+class MapPackRow extends DataClass implements Insertable<MapPackRow> {
   final String id;
   final String name;
   final String cells;
@@ -10065,7 +10077,7 @@ class MapPack extends DataClass implements Insertable<MapPack> {
   final DateTime downloadedAt;
   final DateTime? lastSyncedAt;
   final double? sizeBytes;
-  const MapPack(
+  const MapPackRow(
       {required this.id,
       required this.name,
       required this.cells,
@@ -10106,10 +10118,10 @@ class MapPack extends DataClass implements Insertable<MapPack> {
     );
   }
 
-  factory MapPack.fromJson(Map<String, dynamic> json,
+  factory MapPackRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapPack(
+    return MapPackRow(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       cells: serializer.fromJson<String>(json['cells']),
@@ -10133,7 +10145,7 @@ class MapPack extends DataClass implements Insertable<MapPack> {
     };
   }
 
-  MapPack copyWith(
+  MapPackRow copyWith(
           {String? id,
           String? name,
           String? cells,
@@ -10141,7 +10153,7 @@ class MapPack extends DataClass implements Insertable<MapPack> {
           DateTime? downloadedAt,
           Value<DateTime?> lastSyncedAt = const Value.absent(),
           Value<double?> sizeBytes = const Value.absent()}) =>
-      MapPack(
+      MapPackRow(
         id: id ?? this.id,
         name: name ?? this.name,
         cells: cells ?? this.cells,
@@ -10151,8 +10163,8 @@ class MapPack extends DataClass implements Insertable<MapPack> {
             lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
         sizeBytes: sizeBytes.present ? sizeBytes.value : this.sizeBytes,
       );
-  MapPack copyWithCompanion(MapPacksCompanion data) {
-    return MapPack(
+  MapPackRow copyWithCompanion(MapPacksCompanion data) {
+    return MapPackRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       cells: data.cells.present ? data.cells.value : this.cells,
@@ -10169,7 +10181,7 @@ class MapPack extends DataClass implements Insertable<MapPack> {
 
   @override
   String toString() {
-    return (StringBuffer('MapPack(')
+    return (StringBuffer('MapPackRow(')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('cells: $cells, ')
@@ -10187,7 +10199,7 @@ class MapPack extends DataClass implements Insertable<MapPack> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapPack &&
+      (other is MapPackRow &&
           other.id == this.id &&
           other.name == this.name &&
           other.cells == this.cells &&
@@ -10197,7 +10209,7 @@ class MapPack extends DataClass implements Insertable<MapPack> {
           other.sizeBytes == this.sizeBytes);
 }
 
-class MapPacksCompanion extends UpdateCompanion<MapPack> {
+class MapPacksCompanion extends UpdateCompanion<MapPackRow> {
   final Value<String> id;
   final Value<String> name;
   final Value<String> cells;
@@ -10230,7 +10242,7 @@ class MapPacksCompanion extends UpdateCompanion<MapPack> {
         cells = Value(cells),
         cellCount = Value(cellCount),
         downloadedAt = Value(downloadedAt);
-  static Insertable<MapPack> custom({
+  static Insertable<MapPackRow> custom({
     Expression<String>? id,
     Expression<String>? name,
     Expression<String>? cells,
@@ -10320,7 +10332,7 @@ class MapPacksCompanion extends UpdateCompanion<MapPack> {
 }
 
 class $MapOutboxTable extends MapOutbox
-    with TableInfo<$MapOutboxTable, MapOutboxData> {
+    with TableInfo<$MapOutboxTable, MapOutboxRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -10393,7 +10405,7 @@ class $MapOutboxTable extends MapOutbox
   String get actualTableName => $name;
   static const String $name = 'map_outbox';
   @override
-  VerificationContext validateIntegrity(Insertable<MapOutboxData> instance,
+  VerificationContext validateIntegrity(Insertable<MapOutboxRow> instance,
       {bool isInserting = false}) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
@@ -10444,9 +10456,9 @@ class $MapOutboxTable extends MapOutbox
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  MapOutboxData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MapOutboxRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MapOutboxData(
+    return MapOutboxRow(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
       type: attachedDatabase.typeMapping
@@ -10472,7 +10484,7 @@ class $MapOutboxTable extends MapOutbox
   }
 }
 
-class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
+class MapOutboxRow extends DataClass implements Insertable<MapOutboxRow> {
   final int id;
   final String type;
   final String payload;
@@ -10481,7 +10493,7 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
   final String? rejectCode;
   final DateTime createdAt;
   final DateTime? syncedAt;
-  const MapOutboxData(
+  const MapOutboxRow(
       {required this.id,
       required this.type,
       required this.payload,
@@ -10525,10 +10537,10 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
     );
   }
 
-  factory MapOutboxData.fromJson(Map<String, dynamic> json,
+  factory MapOutboxRow.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MapOutboxData(
+    return MapOutboxRow(
       id: serializer.fromJson<int>(json['id']),
       type: serializer.fromJson<String>(json['type']),
       payload: serializer.fromJson<String>(json['payload']),
@@ -10554,7 +10566,7 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
     };
   }
 
-  MapOutboxData copyWith(
+  MapOutboxRow copyWith(
           {int? id,
           String? type,
           String? payload,
@@ -10563,7 +10575,7 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
           Value<String?> rejectCode = const Value.absent(),
           DateTime? createdAt,
           Value<DateTime?> syncedAt = const Value.absent()}) =>
-      MapOutboxData(
+      MapOutboxRow(
         id: id ?? this.id,
         type: type ?? this.type,
         payload: payload ?? this.payload,
@@ -10573,8 +10585,8 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
         createdAt: createdAt ?? this.createdAt,
         syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
-  MapOutboxData copyWithCompanion(MapOutboxCompanion data) {
-    return MapOutboxData(
+  MapOutboxRow copyWithCompanion(MapOutboxCompanion data) {
+    return MapOutboxRow(
       id: data.id.present ? data.id.value : this.id,
       type: data.type.present ? data.type.value : this.type,
       payload: data.payload.present ? data.payload.value : this.payload,
@@ -10589,7 +10601,7 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
 
   @override
   String toString() {
-    return (StringBuffer('MapOutboxData(')
+    return (StringBuffer('MapOutboxRow(')
           ..write('id: $id, ')
           ..write('type: $type, ')
           ..write('payload: $payload, ')
@@ -10608,7 +10620,7 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MapOutboxData &&
+      (other is MapOutboxRow &&
           other.id == this.id &&
           other.type == this.type &&
           other.payload == this.payload &&
@@ -10619,7 +10631,7 @@ class MapOutboxData extends DataClass implements Insertable<MapOutboxData> {
           other.syncedAt == this.syncedAt);
 }
 
-class MapOutboxCompanion extends UpdateCompanion<MapOutboxData> {
+class MapOutboxCompanion extends UpdateCompanion<MapOutboxRow> {
   final Value<int> id;
   final Value<String> type;
   final Value<String> payload;
@@ -10651,7 +10663,7 @@ class MapOutboxCompanion extends UpdateCompanion<MapOutboxData> {
         payload = Value(payload),
         clientId = Value(clientId),
         createdAt = Value(createdAt);
-  static Insertable<MapOutboxData> custom({
+  static Insertable<MapOutboxRow> custom({
     Expression<int>? id,
     Expression<String>? type,
     Expression<String>? payload,
@@ -13202,15 +13214,16 @@ typedef $$MapCategoriesTableUpdateCompanionBuilder = MapCategoriesCompanion
 });
 
 final class $$MapCategoriesTableReferences
-    extends BaseReferences<_$AppDatabase, $MapCategoriesTable, MapCategory> {
+    extends BaseReferences<_$AppDatabase, $MapCategoriesTable, MapCategoryRow> {
   $$MapCategoriesTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$MapSpecializationsTable, List<MapSpecialization>>
-      _mapSpecializationsRefsTable(_$AppDatabase db) =>
-          MultiTypedResultKey.fromTable(db.mapSpecializations,
-              aliasName: $_aliasNameGenerator(
-                  db.mapCategories.id, db.mapSpecializations.categoryId));
+  static MultiTypedResultKey<$MapSpecializationsTable,
+      List<MapSpecializationRow>> _mapSpecializationsRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.mapSpecializations,
+          aliasName: $_aliasNameGenerator(
+              db.mapCategories.id, db.mapSpecializations.categoryId));
 
   $$MapSpecializationsTableProcessedTableManager get mapSpecializationsRefs {
     final manager =
@@ -13223,7 +13236,7 @@ final class $$MapCategoriesTableReferences
         manager.$state.copyWith(prefetchedData: cache));
   }
 
-  static MultiTypedResultKey<$MapPlacesTable, List<MapPlace>>
+  static MultiTypedResultKey<$MapPlacesTable, List<MapPlaceRow>>
       _mapPlacesRefsTable(_$AppDatabase db) =>
           MultiTypedResultKey.fromTable(db.mapPlaces,
               aliasName: $_aliasNameGenerator(
@@ -13422,14 +13435,14 @@ class $$MapCategoriesTableAnnotationComposer
 class $$MapCategoriesTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapCategoriesTable,
-    MapCategory,
+    MapCategoryRow,
     $$MapCategoriesTableFilterComposer,
     $$MapCategoriesTableOrderingComposer,
     $$MapCategoriesTableAnnotationComposer,
     $$MapCategoriesTableCreateCompanionBuilder,
     $$MapCategoriesTableUpdateCompanionBuilder,
-    (MapCategory, $$MapCategoriesTableReferences),
-    MapCategory,
+    (MapCategoryRow, $$MapCategoriesTableReferences),
+    MapCategoryRow,
     PrefetchHooks Function({bool mapSpecializationsRefs, bool mapPlacesRefs})> {
   $$MapCategoriesTableTableManager(_$AppDatabase db, $MapCategoriesTable table)
       : super(TableManagerState(
@@ -13532,14 +13545,14 @@ class $$MapCategoriesTableTableManager extends RootTableManager<
 typedef $$MapCategoriesTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapCategoriesTable,
-    MapCategory,
+    MapCategoryRow,
     $$MapCategoriesTableFilterComposer,
     $$MapCategoriesTableOrderingComposer,
     $$MapCategoriesTableAnnotationComposer,
     $$MapCategoriesTableCreateCompanionBuilder,
     $$MapCategoriesTableUpdateCompanionBuilder,
-    (MapCategory, $$MapCategoriesTableReferences),
-    MapCategory,
+    (MapCategoryRow, $$MapCategoriesTableReferences),
+    MapCategoryRow,
     PrefetchHooks Function({bool mapSpecializationsRefs, bool mapPlacesRefs})>;
 typedef $$MapSpecializationsTableCreateCompanionBuilder
     = MapSpecializationsCompanion Function({
@@ -13561,7 +13574,7 @@ typedef $$MapSpecializationsTableUpdateCompanionBuilder
 });
 
 final class $$MapSpecializationsTableReferences extends BaseReferences<
-    _$AppDatabase, $MapSpecializationsTable, MapSpecialization> {
+    _$AppDatabase, $MapSpecializationsTable, MapSpecializationRow> {
   $$MapSpecializationsTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
@@ -13580,7 +13593,7 @@ final class $$MapSpecializationsTableReferences extends BaseReferences<
   }
 
   static MultiTypedResultKey<$MapPlaceSpecializationsTable,
-      List<MapPlaceSpecialization>> _mapPlaceSpecializationsRefsTable(
+      List<MapPlaceSpecializationRow>> _mapPlaceSpecializationsRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.mapPlaceSpecializations,
           aliasName: $_aliasNameGenerator(db.mapSpecializations.id,
@@ -13774,14 +13787,14 @@ class $$MapSpecializationsTableAnnotationComposer
 class $$MapSpecializationsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapSpecializationsTable,
-    MapSpecialization,
+    MapSpecializationRow,
     $$MapSpecializationsTableFilterComposer,
     $$MapSpecializationsTableOrderingComposer,
     $$MapSpecializationsTableAnnotationComposer,
     $$MapSpecializationsTableCreateCompanionBuilder,
     $$MapSpecializationsTableUpdateCompanionBuilder,
-    (MapSpecialization, $$MapSpecializationsTableReferences),
-    MapSpecialization,
+    (MapSpecializationRow, $$MapSpecializationsTableReferences),
+    MapSpecializationRow,
     PrefetchHooks Function(
         {bool categoryId, bool mapPlaceSpecializationsRefs})> {
   $$MapSpecializationsTableTableManager(
@@ -13892,14 +13905,14 @@ class $$MapSpecializationsTableTableManager extends RootTableManager<
 typedef $$MapSpecializationsTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapSpecializationsTable,
-    MapSpecialization,
+    MapSpecializationRow,
     $$MapSpecializationsTableFilterComposer,
     $$MapSpecializationsTableOrderingComposer,
     $$MapSpecializationsTableAnnotationComposer,
     $$MapSpecializationsTableCreateCompanionBuilder,
     $$MapSpecializationsTableUpdateCompanionBuilder,
-    (MapSpecialization, $$MapSpecializationsTableReferences),
-    MapSpecialization,
+    (MapSpecializationRow, $$MapSpecializationsTableReferences),
+    MapSpecializationRow,
     PrefetchHooks Function(
         {bool categoryId, bool mapPlaceSpecializationsRefs})>;
 typedef $$MapPlacesTableCreateCompanionBuilder = MapPlacesCompanion Function({
@@ -13956,7 +13969,7 @@ typedef $$MapPlacesTableUpdateCompanionBuilder = MapPlacesCompanion Function({
 });
 
 final class $$MapPlacesTableReferences
-    extends BaseReferences<_$AppDatabase, $MapPlacesTable, MapPlace> {
+    extends BaseReferences<_$AppDatabase, $MapPlacesTable, MapPlaceRow> {
   $$MapPlacesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $MapCategoriesTable _categoryIdTable(_$AppDatabase db) =>
@@ -13974,7 +13987,7 @@ final class $$MapPlacesTableReferences
   }
 
   static MultiTypedResultKey<$MapPlaceSpecializationsTable,
-      List<MapPlaceSpecialization>> _mapPlaceSpecializationsRefsTable(
+      List<MapPlaceSpecializationRow>> _mapPlaceSpecializationsRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.mapPlaceSpecializations,
           aliasName: $_aliasNameGenerator(
@@ -13992,7 +14005,7 @@ final class $$MapPlacesTableReferences
         manager.$state.copyWith(prefetchedData: cache));
   }
 
-  static MultiTypedResultKey<$MapReviewsTable, List<MapReview>>
+  static MultiTypedResultKey<$MapReviewsTable, List<MapReviewRow>>
       _mapReviewsRefsTable(_$AppDatabase db) =>
           MultiTypedResultKey.fromTable(db.mapReviews,
               aliasName:
@@ -14008,7 +14021,7 @@ final class $$MapPlacesTableReferences
   }
 
   static MultiTypedResultKey<$MapFuelPriceReportsTable,
-      List<MapFuelPriceReport>> _mapFuelPriceReportsRefsTable(
+      List<MapFuelPriceReportRow>> _mapFuelPriceReportsRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.mapFuelPriceReports,
           aliasName: $_aliasNameGenerator(
@@ -14026,7 +14039,7 @@ final class $$MapPlacesTableReferences
   }
 
   static MultiTypedResultKey<$MapPlaceEditProposalsTable,
-      List<MapPlaceEditProposal>> _mapPlaceEditProposalsRefsTable(
+      List<MapPlaceEditProposalRow>> _mapPlaceEditProposalsRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.mapPlaceEditProposals,
           aliasName: $_aliasNameGenerator(
@@ -14516,14 +14529,14 @@ class $$MapPlacesTableAnnotationComposer
 class $$MapPlacesTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapPlacesTable,
-    MapPlace,
+    MapPlaceRow,
     $$MapPlacesTableFilterComposer,
     $$MapPlacesTableOrderingComposer,
     $$MapPlacesTableAnnotationComposer,
     $$MapPlacesTableCreateCompanionBuilder,
     $$MapPlacesTableUpdateCompanionBuilder,
-    (MapPlace, $$MapPlacesTableReferences),
-    MapPlace,
+    (MapPlaceRow, $$MapPlacesTableReferences),
+    MapPlaceRow,
     PrefetchHooks Function(
         {bool categoryId,
         bool mapPlaceSpecializationsRefs,
@@ -14750,14 +14763,14 @@ class $$MapPlacesTableTableManager extends RootTableManager<
 typedef $$MapPlacesTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapPlacesTable,
-    MapPlace,
+    MapPlaceRow,
     $$MapPlacesTableFilterComposer,
     $$MapPlacesTableOrderingComposer,
     $$MapPlacesTableAnnotationComposer,
     $$MapPlacesTableCreateCompanionBuilder,
     $$MapPlacesTableUpdateCompanionBuilder,
-    (MapPlace, $$MapPlacesTableReferences),
-    MapPlace,
+    (MapPlaceRow, $$MapPlacesTableReferences),
+    MapPlaceRow,
     PrefetchHooks Function(
         {bool categoryId,
         bool mapPlaceSpecializationsRefs,
@@ -14780,7 +14793,7 @@ typedef $$MapPlaceSpecializationsTableUpdateCompanionBuilder
 });
 
 final class $$MapPlaceSpecializationsTableReferences extends BaseReferences<
-    _$AppDatabase, $MapPlaceSpecializationsTable, MapPlaceSpecialization> {
+    _$AppDatabase, $MapPlaceSpecializationsTable, MapPlaceSpecializationRow> {
   $$MapPlaceSpecializationsTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
@@ -14969,14 +14982,14 @@ class $$MapPlaceSpecializationsTableAnnotationComposer
 class $$MapPlaceSpecializationsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapPlaceSpecializationsTable,
-    MapPlaceSpecialization,
+    MapPlaceSpecializationRow,
     $$MapPlaceSpecializationsTableFilterComposer,
     $$MapPlaceSpecializationsTableOrderingComposer,
     $$MapPlaceSpecializationsTableAnnotationComposer,
     $$MapPlaceSpecializationsTableCreateCompanionBuilder,
     $$MapPlaceSpecializationsTableUpdateCompanionBuilder,
-    (MapPlaceSpecialization, $$MapPlaceSpecializationsTableReferences),
-    MapPlaceSpecialization,
+    (MapPlaceSpecializationRow, $$MapPlaceSpecializationsTableReferences),
+    MapPlaceSpecializationRow,
     PrefetchHooks Function({bool placeId, bool specializationId})> {
   $$MapPlaceSpecializationsTableTableManager(
       _$AppDatabase db, $MapPlaceSpecializationsTable table)
@@ -15076,14 +15089,14 @@ typedef $$MapPlaceSpecializationsTableProcessedTableManager
     = ProcessedTableManager<
         _$AppDatabase,
         $MapPlaceSpecializationsTable,
-        MapPlaceSpecialization,
+        MapPlaceSpecializationRow,
         $$MapPlaceSpecializationsTableFilterComposer,
         $$MapPlaceSpecializationsTableOrderingComposer,
         $$MapPlaceSpecializationsTableAnnotationComposer,
         $$MapPlaceSpecializationsTableCreateCompanionBuilder,
         $$MapPlaceSpecializationsTableUpdateCompanionBuilder,
-        (MapPlaceSpecialization, $$MapPlaceSpecializationsTableReferences),
-        MapPlaceSpecialization,
+        (MapPlaceSpecializationRow, $$MapPlaceSpecializationsTableReferences),
+        MapPlaceSpecializationRow,
         PrefetchHooks Function({bool placeId, bool specializationId})>;
 typedef $$MapReviewsTableCreateCompanionBuilder = MapReviewsCompanion Function({
   required String id,
@@ -15115,7 +15128,7 @@ typedef $$MapReviewsTableUpdateCompanionBuilder = MapReviewsCompanion Function({
 });
 
 final class $$MapReviewsTableReferences
-    extends BaseReferences<_$AppDatabase, $MapReviewsTable, MapReview> {
+    extends BaseReferences<_$AppDatabase, $MapReviewsTable, MapReviewRow> {
   $$MapReviewsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $MapPlacesTable _placeIdTable(_$AppDatabase db) =>
@@ -15132,7 +15145,7 @@ final class $$MapReviewsTableReferences
         manager.$state.copyWith(prefetchedData: [item]));
   }
 
-  static MultiTypedResultKey<$MapReviewVotesTable, List<MapReviewVote>>
+  static MultiTypedResultKey<$MapReviewVotesTable, List<MapReviewVoteRow>>
       _mapReviewVotesRefsTable(_$AppDatabase db) =>
           MultiTypedResultKey.fromTable(db.mapReviewVotes,
               aliasName: $_aliasNameGenerator(
@@ -15377,14 +15390,14 @@ class $$MapReviewsTableAnnotationComposer
 class $$MapReviewsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapReviewsTable,
-    MapReview,
+    MapReviewRow,
     $$MapReviewsTableFilterComposer,
     $$MapReviewsTableOrderingComposer,
     $$MapReviewsTableAnnotationComposer,
     $$MapReviewsTableCreateCompanionBuilder,
     $$MapReviewsTableUpdateCompanionBuilder,
-    (MapReview, $$MapReviewsTableReferences),
-    MapReview,
+    (MapReviewRow, $$MapReviewsTableReferences),
+    MapReviewRow,
     PrefetchHooks Function({bool placeId, bool mapReviewVotesRefs})> {
   $$MapReviewsTableTableManager(_$AppDatabase db, $MapReviewsTable table)
       : super(TableManagerState(
@@ -15515,14 +15528,14 @@ class $$MapReviewsTableTableManager extends RootTableManager<
 typedef $$MapReviewsTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapReviewsTable,
-    MapReview,
+    MapReviewRow,
     $$MapReviewsTableFilterComposer,
     $$MapReviewsTableOrderingComposer,
     $$MapReviewsTableAnnotationComposer,
     $$MapReviewsTableCreateCompanionBuilder,
     $$MapReviewsTableUpdateCompanionBuilder,
-    (MapReview, $$MapReviewsTableReferences),
-    MapReview,
+    (MapReviewRow, $$MapReviewsTableReferences),
+    MapReviewRow,
     PrefetchHooks Function({bool placeId, bool mapReviewVotesRefs})>;
 typedef $$MapReviewVotesTableCreateCompanionBuilder = MapReviewVotesCompanion
     Function({
@@ -15539,8 +15552,8 @@ typedef $$MapReviewVotesTableUpdateCompanionBuilder = MapReviewVotesCompanion
   Value<int> rowid,
 });
 
-final class $$MapReviewVotesTableReferences
-    extends BaseReferences<_$AppDatabase, $MapReviewVotesTable, MapReviewVote> {
+final class $$MapReviewVotesTableReferences extends BaseReferences<
+    _$AppDatabase, $MapReviewVotesTable, MapReviewVoteRow> {
   $$MapReviewVotesTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
@@ -15670,14 +15683,14 @@ class $$MapReviewVotesTableAnnotationComposer
 class $$MapReviewVotesTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapReviewVotesTable,
-    MapReviewVote,
+    MapReviewVoteRow,
     $$MapReviewVotesTableFilterComposer,
     $$MapReviewVotesTableOrderingComposer,
     $$MapReviewVotesTableAnnotationComposer,
     $$MapReviewVotesTableCreateCompanionBuilder,
     $$MapReviewVotesTableUpdateCompanionBuilder,
-    (MapReviewVote, $$MapReviewVotesTableReferences),
-    MapReviewVote,
+    (MapReviewVoteRow, $$MapReviewVotesTableReferences),
+    MapReviewVoteRow,
     PrefetchHooks Function({bool reviewId})> {
   $$MapReviewVotesTableTableManager(
       _$AppDatabase db, $MapReviewVotesTable table)
@@ -15761,14 +15774,14 @@ class $$MapReviewVotesTableTableManager extends RootTableManager<
 typedef $$MapReviewVotesTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapReviewVotesTable,
-    MapReviewVote,
+    MapReviewVoteRow,
     $$MapReviewVotesTableFilterComposer,
     $$MapReviewVotesTableOrderingComposer,
     $$MapReviewVotesTableAnnotationComposer,
     $$MapReviewVotesTableCreateCompanionBuilder,
     $$MapReviewVotesTableUpdateCompanionBuilder,
-    (MapReviewVote, $$MapReviewVotesTableReferences),
-    MapReviewVote,
+    (MapReviewVoteRow, $$MapReviewVotesTableReferences),
+    MapReviewVoteRow,
     PrefetchHooks Function({bool reviewId})>;
 typedef $$MapFuelPriceReportsTableCreateCompanionBuilder
     = MapFuelPriceReportsCompanion Function({
@@ -15798,7 +15811,7 @@ typedef $$MapFuelPriceReportsTableUpdateCompanionBuilder
 });
 
 final class $$MapFuelPriceReportsTableReferences extends BaseReferences<
-    _$AppDatabase, $MapFuelPriceReportsTable, MapFuelPriceReport> {
+    _$AppDatabase, $MapFuelPriceReportsTable, MapFuelPriceReportRow> {
   $$MapFuelPriceReportsTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
@@ -15984,14 +15997,14 @@ class $$MapFuelPriceReportsTableAnnotationComposer
 class $$MapFuelPriceReportsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapFuelPriceReportsTable,
-    MapFuelPriceReport,
+    MapFuelPriceReportRow,
     $$MapFuelPriceReportsTableFilterComposer,
     $$MapFuelPriceReportsTableOrderingComposer,
     $$MapFuelPriceReportsTableAnnotationComposer,
     $$MapFuelPriceReportsTableCreateCompanionBuilder,
     $$MapFuelPriceReportsTableUpdateCompanionBuilder,
-    (MapFuelPriceReport, $$MapFuelPriceReportsTableReferences),
-    MapFuelPriceReport,
+    (MapFuelPriceReportRow, $$MapFuelPriceReportsTableReferences),
+    MapFuelPriceReportRow,
     PrefetchHooks Function({bool placeId})> {
   $$MapFuelPriceReportsTableTableManager(
       _$AppDatabase db, $MapFuelPriceReportsTable table)
@@ -16102,14 +16115,14 @@ class $$MapFuelPriceReportsTableTableManager extends RootTableManager<
 typedef $$MapFuelPriceReportsTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapFuelPriceReportsTable,
-    MapFuelPriceReport,
+    MapFuelPriceReportRow,
     $$MapFuelPriceReportsTableFilterComposer,
     $$MapFuelPriceReportsTableOrderingComposer,
     $$MapFuelPriceReportsTableAnnotationComposer,
     $$MapFuelPriceReportsTableCreateCompanionBuilder,
     $$MapFuelPriceReportsTableUpdateCompanionBuilder,
-    (MapFuelPriceReport, $$MapFuelPriceReportsTableReferences),
-    MapFuelPriceReport,
+    (MapFuelPriceReportRow, $$MapFuelPriceReportsTableReferences),
+    MapFuelPriceReportRow,
     PrefetchHooks Function({bool placeId})>;
 typedef $$MapPlaceEditProposalsTableCreateCompanionBuilder
     = MapPlaceEditProposalsCompanion Function({
@@ -16141,7 +16154,7 @@ typedef $$MapPlaceEditProposalsTableUpdateCompanionBuilder
 });
 
 final class $$MapPlaceEditProposalsTableReferences extends BaseReferences<
-    _$AppDatabase, $MapPlaceEditProposalsTable, MapPlaceEditProposal> {
+    _$AppDatabase, $MapPlaceEditProposalsTable, MapPlaceEditProposalRow> {
   $$MapPlaceEditProposalsTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
@@ -16336,14 +16349,14 @@ class $$MapPlaceEditProposalsTableAnnotationComposer
 class $$MapPlaceEditProposalsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapPlaceEditProposalsTable,
-    MapPlaceEditProposal,
+    MapPlaceEditProposalRow,
     $$MapPlaceEditProposalsTableFilterComposer,
     $$MapPlaceEditProposalsTableOrderingComposer,
     $$MapPlaceEditProposalsTableAnnotationComposer,
     $$MapPlaceEditProposalsTableCreateCompanionBuilder,
     $$MapPlaceEditProposalsTableUpdateCompanionBuilder,
-    (MapPlaceEditProposal, $$MapPlaceEditProposalsTableReferences),
-    MapPlaceEditProposal,
+    (MapPlaceEditProposalRow, $$MapPlaceEditProposalsTableReferences),
+    MapPlaceEditProposalRow,
     PrefetchHooks Function({bool placeId})> {
   $$MapPlaceEditProposalsTableTableManager(
       _$AppDatabase db, $MapPlaceEditProposalsTable table)
@@ -16460,14 +16473,14 @@ typedef $$MapPlaceEditProposalsTableProcessedTableManager
     = ProcessedTableManager<
         _$AppDatabase,
         $MapPlaceEditProposalsTable,
-        MapPlaceEditProposal,
+        MapPlaceEditProposalRow,
         $$MapPlaceEditProposalsTableFilterComposer,
         $$MapPlaceEditProposalsTableOrderingComposer,
         $$MapPlaceEditProposalsTableAnnotationComposer,
         $$MapPlaceEditProposalsTableCreateCompanionBuilder,
         $$MapPlaceEditProposalsTableUpdateCompanionBuilder,
-        (MapPlaceEditProposal, $$MapPlaceEditProposalsTableReferences),
-        MapPlaceEditProposal,
+        (MapPlaceEditProposalRow, $$MapPlaceEditProposalsTableReferences),
+        MapPlaceEditProposalRow,
         PrefetchHooks Function({bool placeId})>;
 typedef $$MapReportsTableCreateCompanionBuilder = MapReportsCompanion Function({
   required String id,
@@ -16509,10 +16522,10 @@ typedef $$MapReportsTableUpdateCompanionBuilder = MapReportsCompanion Function({
 });
 
 final class $$MapReportsTableReferences
-    extends BaseReferences<_$AppDatabase, $MapReportsTable, MapReport> {
+    extends BaseReferences<_$AppDatabase, $MapReportsTable, MapReportRow> {
   $$MapReportsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$MapReportVotesTable, List<MapReportVote>>
+  static MultiTypedResultKey<$MapReportVotesTable, List<MapReportVoteRow>>
       _mapReportVotesRefsTable(_$AppDatabase db) =>
           MultiTypedResultKey.fromTable(db.mapReportVotes,
               aliasName: $_aliasNameGenerator(
@@ -16750,14 +16763,14 @@ class $$MapReportsTableAnnotationComposer
 class $$MapReportsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapReportsTable,
-    MapReport,
+    MapReportRow,
     $$MapReportsTableFilterComposer,
     $$MapReportsTableOrderingComposer,
     $$MapReportsTableAnnotationComposer,
     $$MapReportsTableCreateCompanionBuilder,
     $$MapReportsTableUpdateCompanionBuilder,
-    (MapReport, $$MapReportsTableReferences),
-    MapReport,
+    (MapReportRow, $$MapReportsTableReferences),
+    MapReportRow,
     PrefetchHooks Function({bool mapReportVotesRefs})> {
   $$MapReportsTableTableManager(_$AppDatabase db, $MapReportsTable table)
       : super(TableManagerState(
@@ -16882,14 +16895,14 @@ class $$MapReportsTableTableManager extends RootTableManager<
 typedef $$MapReportsTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapReportsTable,
-    MapReport,
+    MapReportRow,
     $$MapReportsTableFilterComposer,
     $$MapReportsTableOrderingComposer,
     $$MapReportsTableAnnotationComposer,
     $$MapReportsTableCreateCompanionBuilder,
     $$MapReportsTableUpdateCompanionBuilder,
-    (MapReport, $$MapReportsTableReferences),
-    MapReport,
+    (MapReportRow, $$MapReportsTableReferences),
+    MapReportRow,
     PrefetchHooks Function({bool mapReportVotesRefs})>;
 typedef $$MapReportVotesTableCreateCompanionBuilder = MapReportVotesCompanion
     Function({
@@ -16906,8 +16919,8 @@ typedef $$MapReportVotesTableUpdateCompanionBuilder = MapReportVotesCompanion
   Value<int> rowid,
 });
 
-final class $$MapReportVotesTableReferences
-    extends BaseReferences<_$AppDatabase, $MapReportVotesTable, MapReportVote> {
+final class $$MapReportVotesTableReferences extends BaseReferences<
+    _$AppDatabase, $MapReportVotesTable, MapReportVoteRow> {
   $$MapReportVotesTableReferences(
       super.$_db, super.$_table, super.$_typedResult);
 
@@ -17037,14 +17050,14 @@ class $$MapReportVotesTableAnnotationComposer
 class $$MapReportVotesTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapReportVotesTable,
-    MapReportVote,
+    MapReportVoteRow,
     $$MapReportVotesTableFilterComposer,
     $$MapReportVotesTableOrderingComposer,
     $$MapReportVotesTableAnnotationComposer,
     $$MapReportVotesTableCreateCompanionBuilder,
     $$MapReportVotesTableUpdateCompanionBuilder,
-    (MapReportVote, $$MapReportVotesTableReferences),
-    MapReportVote,
+    (MapReportVoteRow, $$MapReportVotesTableReferences),
+    MapReportVoteRow,
     PrefetchHooks Function({bool reportId})> {
   $$MapReportVotesTableTableManager(
       _$AppDatabase db, $MapReportVotesTable table)
@@ -17128,14 +17141,14 @@ class $$MapReportVotesTableTableManager extends RootTableManager<
 typedef $$MapReportVotesTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapReportVotesTable,
-    MapReportVote,
+    MapReportVoteRow,
     $$MapReportVotesTableFilterComposer,
     $$MapReportVotesTableOrderingComposer,
     $$MapReportVotesTableAnnotationComposer,
     $$MapReportVotesTableCreateCompanionBuilder,
     $$MapReportVotesTableUpdateCompanionBuilder,
-    (MapReportVote, $$MapReportVotesTableReferences),
-    MapReportVote,
+    (MapReportVoteRow, $$MapReportVotesTableReferences),
+    MapReportVoteRow,
     PrefetchHooks Function({bool reportId})>;
 typedef $$MapFlagsTableCreateCompanionBuilder = MapFlagsCompanion Function({
   required String id,
@@ -17300,14 +17313,14 @@ class $$MapFlagsTableAnnotationComposer
 class $$MapFlagsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapFlagsTable,
-    MapFlag,
+    MapFlagRow,
     $$MapFlagsTableFilterComposer,
     $$MapFlagsTableOrderingComposer,
     $$MapFlagsTableAnnotationComposer,
     $$MapFlagsTableCreateCompanionBuilder,
     $$MapFlagsTableUpdateCompanionBuilder,
-    (MapFlag, BaseReferences<_$AppDatabase, $MapFlagsTable, MapFlag>),
-    MapFlag,
+    (MapFlagRow, BaseReferences<_$AppDatabase, $MapFlagsTable, MapFlagRow>),
+    MapFlagRow,
     PrefetchHooks Function()> {
   $$MapFlagsTableTableManager(_$AppDatabase db, $MapFlagsTable table)
       : super(TableManagerState(
@@ -17385,14 +17398,14 @@ class $$MapFlagsTableTableManager extends RootTableManager<
 typedef $$MapFlagsTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapFlagsTable,
-    MapFlag,
+    MapFlagRow,
     $$MapFlagsTableFilterComposer,
     $$MapFlagsTableOrderingComposer,
     $$MapFlagsTableAnnotationComposer,
     $$MapFlagsTableCreateCompanionBuilder,
     $$MapFlagsTableUpdateCompanionBuilder,
-    (MapFlag, BaseReferences<_$AppDatabase, $MapFlagsTable, MapFlag>),
-    MapFlag,
+    (MapFlagRow, BaseReferences<_$AppDatabase, $MapFlagsTable, MapFlagRow>),
+    MapFlagRow,
     PrefetchHooks Function()>;
 typedef $$MapModerationActionsTableCreateCompanionBuilder
     = MapModerationActionsCompanion Function({
@@ -17533,18 +17546,18 @@ class $$MapModerationActionsTableAnnotationComposer
 class $$MapModerationActionsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapModerationActionsTable,
-    MapModerationAction,
+    MapModerationActionRow,
     $$MapModerationActionsTableFilterComposer,
     $$MapModerationActionsTableOrderingComposer,
     $$MapModerationActionsTableAnnotationComposer,
     $$MapModerationActionsTableCreateCompanionBuilder,
     $$MapModerationActionsTableUpdateCompanionBuilder,
     (
-      MapModerationAction,
+      MapModerationActionRow,
       BaseReferences<_$AppDatabase, $MapModerationActionsTable,
-          MapModerationAction>
+          MapModerationActionRow>
     ),
-    MapModerationAction,
+    MapModerationActionRow,
     PrefetchHooks Function()> {
   $$MapModerationActionsTableTableManager(
       _$AppDatabase db, $MapModerationActionsTable table)
@@ -17614,18 +17627,18 @@ typedef $$MapModerationActionsTableProcessedTableManager
     = ProcessedTableManager<
         _$AppDatabase,
         $MapModerationActionsTable,
-        MapModerationAction,
+        MapModerationActionRow,
         $$MapModerationActionsTableFilterComposer,
         $$MapModerationActionsTableOrderingComposer,
         $$MapModerationActionsTableAnnotationComposer,
         $$MapModerationActionsTableCreateCompanionBuilder,
         $$MapModerationActionsTableUpdateCompanionBuilder,
         (
-          MapModerationAction,
+          MapModerationActionRow,
           BaseReferences<_$AppDatabase, $MapModerationActionsTable,
-              MapModerationAction>
+              MapModerationActionRow>
         ),
-        MapModerationAction,
+        MapModerationActionRow,
         PrefetchHooks Function()>;
 typedef $$MapUserTrustTableCreateCompanionBuilder = MapUserTrustCompanion
     Function({
@@ -17741,17 +17754,17 @@ class $$MapUserTrustTableAnnotationComposer
 class $$MapUserTrustTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapUserTrustTable,
-    MapUserTrustData,
+    MapUserTrustRow,
     $$MapUserTrustTableFilterComposer,
     $$MapUserTrustTableOrderingComposer,
     $$MapUserTrustTableAnnotationComposer,
     $$MapUserTrustTableCreateCompanionBuilder,
     $$MapUserTrustTableUpdateCompanionBuilder,
     (
-      MapUserTrustData,
-      BaseReferences<_$AppDatabase, $MapUserTrustTable, MapUserTrustData>
+      MapUserTrustRow,
+      BaseReferences<_$AppDatabase, $MapUserTrustTable, MapUserTrustRow>
     ),
-    MapUserTrustData,
+    MapUserTrustRow,
     PrefetchHooks Function()> {
   $$MapUserTrustTableTableManager(_$AppDatabase db, $MapUserTrustTable table)
       : super(TableManagerState(
@@ -17809,17 +17822,17 @@ class $$MapUserTrustTableTableManager extends RootTableManager<
 typedef $$MapUserTrustTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapUserTrustTable,
-    MapUserTrustData,
+    MapUserTrustRow,
     $$MapUserTrustTableFilterComposer,
     $$MapUserTrustTableOrderingComposer,
     $$MapUserTrustTableAnnotationComposer,
     $$MapUserTrustTableCreateCompanionBuilder,
     $$MapUserTrustTableUpdateCompanionBuilder,
     (
-      MapUserTrustData,
-      BaseReferences<_$AppDatabase, $MapUserTrustTable, MapUserTrustData>
+      MapUserTrustRow,
+      BaseReferences<_$AppDatabase, $MapUserTrustTable, MapUserTrustRow>
     ),
-    MapUserTrustData,
+    MapUserTrustRow,
     PrefetchHooks Function()>;
 typedef $$MapReportTypeConfigsTableCreateCompanionBuilder
     = MapReportTypeConfigsCompanion Function({
@@ -17898,18 +17911,18 @@ class $$MapReportTypeConfigsTableAnnotationComposer
 class $$MapReportTypeConfigsTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapReportTypeConfigsTable,
-    MapReportTypeConfig,
+    MapReportTypeConfigRow,
     $$MapReportTypeConfigsTableFilterComposer,
     $$MapReportTypeConfigsTableOrderingComposer,
     $$MapReportTypeConfigsTableAnnotationComposer,
     $$MapReportTypeConfigsTableCreateCompanionBuilder,
     $$MapReportTypeConfigsTableUpdateCompanionBuilder,
     (
-      MapReportTypeConfig,
+      MapReportTypeConfigRow,
       BaseReferences<_$AppDatabase, $MapReportTypeConfigsTable,
-          MapReportTypeConfig>
+          MapReportTypeConfigRow>
     ),
-    MapReportTypeConfig,
+    MapReportTypeConfigRow,
     PrefetchHooks Function()> {
   $$MapReportTypeConfigsTableTableManager(
       _$AppDatabase db, $MapReportTypeConfigsTable table)
@@ -17959,18 +17972,18 @@ typedef $$MapReportTypeConfigsTableProcessedTableManager
     = ProcessedTableManager<
         _$AppDatabase,
         $MapReportTypeConfigsTable,
-        MapReportTypeConfig,
+        MapReportTypeConfigRow,
         $$MapReportTypeConfigsTableFilterComposer,
         $$MapReportTypeConfigsTableOrderingComposer,
         $$MapReportTypeConfigsTableAnnotationComposer,
         $$MapReportTypeConfigsTableCreateCompanionBuilder,
         $$MapReportTypeConfigsTableUpdateCompanionBuilder,
         (
-          MapReportTypeConfig,
+          MapReportTypeConfigRow,
           BaseReferences<_$AppDatabase, $MapReportTypeConfigsTable,
-              MapReportTypeConfig>
+              MapReportTypeConfigRow>
         ),
-        MapReportTypeConfig,
+        MapReportTypeConfigRow,
         PrefetchHooks Function()>;
 typedef $$MapPacksTableCreateCompanionBuilder = MapPacksCompanion Function({
   required String id,
@@ -18091,14 +18104,14 @@ class $$MapPacksTableAnnotationComposer
 class $$MapPacksTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapPacksTable,
-    MapPack,
+    MapPackRow,
     $$MapPacksTableFilterComposer,
     $$MapPacksTableOrderingComposer,
     $$MapPacksTableAnnotationComposer,
     $$MapPacksTableCreateCompanionBuilder,
     $$MapPacksTableUpdateCompanionBuilder,
-    (MapPack, BaseReferences<_$AppDatabase, $MapPacksTable, MapPack>),
-    MapPack,
+    (MapPackRow, BaseReferences<_$AppDatabase, $MapPacksTable, MapPackRow>),
+    MapPackRow,
     PrefetchHooks Function()> {
   $$MapPacksTableTableManager(_$AppDatabase db, $MapPacksTable table)
       : super(TableManagerState(
@@ -18160,14 +18173,14 @@ class $$MapPacksTableTableManager extends RootTableManager<
 typedef $$MapPacksTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapPacksTable,
-    MapPack,
+    MapPackRow,
     $$MapPacksTableFilterComposer,
     $$MapPacksTableOrderingComposer,
     $$MapPacksTableAnnotationComposer,
     $$MapPacksTableCreateCompanionBuilder,
     $$MapPacksTableUpdateCompanionBuilder,
-    (MapPack, BaseReferences<_$AppDatabase, $MapPacksTable, MapPack>),
-    MapPack,
+    (MapPackRow, BaseReferences<_$AppDatabase, $MapPacksTable, MapPackRow>),
+    MapPackRow,
     PrefetchHooks Function()>;
 typedef $$MapOutboxTableCreateCompanionBuilder = MapOutboxCompanion Function({
   Value<int> id,
@@ -18295,17 +18308,17 @@ class $$MapOutboxTableAnnotationComposer
 class $$MapOutboxTableTableManager extends RootTableManager<
     _$AppDatabase,
     $MapOutboxTable,
-    MapOutboxData,
+    MapOutboxRow,
     $$MapOutboxTableFilterComposer,
     $$MapOutboxTableOrderingComposer,
     $$MapOutboxTableAnnotationComposer,
     $$MapOutboxTableCreateCompanionBuilder,
     $$MapOutboxTableUpdateCompanionBuilder,
     (
-      MapOutboxData,
-      BaseReferences<_$AppDatabase, $MapOutboxTable, MapOutboxData>
+      MapOutboxRow,
+      BaseReferences<_$AppDatabase, $MapOutboxTable, MapOutboxRow>
     ),
-    MapOutboxData,
+    MapOutboxRow,
     PrefetchHooks Function()> {
   $$MapOutboxTableTableManager(_$AppDatabase db, $MapOutboxTable table)
       : super(TableManagerState(
@@ -18367,17 +18380,17 @@ class $$MapOutboxTableTableManager extends RootTableManager<
 typedef $$MapOutboxTableProcessedTableManager = ProcessedTableManager<
     _$AppDatabase,
     $MapOutboxTable,
-    MapOutboxData,
+    MapOutboxRow,
     $$MapOutboxTableFilterComposer,
     $$MapOutboxTableOrderingComposer,
     $$MapOutboxTableAnnotationComposer,
     $$MapOutboxTableCreateCompanionBuilder,
     $$MapOutboxTableUpdateCompanionBuilder,
     (
-      MapOutboxData,
-      BaseReferences<_$AppDatabase, $MapOutboxTable, MapOutboxData>
+      MapOutboxRow,
+      BaseReferences<_$AppDatabase, $MapOutboxTable, MapOutboxRow>
     ),
-    MapOutboxData,
+    MapOutboxRow,
     PrefetchHooks Function()>;
 
 class $AppDatabaseManager {

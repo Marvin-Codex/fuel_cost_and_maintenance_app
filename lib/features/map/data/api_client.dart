@@ -5,6 +5,7 @@ import '../domain/review.dart';
 import '../domain/report.dart';
 import '../domain/fuel_price.dart' as fuel_price;
 import '../domain/specialization.dart';
+import '../domain/place_edit_proposal.dart' as place_edit_proposal;
 
 /// API client for community map endpoints
 class MapApiClient {
@@ -155,7 +156,7 @@ class MapApiClient {
         MapPlace.fromJson(data as Map<String, dynamic>));
   }
 
-  Future<MapPlaceEditProposal> proposePlaceEdit(
+  Future<place_edit_proposal.MapPlaceEditProposal> proposePlaceEdit(
     String placeId,
     Map<String, dynamic> changes,
     String clientId,
@@ -171,7 +172,7 @@ class MapApiClient {
       body: body,
     );
     return _handleResponse(response, (data) =>
-        MapPlaceEditProposal.fromJson(data as Map<String, dynamic>));
+        place_edit_proposal.MapPlaceEditProposal.fromJson(data as Map<String, dynamic>));
   }
 
   // ============================================================
@@ -204,7 +205,7 @@ class MapApiClient {
     final body = jsonEncode({
       'place': review.placeId,
       'rating': review.rating,
-      'text': review.reviewText,
+      'review_text': review.reviewText,
       'visited_verified': review.visitedVerified,
       'client_id': review.clientId,
     });
@@ -221,7 +222,7 @@ class MapApiClient {
   Future<MapReview> updateReview(MapReview review) async {
     final body = jsonEncode({
       'rating': review.rating,
-      'text': review.reviewText,
+      'review_text': review.reviewText,
       'visited_verified': review.visitedVerified,
     });
 
@@ -397,7 +398,7 @@ class MapApiClient {
       if (data is Map && data['places'] is List) {
         return _parseList(data['places'], (json) => MapPlace.fromJson(json as Map<String, dynamic>));
       }
-      return <MapPlace>[];
+      return [];
     });
   }
 
@@ -416,7 +417,7 @@ class MapApiClient {
       if (data is Map && data['places'] is List) {
         return _parseList(data['places'], (json) => MapPlace.fromJson(json as Map<String, dynamic>));
       }
-      return <MapPlace>[];
+      return [];
     });
   }
 

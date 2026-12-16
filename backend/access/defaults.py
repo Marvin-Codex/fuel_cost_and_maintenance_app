@@ -12,7 +12,8 @@ def _crud(*resources):
 
 
 _FOUR = ("vehicles", "fuel", "trips", "maintenance")
-CORE = _crud(*_FOUR) + [
+_PLACES = ("places",)
+CORE = _crud(*_FOUR) + _crud(*_PLACES) + [
     "analytics.view", "telemetry.manage", "servicecentres.view",
     "workspace.manage", "billing.manage",
 ]
@@ -36,19 +37,25 @@ PLANS = [
          description="Registered organization with roles. Limits are set per customer."),
 ]
 
-_VIEW = ["vehicles.view", "fuel.view", "trips.view", "maintenance.view", "analytics.view", "servicecentres.view"]
+_VIEW = ["vehicles.view", "fuel.view", "trips.view", "maintenance.view", "analytics.view", "servicecentres.view", "places.view"]
+_PLACES_CRUD = _crud(*_PLACES)
+_PLACES_INTERACTION = ["places.review.add", "places.review.edit", "places.review.delete", "places.review.vote",
+                       "places.price.add", "places.flag.add", "places.flag.vote", "places.proposal.add"]
+_PLACES_MODERATE = ["places.proposal.moderate", "places.flag.moderate"]
+
 ROLES = [
     dict(key="owner", name="Owner", permissions=ALL),
     dict(key="admin", name="Administrator", permissions=[c for c in ALL if c != "billing.manage"]),
     dict(key="manager", name="Manager",
-         permissions=_crud(*_FOUR) + ["analytics.view", "analytics.export", "predictions.use",
+         permissions=_crud(*_FOUR) + _PLACES_CRUD + _PLACES_INTERACTION + ["analytics.view", "analytics.export", "predictions.use",
                                       "servicecentres.view", "members.view"]),
     dict(key="member", name="Member",
          permissions=[f"{r}.{a}" for r in _FOUR for a in ("view", "add", "edit")]
+         + _PLACES_CRUD + _PLACES_INTERACTION
          + ["analytics.view", "predictions.use", "servicecentres.view", "members.view"]),
     dict(key="staff", name="Staff / Driver", default_vehicle_scope="assigned",
          permissions=["vehicles.view", "fuel.view", "fuel.add", "trips.view", "trips.add",
-                      "maintenance.view", "maintenance.add", "servicecentres.view"]),
+                      "maintenance.view", "maintenance.add", "servicecentres.view", "places.view", "places.add"]),
     dict(key="viewer", name="Viewer", permissions=_VIEW),
 ]
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' as flutter_map;
 import '../../domain/place.dart';
 
-flutter_map.Marker buildPlaceMarker({
+/// Builds the child widget for a place marker
+Widget buildPlaceMarkerChild({
   required MapPlace place,
   required VoidCallback onTap,
 }) {
@@ -34,32 +34,27 @@ flutter_map.Marker buildPlaceMarker({
     return icons[categoryId] ?? Icons.place;
   }
 
-  return flutter_map.Marker(
-    point: place.location,
-    width: 40,
-    height: 40,
-    child: GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-          color: getCategoryColor(place.category.id),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Center(
-          child: Icon(
-            getCategoryIcon(place.category.id),
-            color: Colors.white,
-            size: 18,
+  return GestureDetector(
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: getCategoryColor(place.category.id),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.3),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
           ),
+        ],
+      ),
+      child: Center(
+        child: Icon(
+          getCategoryIcon(place.category.id),
+          color: Colors.white,
+          size: 18,
         ),
       ),
     ),

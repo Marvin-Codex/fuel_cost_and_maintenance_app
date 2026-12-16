@@ -1,11 +1,8 @@
 import 'dart:io';
-
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
-
-import '../features/map/data/map_dao.dart';
 
 part 'app_database.g.dart';
 
@@ -123,6 +120,7 @@ class SyncQueue extends Table {
 /// ===== Community Map Tables (Phase 1) =====
 
 /// Taxonomy categories (mechanic, fuel, ev_charging, battery_swap, lodging...)
+@DataClassName('MapCategoryRow')
 class MapCategories extends Table {
   TextColumn get id => text().withLength(min: 1, max: 50)(); // key: 'fuel', 'mechanic', etc.
   TextColumn get name => text().withLength(min: 1, max: 60)();
@@ -137,6 +135,7 @@ class MapCategories extends Table {
 }
 
 /// Specializations scoped to a category (e.g., 'engine' under 'mechanic')
+@DataClassName('MapSpecializationRow')
 class MapSpecializations extends Table {
   TextColumn get id => text().withLength(min: 1, max: 50)(); // key
   TextColumn get categoryId =>
@@ -150,6 +149,7 @@ class MapSpecializations extends Table {
 }
 
 /// Places (mechanics, fuel stations, EV chargers, lodging, etc.)
+@DataClassName('MapPlaceRow')
 class MapPlaces extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get categoryId =>
@@ -181,6 +181,7 @@ class MapPlaces extends Table {
 }
 
 /// Place <-> Specialization many-to-many
+@DataClassName('MapPlaceSpecializationRow')
 class MapPlaceSpecializations extends Table {
   TextColumn get placeId =>
       text().withLength(min: 1, max: 100).references(MapPlaces, #id)();
@@ -194,6 +195,7 @@ class MapPlaceSpecializations extends Table {
 }
 
 /// Reviews (one per user per place)
+@DataClassName('MapReviewRow')
 class MapReviews extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get placeId =>
@@ -213,6 +215,7 @@ class MapReviews extends Table {
 }
 
 /// Review helpful votes
+@DataClassName('MapReviewVoteRow')
 class MapReviewVotes extends Table {
   TextColumn get reviewId =>
       text().withLength(min: 1, max: 100).references(MapReviews, #id)();
@@ -224,6 +227,7 @@ class MapReviewVotes extends Table {
 }
 
 /// Fuel price reports (append-only)
+@DataClassName('MapFuelPriceReportRow')
 class MapFuelPriceReports extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get placeId =>
@@ -241,6 +245,7 @@ class MapFuelPriceReports extends Table {
 }
 
 /// Place edit proposals
+@DataClassName('MapPlaceEditProposalRow')
 class MapPlaceEditProposals extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get placeId =>
@@ -259,6 +264,7 @@ class MapPlaceEditProposals extends Table {
 }
 
 /// Reports (hazards, traffic, roadworks)
+@DataClassName('MapReportRow')
 class MapReports extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get type => text().withLength(min: 1, max: 20)(); // danger, accident, traffic, roadwork, closure, flood, police, hazard
@@ -282,6 +288,7 @@ class MapReports extends Table {
 }
 
 /// Report votes (confirm/dismiss)
+@DataClassName('MapReportVoteRow')
 class MapReportVotes extends Table {
   TextColumn get reportId =>
       text().withLength(min: 1, max: 100).references(MapReports, #id)();
@@ -293,6 +300,7 @@ class MapReportVotes extends Table {
 }
 
 /// Flags (any user can flag any content)
+@DataClassName('MapFlagRow')
 class MapFlags extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get targetType => text().withLength(min: 1, max: 20)(); // place, review, report, proposal
@@ -311,6 +319,7 @@ class MapFlags extends Table {
 }
 
 /// Moderation action audit log
+@DataClassName('MapModerationActionRow')
 class MapModerationActions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get actor => text().withLength(min: 1, max: 100)();
@@ -321,12 +330,10 @@ class MapModerationActions extends Table {
   TextColumn get after => text().withDefault(const Constant('{}'))(); // JSON
   TextColumn get reason => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
-
-  @override
-  Set<Column> get primaryKey => {id};
 }
 
 /// User trust profile
+@DataClassName('MapUserTrustRow')
 class MapUserTrust extends Table {
   TextColumn get userId => text().withLength(min: 1, max: 100)();
   IntColumn get level => integer().withDefault(const Constant(0))(); // 0 new, 1 basic, 2 trusted
@@ -340,6 +347,7 @@ class MapUserTrust extends Table {
 }
 
 /// Report type configurations (TTL per type)
+@DataClassName('MapReportTypeConfigRow')
 class MapReportTypeConfigs extends Table {
   TextColumn get typeKey => text().withLength(min: 1, max: 20)(); // danger, accident, traffic, etc.
   TextColumn get name => text().withLength(min: 1, max: 60)();
@@ -350,6 +358,7 @@ class MapReportTypeConfigs extends Table {
 }
 
 /// Downloaded map packs (geohash cells)
+@DataClassName('MapPackRow')
 class MapPacks extends Table {
   TextColumn get id => text().withLength(min: 1, max: 100)(); // UUID
   TextColumn get name => text().withLength(min: 1, max: 100)(); // user-friendly name
@@ -364,6 +373,7 @@ class MapPacks extends Table {
 }
 
 /// Outbox for queued writes (offline-first)
+@DataClassName('MapOutboxRow')
 class MapOutbox extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get type => text().withLength(min: 1, max: 30)(); // place.suggest, place.proposal, review.create, review.update, price.report, report.create, report.vote, flag.create
@@ -373,9 +383,6 @@ class MapOutbox extends Table {
   TextColumn get rejectCode => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get syncedAt => dateTime().nullable()();
-
-  @override
-  Set<Column> get primaryKey => {id};
 }
 
 @DriftDatabase(
@@ -386,7 +393,7 @@ class MapOutbox extends Table {
       MapReports, MapReportVotes, MapFlags, MapModerationActions, MapUserTrust,
       MapReportTypeConfigs, MapPacks, MapOutbox,
     ],
-    daos: [MapDao])
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 

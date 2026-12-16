@@ -3,10 +3,3 @@ targets:
     builders:
       drift_dev|drift_dev:
         enabled: true
-        options:
-          excluded_libraries:
-            - "lib/features/map/presentation/widgets/**"
-            - "lib/features/map/presentation/*.dart"
-          only_generate_libraries:
-            - "lib/database/**"
-            - "lib/features/map/data/**"

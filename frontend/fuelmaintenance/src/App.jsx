@@ -9,6 +9,7 @@ import { SkeletonCard } from './components/ui/Feedback'
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const CommunityMap = lazy(() => import('./pages/CommunityMap'))
 const SuperAdminManage = lazy(() => import('./pages/SuperAdminManage'))
 
 /** Placeholder shown while a lazy route chunk downloads. */
@@ -99,6 +100,9 @@ export default function App() {
 
         {/* Protected dashboard route - redirects to login if no session */}
         <Route path="/dashboard" element={<PrivateRoute element={<Dashboard />} />} />
+
+        {/* Community Map route */}
+        <Route path="/map" element={<PrivateRoute element={<CommunityMap />} />} />
 
         {/* Super admin route - only for platform superusers */}
         <Route path="/super-admin/:resource?" element={<SuperAdminRoute element={<SuperAdminManage />} />} />

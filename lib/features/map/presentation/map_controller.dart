@@ -4,18 +4,19 @@ import '../domain/place.dart';
 import '../domain/review.dart';
 import '../domain/report.dart';
 import '../domain/fuel_price.dart' as fuel_price;
-import '../domain/specialization.dart';
+import '../domain/specialization.dart' as sp_domain;
+import '../domain/place_edit_proposal.dart' as place_edit_proposal;
 import '../data/map_repository.dart';
 
 /// Map view state
 enum MapViewState { initial, loading, loaded, error }
 
 /// Community map controller
-class MapController extends ChangeNotifier {
+class MapViewController extends ChangeNotifier {
   final MapRepository _repository;
   final String _currentUserId;
 
-  MapController(this._repository, this._currentUserId);
+  MapViewController(this._repository, this._currentUserId);
 
   // ============================================================
   // STATE
@@ -45,7 +46,7 @@ class MapController extends ChangeNotifier {
   bool _showCategories = true;
 
   // Map packs
-  List<MapPack> _packs = [];
+  List<sp_domain.MapPack> _packs = [];
 
   // ============================================================
   // GETTERS
@@ -77,7 +78,7 @@ class MapController extends ChangeNotifier {
   bool get showReports => _showReports;
   bool get showCategories => _showCategories;
 
-  List<MapPack> get packs => _packs;
+  List<sp_domain.MapPack> get packs => _packs;
 
   String get currentUserId => _currentUserId;
 
@@ -271,7 +272,7 @@ class MapController extends ChangeNotifier {
     return await _repository.suggestPlace(place);
   }
 
-  Future<MapPlaceEditProposal> proposePlaceEdit(
+  Future<place_edit_proposal.MapPlaceEditProposal> proposePlaceEdit(
     String placeId,
     Map<String, dynamic> changes,
     String clientId,
@@ -361,9 +362,9 @@ class MapController extends ChangeNotifier {
   }
 
   Future<void> flagContent({
-    required FlagTargetType targetType,
+    required sp_domain.FlagTargetType targetType,
     required String targetId,
-    required FlagReason reason,
+    required sp_domain.FlagReason reason,
     required String note,
   }) async {
     await _repository.flagContent(
@@ -389,7 +390,7 @@ class MapController extends ChangeNotifier {
     }
   }
 
-  Future<MapPack> createPack(String name, List<String> cells) async {
+  Future<sp_domain.MapPack> createPack(String name, List<String> cells) async {
     _setState(MapViewState.loading);
     try {
       // Generate a unique ID for the pack
@@ -410,9 +411,9 @@ class MapController extends ChangeNotifier {
       await _repository.syncPack(packId);
       final index = _packs.indexWhere((p) => p.id == packId);
       if (index >= 0) {
-        _packs[index] = await _repository
-            .getAllPacks()
-            .then((p) => p.firstWhere((e) => e.id == packId));
+        final allPacks = await _repository.getAllPacks();
+        final updatedPack = allPacks.firstWhere((e) => e.id == packId, orElse: () => _packs[index]);
+        _packs[index] = updatedPack;
       }
       _setState(MapViewState.loaded);
     } catch (e) {

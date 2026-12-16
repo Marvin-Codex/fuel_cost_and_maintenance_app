@@ -4,7 +4,8 @@ import '../domain/place.dart';
 import '../domain/review.dart';
 import '../domain/report.dart';
 import '../domain/fuel_price.dart' as fuel_price;
-import '../domain/specialization.dart';
+import '../domain/specialization.dart' as sp_domain;
+import '../domain/place_edit_proposal.dart' as place_edit_proposal;
 import 'map_dao.dart';
 import 'api_client.dart';
 
@@ -121,32 +122,32 @@ class MapRepository {
 
   Future<MapPlace> suggestPlace(MapPlace place) async {
     // Queue in outbox for offline support
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.placeSuggest,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.placeSuggest,
       payload: place.toJson(),
       clientId: place.id,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
     try {
       final remote = await _api.suggestPlace(place);
       await _dao.upsertPlace(remote);
-      await _updateOutboxStatus(place.id, OutboxStatus.accepted);
+      await _updateOutboxStatus(place.id, sp_domain.OutboxStatus.accepted);
       return remote;
     } catch (e) {
-      await _updateOutboxStatus(place.id, OutboxStatus.rejected,
+      await _updateOutboxStatus(place.id, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
   }
 
-  Future<MapPlaceEditProposal> proposePlaceEdit(
+  Future<place_edit_proposal.MapPlaceEditProposal> proposePlaceEdit(
     String placeId,
     Map<String, dynamic> changes,
     String clientId,
   ) async {
-    final proposal = MapPlaceEditProposal(
+    final proposal = place_edit_proposal.MapPlaceEditProposal(
       id: clientId,
       placeId: placeId,
       proposedBy: '', // Will be filled by server
@@ -156,21 +157,21 @@ class MapRepository {
       serverUpdatedAt: DateTime.now(),
     );
 
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.placeProposal,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.placeProposal,
       payload: proposal.toJson(),
       clientId: clientId,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
     try {
       final remote = await _api.proposePlaceEdit(placeId, changes, clientId);
       await _dao.upsertProposal(remote);
-      await _updateOutboxStatus(clientId, OutboxStatus.accepted);
+      await _updateOutboxStatus(clientId, sp_domain.OutboxStatus.accepted);
       return remote;
     } catch (e) {
-      await _updateOutboxStatus(clientId, OutboxStatus.rejected,
+      await _updateOutboxStatus(clientId, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
@@ -210,42 +211,42 @@ class MapRepository {
   }
 
   Future<MapReview> createReview(MapReview review) async {
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.reviewCreate,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.reviewCreate,
       payload: review.toJson(),
       clientId: review.clientId,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
     try {
       final remote = await _api.createReview(review);
       await _dao.upsertReview(remote);
-      await _updateOutboxStatus(review.clientId, OutboxStatus.accepted);
+      await _updateOutboxStatus(review.clientId, sp_domain.OutboxStatus.accepted);
       return remote;
     } catch (e) {
-      await _updateOutboxStatus(review.clientId, OutboxStatus.rejected,
+      await _updateOutboxStatus(review.clientId, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
   }
 
   Future<MapReview> updateReview(MapReview review) async {
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.reviewUpdate,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.reviewUpdate,
       payload: review.toJson(),
       clientId: review.id,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
     try {
       final remote = await _api.updateReview(review);
       await _dao.upsertReview(remote);
-      await _updateOutboxStatus(review.id, OutboxStatus.accepted);
+      await _updateOutboxStatus(review.id, sp_domain.OutboxStatus.accepted);
       return remote;
     } catch (e) {
-      await _updateOutboxStatus(review.id, OutboxStatus.rejected,
+      await _updateOutboxStatus(review.id, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
@@ -294,21 +295,21 @@ class MapRepository {
   }
 
   Future<fuel_price.MapFuelPriceReport> reportFuelPrice(fuel_price.MapFuelPriceReport report) async {
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.priceReport,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.priceReport,
       payload: report.toJson(),
       clientId: report.clientId,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
     try {
       final remote = await _api.reportFuelPrice(report);
       await _dao.upsertPriceReport(remote);
-      await _updateOutboxStatus(report.clientId, OutboxStatus.accepted);
+      await _updateOutboxStatus(report.clientId, sp_domain.OutboxStatus.accepted);
       return remote;
     } catch (e) {
-      await _updateOutboxStatus(report.clientId, OutboxStatus.rejected,
+      await _updateOutboxStatus(report.clientId, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
@@ -359,21 +360,21 @@ class MapRepository {
   }
 
   Future<MapReport> createReport(MapReport report) async {
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.reportCreate,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.reportCreate,
       payload: report.toJson(),
       clientId: report.id,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
     try {
       final remote = await _api.createReport(report);
       await _dao.upsertReport(remote);
-      await _updateOutboxStatus(report.id, OutboxStatus.accepted);
+      await _updateOutboxStatus(report.id, sp_domain.OutboxStatus.accepted);
       return remote;
     } catch (e) {
-      await _updateOutboxStatus(report.id, OutboxStatus.rejected,
+      await _updateOutboxStatus(report.id, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
@@ -408,13 +409,13 @@ class MapRepository {
   // ============================================================
 
   Future<void> flagContent({
-    required FlagTargetType targetType,
+    required sp_domain.FlagTargetType targetType,
     required String targetId,
-    required FlagReason reason,
+    required sp_domain.FlagReason reason,
     required String note,
     required String flaggedBy,
   }) async {
-    final flag = MapFlag(
+    final flag = sp_domain.MapFlag(
       id: '', // Server generates
       targetType: targetType,
       targetId: targetId,
@@ -422,14 +423,14 @@ class MapRepository {
       note: note,
       flaggedBy: flaggedBy,
       createdAt: DateTime.now(),
-      status: FlagStatus.open,
+      status: sp_domain.FlagStatus.open,
     );
 
-    await _dao.insertOutbox(MapOutboxRecord(
-      type: OutboxType.flagCreate,
+    await _dao.insertOutbox(sp_domain.MapOutboxRecord(
+      type: sp_domain.OutboxType.flagCreate,
       payload: flag.toJson(),
       clientId: flag.id,
-      status: OutboxStatus.pending,
+      status: sp_domain.OutboxStatus.pending,
       createdAt: DateTime.now(),
     ));
 
@@ -441,9 +442,9 @@ class MapRepository {
         note: note,
       );
       await _dao.upsertFlag(remote);
-      await _updateOutboxStatus(flag.id, OutboxStatus.accepted);
+      await _updateOutboxStatus(flag.id, sp_domain.OutboxStatus.accepted);
     } catch (e) {
-      await _updateOutboxStatus(flag.id, OutboxStatus.rejected,
+      await _updateOutboxStatus(flag.id, sp_domain.OutboxStatus.rejected,
           rejectCode: e.toString());
       rethrow;
     }
@@ -453,11 +454,11 @@ class MapRepository {
   // MAP PACKS
   // ============================================================
 
-  Future<List<MapPack>> getAllPacks() async {
+  Future<List<sp_domain.MapPack>> getAllPacks() async {
     return await _dao.getAllPacks();
   }
 
-  Future<MapPack> downloadPack(
+  Future<sp_domain.MapPack> downloadPack(
       String packId, String name, List<String> cells) async {
     // Fetch data for these cells
     final places = await _api.getPlacesForCells(cells);
@@ -482,7 +483,7 @@ class MapRepository {
         );
 
     // Create pack record
-    final pack = MapPack(
+    final pack = sp_domain.MapPack(
       id: packId,
       name: name,
       cells: cells,
@@ -523,7 +524,7 @@ class MapRepository {
   // USER TRUST
   // ============================================================
 
-  Future<MapUserTrust?> getUserTrust(String userId) async {
+  Future<sp_domain.MapUserTrust?> getUserTrust(String userId) async {
     return await _dao.getUserTrust(userId);
   }
 
@@ -536,58 +537,58 @@ class MapRepository {
     for (final record in pending) {
       try {
         await _processOutboxRecord(record);
-        await _dao.updateOutboxStatus(record.id!, OutboxStatus.accepted);
+        await _dao.updateOutboxStatus(record.id!, sp_domain.OutboxStatus.accepted);
       } catch (e) {
-        await _dao.updateOutboxStatus(record.id!, OutboxStatus.rejected,
+        await _dao.updateOutboxStatus(record.id!, sp_domain.OutboxStatus.rejected,
             rejectCode: e.toString());
       }
     }
   }
 
-  Future<void> _processOutboxRecord(MapOutboxRecord record) async {
+  Future<void> _processOutboxRecord(sp_domain.MapOutboxRecord record) async {
     switch (record.type) {
-      case OutboxType.placeSuggest:
+      case sp_domain.OutboxType.placeSuggest:
         await _api.suggestPlace(MapPlace.fromJson(record.payload));
         break;
-      case OutboxType.placeProposal:
+      case sp_domain.OutboxType.placeProposal:
         await _api.proposePlaceEdit(
           record.payload['place'] as String,
           record.payload['changes'] as Map<String, dynamic>,
           record.clientId,
         );
         break;
-      case OutboxType.reviewCreate:
+      case sp_domain.OutboxType.reviewCreate:
         await _api.createReview(MapReview.fromJson(record.payload));
         break;
-      case OutboxType.reviewUpdate:
+      case sp_domain.OutboxType.reviewUpdate:
         await _api.updateReview(MapReview.fromJson(record.payload));
         break;
-      case OutboxType.priceReport:
+      case sp_domain.OutboxType.priceReport:
         await _api.reportFuelPrice(
             fuel_price.MapFuelPriceReport.fromJson(record.payload));
         break;
-      case OutboxType.reportCreate:
+      case sp_domain.OutboxType.reportCreate:
         await _api.createReport(MapReport.fromJson(record.payload));
         break;
-      case OutboxType.reportVote:
+      case sp_domain.OutboxType.reportVote:
         await _api.voteReport(
           record.payload['report'] as String,
           ReportVoteValue.values.byName(record.payload['value'] as String),
         );
         break;
-      case OutboxType.flagCreate:
+      case sp_domain.OutboxType.flagCreate:
         await _api.flagContent(
-          targetType: FlagTargetType.values
+          targetType: sp_domain.FlagTargetType.values
               .byName(record.payload['target_type'] as String),
           targetId: record.payload['target_id'] as String,
-          reason: FlagReason.values.byName(record.payload['reason'] as String),
+          reason: sp_domain.FlagReason.values.byName(record.payload['reason'] as String),
           note: record.payload['note'] as String,
         );
         break;
     }
   }
 
-  Future<void> _updateOutboxStatus(String clientId, OutboxStatus status,
+  Future<void> _updateOutboxStatus(String clientId, sp_domain.OutboxStatus status,
       {String? rejectCode}) async {
     // Find and update by clientId (simplified - in practice would need proper lookup)
     final pending = await _dao.getPendingOutbox(limit: 100);

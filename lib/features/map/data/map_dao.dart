@@ -4,62 +4,56 @@ import 'dart:math' as math;
 import 'package:drift/drift.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../../database/app_database.dart' as db;
-import '../domain/place.dart';
-import '../domain/report.dart';
-import '../domain/review.dart';
+import '../../../database/app_database.dart';
+import '../domain/place.dart' as place_domain;
+import '../domain/report.dart' as report_domain;
+import '../domain/review.dart' as review_domain;
 import '../domain/fuel_price.dart' as fuel_price;
-import '../domain/specialization.dart';
+import '../domain/specialization.dart' as sp_domain;
+import '../domain/place_edit_proposal.dart' as place_edit_proposal;
 
 part 'map_dao.g.dart';
 
-@DriftAccessor(tables: [
-  db.MapCategories,
-  db.MapSpecializations,
-  db.MapPlaces,
-  db.MapPlaceSpecializations,
-  db.MapReviews,
-  db.MapReviewVotes,
-  db.MapFuelPriceReports,
-  db.MapPlaceEditProposals,
-  db.MapReports,
-  db.MapReportVotes,
-  db.MapFlags,
-  db.MapModerationActions,
-  db.MapUserTrust,
-  db.MapReportTypeConfigs,
-  db.MapPacks,
-  db.MapOutbox,
-])
-class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
-  MapDao(super.db);
+@DriftAccessor(
+  tables: [
+    MapCategories,
+    MapSpecializations,
+    MapPlaces,
+    MapPlaceSpecializations,
+    MapReviews,
+    MapReviewVotes,
+    MapFuelPriceReports,
+    MapPlaceEditProposals,
+    MapReports,
+    MapReportVotes,
+    MapFlags,
+    MapModerationActions,
+    MapUserTrust,
+    MapReportTypeConfigs,
+    MapPacks,
+    MapOutbox,
+  ],
+)
+class MapDao extends DatabaseAccessor<AppDatabase> with _$MapDaoMixin {
+  MapDao(super.database);
+
+  int get schemaVersion => 4;
 
   // ============================================================
   // CATEGORIES
   // ============================================================
 
-  Future<List<MapCategory>> getAllCategories() async {
-    final rows = await (select(mapCategories)
-          ..where(mapCategories.isActive.equals(true))
-          ..orderBy([(t) => OrderingTerm.asc(mapCategories.sortOrder)]))
-        .get();
-    return rows
-        .map((row) => _mapCategoryFromRow(row))
-        .toList();
+  Future<List<place_domain.MapCategory>> getAllCategories() async {
+    final rows = await select(mapCategories).get();
+    return rows.map(_mapCategoryRowToDomain).toList();
   }
 
-  Future<MapCategory?> getCategoryById(String id) async {
-    final row = await (select(mapCategories)..where(mapCategories.id.equals(id)))
-        .getSingleOrNull();
-    return row != null ? _mapCategoryFromRow(row) : null;
-  }
-
-  Future<void> upsertCategories(List<MapCategory> categories) async {
+  Future<void> upsertCategories(List<place_domain.MapCategory> categories) async {
     await batch((batch) {
       for (final cat in categories) {
         batch.insert(
           mapCategories,
-          db.MapCategoriesCompanion.insert(
+          MapCategoriesCompanion.insert(
             id: cat.id,
             name: cat.name,
             icon: cat.icon,
@@ -78,33 +72,18 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   // SPECIALIZATIONS
   // ============================================================
 
-  Future<List<MapSpecialization>> getSpecializationsByCategory(
-      String categoryId) async {
-    final rows = await (select(mapSpecializations)
-          ..where(
-              mapSpecializations.categoryId.equals(categoryId) & mapSpecializations.isActive.equals(true)))
-        .get();
-    return rows
-        .map((row) => _mapSpecializationFromRow(row))
-        .toList();
+  Future<List<place_domain.MapSpecialization>> getSpecializationsByCategory(String categoryId) async {
+    final query = select(mapSpecializations)..where((t) => t.categoryId.equals(categoryId));
+    final rows = await query.get();
+    return rows.map(_mapSpecializationRowToDomain).toList();
   }
 
-  Future<List<MapSpecialization>> getAllActiveSpecializations() async {
-    final rows = await (select(mapSpecializations)
-          ..where(mapSpecializations.isActive.equals(true)))
-        .get();
-    return rows
-        .map((row) => _mapSpecializationFromRow(row))
-        .toList();
-  }
-
-  Future<void> upsertSpecializations(
-      List<MapSpecialization> specializations) async {
+  Future<void> upsertSpecializations(List<place_domain.MapSpecialization> specs) async {
     await batch((batch) {
-      for (final spec in specializations) {
+      for (final spec in specs) {
         batch.insert(
           mapSpecializations,
-          db.MapSpecializationsCompanion.insert(
+          MapSpecializationsCompanion.insert(
             id: spec.id,
             categoryId: spec.categoryId,
             name: spec.name,
@@ -117,297 +96,133 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
     });
   }
 
+  Future<List<place_domain.MapSpecialization>> getAllActiveSpecializations() async {
+    final query = select(mapSpecializations)..where((t) => t.isActive.equals(true));
+    final rows = await query.get();
+    return rows.map(_mapSpecializationRowToDomain).toList();
+  }
+
   // ============================================================
   // PLACES
   // ============================================================
 
-  Future<List<MapPlace>> getPlacesByCategory(String categoryId,
-      {double? lat, double? lng, double? radiusKm}) async {
-    final query = select(mapPlaces)
-      ..where(mapPlaces.categoryId.equals(categoryId) &
-          mapPlaces.status.equals(PlaceStatus.approved.name));
-
-    final rows = await query.get();
-    var places =
-        rows.map((row) => _mapPlaceFromRow(row)).toList();
-
-    if (lat != null && lng != null && radiusKm != null) {
-      places = places
-          .map((p) => p.copyWith(
-              distance: _haversineDistance(
-                  lat, lng, p.location.latitude, p.location.longitude)))
-          .where((p) => (p.distance ?? double.infinity) <= radiusKm)
-          .toList()
-        ..sort((a, b) => (a.distance ?? 0).compareTo(b.distance ?? 0));
-    }
-
-    return places;
-  }
-
-  Future<List<MapPlace>> getPlacesNearby(
-      double lat, double lng, double radiusKm,
-      {List<String>? categoryIds, List<String>? specializationIds}) async {
-    final latDelta = radiusKm / 111.0;
-    final lngDelta =
-        radiusKm / (111.0 * math.cos(_deg2rad(lat.abs().clamp(0.1, 89.9))));
-
-    var query = select(mapPlaces)
-      ..where(mapPlaces.latitude.isBetweenValues(lat - latDelta, lat + latDelta) &
-          mapPlaces.longitude.isBetweenValues(lng - lngDelta, lng + lngDelta) &
-          mapPlaces.status.equals(PlaceStatus.approved.name));
+  Future<List<place_domain.MapPlace>> getPlacesNearby(
+    double lat,
+    double lng,
+    double radiusKm, {
+    List<String>? categoryIds,
+    List<String>? specializationIds,
+  }) async {
+    var query = select(mapPlaces)..where((t) => t.deletedAt.isNull());
 
     if (categoryIds != null && categoryIds.isNotEmpty) {
-      query = query..where(mapPlaces.categoryId.isIn(categoryIds));
+      query = query..where((t) => t.categoryId.isIn(categoryIds));
     }
+
+    // Add geohash-based filtering for performance
+    final geohash = _encodeGeohash(lat, lng, 5);
+    final prefix = geohash.substring(0, 4);
+    query = query..where((t) => t.geohash.like('$prefix%'));
 
     final rows = await query.get();
-    var places = rows
-        .map((row) => _mapPlaceFromRow(row))
-        .map((p) => p.copyWith(
-            distance: _haversineDistance(
-                lat, lng, p.location.latitude, p.location.longitude)))
-        .where((p) => (p.distance ?? double.infinity) <= radiusKm)
-        .toList()
-      ..sort((a, b) => (a.distance ?? 0).compareTo(b.distance ?? 0));
 
-    if (specializationIds != null && specializationIds.isNotEmpty) {
-      final placeIdsWithSpecs = await (select(mapPlaceSpecializations)
-            ..where(mapPlaceSpecializations.specializationId.isIn(specializationIds)))
-          .get();
-      final allowedPlaceIds = placeIdsWithSpecs.map((r) => r.placeId).toSet();
-      places = places.where((p) => allowedPlaceIds.contains(p.id)).toList();
+    // Filter by distance in memory (could be optimized with SQL)
+    final places = <place_domain.MapPlace>[];
+    for (final row in rows) {
+      final distance = _haversineDistance(lat, lng, row.latitude, row.longitude);
+      if (distance <= radiusKm) {
+        final place = await _mapPlaceRowToDomain(row, distance: distance);
+        if (specializationIds == null ||
+            place.specializations.any((s) => specializationIds.contains(s.id))) {
+          places.add(place);
+        }
+      }
     }
 
+    places.sort((a, b) => (a.distance ?? 0).compareTo(b.distance ?? 0));
     return places;
   }
 
-  Future<MapPlace?> getPlaceById(String id) async {
-    final row = await (select(mapPlaces)..where(mapPlaces.id.equals(id)))
-        .getSingleOrNull();
-    if (row == null) return null;
-    final place = _mapPlaceFromRow(row);
-    final specs = await getSpecializationsForPlace(id);
-    return place.copyWith(specializations: specs);
-  }
+  Future<void> upsertPlace(place_domain.MapPlace place) async {
+    await transaction(() async {
+      // Upsert the place
+      await into(mapPlaces).insert(
+        MapPlacesCompanion.insert(
+          id: place.id,
+          categoryId: place.category.id,
+          name: place.name,
+          description: Value(place.description),
+          latitude: place.location.latitude,
+          longitude: place.location.longitude,
+          addressText: Value(place.addressText),
+          phone: Value(place.phone),
+          whatsapp: Value(place.whatsapp),
+          email: Value(place.email),
+          hours: Value(jsonEncode(place.hours)),
+          attributes: Value(jsonEncode(place.attributes)),
+          source: place.source.name,
+          externalId: Value(place.externalId),
+          status: place.status.name,
+          verified: Value(place.verified),
+          ratingAvg: Value(place.ratingAvg),
+          ratingCount: Value(place.ratingCount),
+          createdBy: Value(place.createdBy),
+          serverUpdatedAt: place.serverUpdatedAt,
+          deletedAt: Value(place.deletedAt),
+          geohash: Value(place.geohash ?? _encodeGeohash(place.location.latitude, place.location.longitude, 5)),
+        ),
+        mode: InsertMode.insertOrReplace,
+      );
 
-  Future<List<MapPlace>> getPlacesByIds(List<String> ids) async {
-    if (ids.isEmpty) return [];
-    final rows = await (select(mapPlaces)..where(mapPlaces.id.isIn(ids))).get();
-    return rows.map((row) => _mapPlaceFromRow(row)).toList();
-  }
+      // Handle specializations - delete existing and insert new
+      await (delete(mapPlaceSpecializations)
+            ..where((t) => t.placeId.equals(place.id)))
+          .go();
 
-  Future<List<MapPlace>> getUserPendingPlaces(String userId) async {
-    final rows = await (select(mapPlaces)
-          ..where(mapPlaces.createdBy.equals(userId) &
-              mapPlaces.status.equals(PlaceStatus.pending.name)))
-        .get();
-    return rows.map((row) => _mapPlaceFromRow(row)).toList();
-  }
-
-  Future<void> upsertPlace(MapPlace place) async {
-    await into(mapPlaces).insert(
-      db.MapPlacesCompanion.insert(
-        id: place.id,
-        categoryId: place.category.id,
-        name: place.name,
-        description: Value(place.description),
-        latitude: place.location.latitude,
-        longitude: place.location.longitude,
-        addressText: Value(place.addressText),
-        phone: Value(place.phone),
-        whatsapp: Value(place.whatsapp),
-        email: Value(place.email),
-        hours: Value(jsonEncode(place.hours)),
-        attributes: Value(jsonEncode(place.attributes)),
-        source: place.source.name,
-        externalId: Value(place.externalId),
-        status: place.status.name,
-        verified: Value(place.verified),
-        ratingAvg: Value(place.ratingAvg),
-        ratingCount: Value(place.ratingCount),
-        createdBy: Value(place.createdBy),
-        serverUpdatedAt: place.serverUpdatedAt,
-        deletedAt: Value(place.deletedAt),
-        geohash: Value(place.geohash),
-      ),
-      mode: InsertMode.insertOrReplace,
-    );
-
-    await batch((batch) {
-      batch.deleteWhere(
-          mapPlaceSpecializations, mapPlaceSpecializations.placeId.equals(place.id));
-      for (final spec in place.specializations) {
-        batch.insert(
-          mapPlaceSpecializations,
-          db.MapPlaceSpecializationsCompanion.insert(
-            placeId: place.id,
-            specializationCategoryId: spec.categoryId,
-            specializationId: spec.id,
-          ),
-          mode: InsertMode.insertOrReplace,
-        );
+      if (place.specializations.isNotEmpty) {
+        await batch((batch) {
+          for (final spec in place.specializations) {
+            batch.insert(
+              mapPlaceSpecializations,
+              MapPlaceSpecializationsCompanion.insert(
+                placeId: place.id,
+                specializationId: spec.id,
+                specializationCategoryId: spec.categoryId,
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+          }
+        });
       }
     });
   }
 
-  Future<void> deletePlace(String id) async {
-    await (delete(mapPlaces)..where(mapPlaces.id.equals(id))).go();
+  Future<place_domain.MapPlace?> getPlaceById(String id) async {
+    final query = select(mapPlaces)
+      ..where((t) => t.id.equals(id) & t.deletedAt.isNull());
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return _mapPlaceRowToDomain(row);
   }
 
-  Future<List<MapSpecialization>> getSpecializationsForPlace(
-      String placeId) async {
-    final rows = await (select(mapPlaceSpecializations)
-          ..where(mapPlaceSpecializations.placeId.equals(placeId)))
-        .get();
-
-    final specIds = rows.map((r) => r.specializationId).toList();
-    if (specIds.isEmpty) return [];
-
-    final specs = await (select(mapSpecializations)
-          ..where(mapSpecializations.id.isIn(specIds)))
-        .get();
-    return specs
-        .map((row) => _mapSpecializationFromRow(row))
-        .toList();
-  }
-
-  // ============================================================
-  // REVIEWS
-  // ============================================================
-
-  Future<List<MapReview>> getReviewsForPlace(String placeId,
-      {ReviewStatus? status, int limit = 20, int offset = 0}) async {
-    var query = select(mapReviews)
-      ..where(mapReviews.placeId.equals(placeId))
-      ..orderBy([(t) => OrderingTerm.desc(mapReviews.createdAt)])
-      ..limit(limit, offset: offset);
-
-    if (status != null) {
-      query = query..where(mapReviews.status.equals(status.name));
-    }
-
+  Future<List<place_domain.MapPlace>> getUserPendingPlaces(String userId) async {
+    final query = select(mapPlaces)
+      ..where((t) => t.createdBy.equals(userId) & t.status.equals('pending') & t.deletedAt.isNull());
     final rows = await query.get();
-    return rows.map((row) => _mapReviewFromRow(row)).toList();
-  }
-
-  Future<MapReview?> getReviewById(String id) async {
-    final row = await (select(mapReviews)..where(mapReviews.id.equals(id)))
-        .getSingleOrNull();
-    return row != null ? _mapReviewFromRow(row) : null;
-  }
-
-  Future<MapReview?> getUserReviewForPlace(
-      String userId, String placeId) async {
-    final row = await (select(mapReviews)
-          ..where(mapReviews.userId.equals(userId) & mapReviews.placeId.equals(placeId)))
-        .getSingleOrNull();
-    return row != null ? _mapReviewFromRow(row) : null;
-  }
-
-  Future<void> upsertReview(MapReview review) async {
-    await into(mapReviews).insert(
-      db.MapReviewsCompanion.insert(
-        id: review.id,
-        placeId: review.placeId,
-        userId: review.userId,
-        rating: review.rating,
-        reviewText: Value(review.reviewText),
-        visitedVerified: Value(review.visitedVerified),
-        status: review.status.name,
-        clientId: review.clientId,
-        createdAt: review.createdAt,
-        editedAt: Value(review.editedAt),
-        serverUpdatedAt: review.serverUpdatedAt,
-      ),
-      mode: InsertMode.insertOrReplace,
-    );
-  }
-
-  Future<void> deleteReview(String id) async {
-    await (delete(mapReviews)..where(mapReviews.id.equals(id))).go();
-  }
-
-  // ============================================================
-  // REVIEW VOTES
-  // ============================================================
-
-  Future<MapReviewVote?> getReviewVote(String reviewId, String userId) async {
-    final row = await (select(mapReviewVotes)
-          ..where(mapReviewVotes.reviewId.equals(reviewId) & mapReviewVotes.userId.equals(userId)))
-        .getSingleOrNull();
-    return row != null ? _mapReviewVoteFromRow(row) : null;
-  }
-
-  Future<int> getHelpfulCount(String reviewId) async {
-    return (select(mapReviewVotes)
-          ..where(mapReviewVotes.reviewId.equals(reviewId) & mapReviewVotes.helpful.equals(true)))
-        .get()
-        .then((rows) => rows.length);
-  }
-
-  Future<void> upsertReviewVote(MapReviewVote vote) async {
-    await into(mapReviewVotes).insert(
-      db.MapReviewVotesCompanion.insert(
-        reviewId: vote.reviewId,
-        userId: vote.userId,
-        helpful: vote.helpful,
-      ),
-      mode: InsertMode.insertOrReplace,
-    );
-  }
-
-  // ============================================================
-  // FUEL PRICE REPORTS
-  // ============================================================
-
-  Future<List<fuel_price.MapFuelPriceReport>> getPriceReportsForPlace(String placeId,
-      {int limit = 10}) async {
-    final rows = await (select(mapFuelPriceReports)
-          ..where(mapFuelPriceReports.placeId.equals(placeId))
-          ..orderBy([(t) => OrderingTerm.desc(mapFuelPriceReports.reportedAt)])
-          ..limit(limit))
-        .get();
-    return rows
-        .map((row) => _mapFuelPriceReportFromRow(row))
-        .toList();
-  }
-
-  Future<void> upsertPriceReport(fuel_price.MapFuelPriceReport report) async {
-    await into(mapFuelPriceReports).insert(
-      db.MapFuelPriceReportsCompanion.insert(
-        id: report.id,
-        placeId: report.placeId,
-        fuelType: report.fuelType,
-        price: report.price,
-        currency: Value(report.currency),
-        reportedBy: report.reportedBy,
-        reportedAt: report.reportedAt,
-        clientId: report.clientId,
-        serverUpdatedAt: report.serverUpdatedAt,
-      ),
-      mode: InsertMode.insertOrReplace,
-    );
+    final places = <place_domain.MapPlace>[];
+    for (final row in rows) {
+      places.add(await _mapPlaceRowToDomain(row));
+    }
+    return places;
   }
 
   // ============================================================
   // PLACE EDIT PROPOSALS
   // ============================================================
 
-  Future<List<MapPlaceEditProposal>> getProposalsForPlace(
-      String placeId) async {
-    final rows = await (select(mapPlaceEditProposals)
-          ..where(mapPlaceEditProposals.placeId.equals(placeId))
-          ..orderBy([(t) => OrderingTerm.desc(mapPlaceEditProposals.serverUpdatedAt)]))
-        .get();
-    return rows
-        .map((row) =>
-            _mapPlaceEditProposalFromRow(row))
-        .toList();
-  }
-
-  Future<void> upsertProposal(MapPlaceEditProposal proposal) async {
+  Future<void> upsertProposal(place_edit_proposal.MapPlaceEditProposal proposal) async {
     await into(mapPlaceEditProposals).insert(
-      db.MapPlaceEditProposalsCompanion.insert(
+      MapPlaceEditProposalsCompanion.insert(
         id: proposal.id,
         placeId: proposal.placeId,
         proposedBy: proposal.proposedBy,
@@ -424,49 +239,159 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   // ============================================================
+  // REVIEWS
+  // ============================================================
+
+  Future<List<review_domain.MapReview>> getReviewsForPlace(
+    String placeId, {
+    review_domain.ReviewStatus? status,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    var query = select(mapReviews)
+      ..where((t) => t.placeId.equals(placeId))
+      ..limit(limit, offset: offset);
+
+    if (status != null) {
+      query = query..where((t) => t.status.equals(status.name));
+    }
+
+    query = query..orderBy([
+      (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+    ]);
+
+    final rows = await query.get();
+    return rows.map(_mapReviewRowToDomain).toList();
+  }
+
+  Future<void> upsertReview(review_domain.MapReview review) async {
+    await into(mapReviews).insert(
+      MapReviewsCompanion.insert(
+        id: review.id,
+        placeId: review.placeId,
+        userId: review.userId,
+        rating: review.rating,
+        reviewText: Value(review.reviewText),
+        visitedVerified: Value(review.visitedVerified),
+        status: review.status.name,
+        clientId: review.clientId,
+        createdAt: review.createdAt,
+        editedAt: Value(review.editedAt),
+        serverUpdatedAt: review.serverUpdatedAt,
+      ),
+      mode: InsertMode.insertOrReplace,
+    );
+  }
+
+  Future<review_domain.MapReview?> getUserReviewForPlace(String userId, String placeId) async {
+    final query = select(mapReviews)
+      ..where((t) => t.userId.equals(userId) & t.placeId.equals(placeId));
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return _mapReviewRowToDomain(row);
+  }
+
+  // ============================================================
+  // REVIEW VOTES
+  // ============================================================
+
+  Future<void> upsertReviewVote(review_domain.MapReviewVote vote) async {
+    await into(mapReviewVotes).insert(
+      MapReviewVotesCompanion.insert(
+        reviewId: vote.reviewId,
+        userId: vote.userId,
+        helpful: vote.helpful,
+      ),
+      mode: InsertMode.insertOrReplace,
+    );
+  }
+
+  Future<int> getHelpfulCount(String reviewId) async {
+    final query = select(mapReviewVotes)
+      ..where((t) => t.reviewId.equals(reviewId) & t.helpful.equals(true));
+    return (await query.get()).length;
+  }
+
+  Future<review_domain.MapReviewVote?> getReviewVote(String reviewId, String userId) async {
+    final query = select(mapReviewVotes)
+      ..where((t) => t.reviewId.equals(reviewId) & t.userId.equals(userId));
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return review_domain.MapReviewVote(
+      reviewId: row.reviewId,
+      userId: row.userId,
+      helpful: row.helpful,
+    );
+  }
+
+  // ============================================================
+  // FUEL PRICE REPORTS
+  // ============================================================
+
+  Future<List<fuel_price.MapFuelPriceReport>> getPriceReportsForPlace(String placeId) async {
+    final query = select(mapFuelPriceReports)
+      ..where((t) => t.placeId.equals(placeId))
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.reportedAt, mode: OrderingMode.desc),
+      ]);
+    final rows = await query.get();
+    return rows.map(_mapFuelPriceReportRowToDomain).toList();
+  }
+
+  Future<void> upsertPriceReport(fuel_price.MapFuelPriceReport report) async {
+    await into(mapFuelPriceReports).insert(
+      MapFuelPriceReportsCompanion.insert(
+        id: report.id,
+        placeId: report.placeId,
+        fuelType: report.fuelType,
+        price: report.price,
+        currency: Value(report.currency),
+        reportedBy: report.reportedBy,
+        reportedAt: report.reportedAt,
+        clientId: report.clientId,
+        serverUpdatedAt: report.serverUpdatedAt,
+      ),
+      mode: InsertMode.insertOrReplace,
+    );
+  }
+
+  // ============================================================
   // REPORTS
   // ============================================================
 
-  Future<List<MapReport>> getActiveReportsNearby(
-      double lat, double lng, double radiusKm,
-      {List<String>? typeKeys}) async {
-    final latDelta = radiusKm / 111.0;
-    final lngDelta =
-        radiusKm / (111.0 * math.cos(_deg2rad(lat.abs().clamp(0.1, 89.9))));
-
+  Future<List<report_domain.MapReport>> getActiveReportsNearby(
+    double lat,
+    double lng,
+    double radiusKm, {
+    List<String>? typeKeys,
+  }) async {
     var query = select(mapReports)
-      ..where(mapReports.latitude.isBetweenValues(lat - latDelta, lat + latDelta) &
-          mapReports.longitude.isBetweenValues(lng - lngDelta, lng + lngDelta) &
-          mapReports.status.equals(ReportStatus.active.name) &
-          mapReports.expiresAt.isBiggerThan(Variable(DateTime.now())));
+      ..where((t) => t.status.equals('active') & t.expiresAt.isBiggerThanValue(DateTime.now()));
 
     if (typeKeys != null && typeKeys.isNotEmpty) {
-      query = query..where(mapReports.type.isIn(typeKeys));
+      query = query..where((t) => t.type.isIn(typeKeys));
     }
 
-    final rows = await query.get();
-    final reports = rows
-        .map((row) => _mapReportFromRow(row))
-        .map((r) => r.copyWith(
-            distance: _haversineDistance(
-                lat, lng, r.location.latitude, r.location.longitude)))
-        .where((r) =>
-            (r.distance ?? double.infinity) <= radiusKm + r.radiusM / 1000.0)
-        .toList()
-      ..sort((a, b) => (a.distance ?? 0).compareTo(b.distance ?? 0));
+    // Add geohash filtering
+    final geohash = _encodeGeohash(lat, lng, 5);
+    final prefix = geohash.substring(0, 4);
+    query = query..where((t) => t.geohash.like('$prefix%'));
 
+    final rows = await query.get();
+    final reports = <report_domain.MapReport>[];
+    for (final row in rows) {
+      final distance = _haversineDistance(lat, lng, row.latitude, row.longitude);
+      if (distance <= radiusKm) {
+        reports.add(_mapReportRowToDomain(row, distance: distance));
+      }
+    }
+    reports.sort((a, b) => (a.distance ?? 0).compareTo(b.distance ?? 0));
     return reports;
   }
 
-  Future<MapReport?> getReportById(String id) async {
-    final row = await (select(mapReports)..where(mapReports.id.equals(id)))
-        .getSingleOrNull();
-    return row != null ? _mapReportFromRow(row) : null;
-  }
-
-  Future<void> upsertReport(MapReport report) async {
+  Future<void> upsertReport(report_domain.MapReport report) async {
     await into(mapReports).insert(
-      db.MapReportsCompanion.insert(
+      MapReportsCompanion.insert(
         id: report.id,
         type: report.type.name,
         latitude: report.location.latitude,
@@ -482,26 +407,27 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
         dismissals: Value(report.dismissals),
         status: report.status.name,
         serverUpdatedAt: report.serverUpdatedAt,
-        geohash: Value(report.geohash),
+        geohash: Value(report.geohash ?? _encodeGeohash(report.location.latitude, report.location.longitude, 5)),
       ),
       mode: InsertMode.insertOrReplace,
     );
+  }
+
+  Future<report_domain.MapReport?> getReportById(String id) async {
+    final query = select(mapReports)
+      ..where((t) => t.id.equals(id));
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return _mapReportRowToDomain(row);
   }
 
   // ============================================================
   // REPORT VOTES
   // ============================================================
 
-  Future<MapReportVote?> getReportVote(String reportId, String userId) async {
-    final row = await (select(mapReportVotes)
-          ..where(mapReportVotes.reportId.equals(reportId) & mapReportVotes.userId.equals(userId)))
-        .getSingleOrNull();
-    return row != null ? _mapReportVoteFromRow(row) : null;
-  }
-
-  Future<void> upsertReportVote(MapReportVote vote) async {
+  Future<void> upsertReportVote(report_domain.MapReportVote vote) async {
     await into(mapReportVotes).insert(
-      db.MapReportVotesCompanion.insert(
+      MapReportVotesCompanion.insert(
         reportId: vote.reportId,
         userId: vote.userId,
         value: vote.value.name,
@@ -511,12 +437,41 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
   }
 
   // ============================================================
+  // REPORT TYPE CONFIGS
+  // ============================================================
+
+  Future<List<report_domain.MapReportTypeConfig>> getAllReportTypeConfigs() async {
+    final rows = await select(mapReportTypeConfigs).get();
+    return rows.map((r) => report_domain.MapReportTypeConfig(
+      typeKey: r.typeKey,
+      name: r.name,
+      defaultTtlHours: r.defaultTtlHours,
+    )).toList();
+  }
+
+  Future<void> upsertReportTypeConfigs(List<report_domain.MapReportTypeConfig> configs) async {
+    await batch((batch) {
+      for (final config in configs) {
+        batch.insert(
+          mapReportTypeConfigs,
+          MapReportTypeConfigsCompanion.insert(
+            typeKey: config.typeKey,
+            name: config.name,
+            defaultTtlHours: config.defaultTtlHours,
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+    });
+  }
+
+  // ============================================================
   // FLAGS
   // ============================================================
 
-  Future<void> upsertFlag(MapFlag flag) async {
+  Future<void> upsertFlag(sp_domain.MapFlag flag) async {
     await into(mapFlags).insert(
-      db.MapFlagsCompanion.insert(
+      MapFlagsCompanion.insert(
         id: flag.id,
         targetType: flag.targetType.name,
         targetId: flag.targetId,
@@ -533,107 +488,26 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
     );
   }
 
-  Future<List<MapFlag>> getFlagsForTarget(
-      FlagTargetType targetType, String targetId) async {
-    final rows = await (select(mapFlags)
-          ..where(mapFlags.targetType.equals(targetType.name) &
-              mapFlags.targetId.equals(targetId)))
-        .get();
-    return rows.map((row) => _mapFlagFromRow(row)).toList();
-  }
-
-  // ============================================================
-  // MODERATION ACTIONS
-  // ============================================================
-
-  Future<void> insertModerationAction(MapModerationAction action) async {
-    await into(mapModerationActions)
-        .insert(db.MapModerationActionsCompanion.insert(
-      actor: action.actor,
-      action: action.action.name,
-      targetType: action.targetType,
-      targetId: action.targetId,
-      before: Value(jsonEncode(action.before)),
-      after: Value(jsonEncode(action.after)),
-      reason: Value(action.reason),
-      createdAt: action.createdAt,
-    ));
-  }
-
-  // ============================================================
-  // USER TRUST
-  // ============================================================
-
-  Future<MapUserTrust?> getUserTrust(String userId) async {
-    final row = await (select(mapUserTrust)
-          ..where(mapUserTrust.userId.equals(userId)))
-        .getSingleOrNull();
-    return row != null
-        ? _mapUserTrustFromRow(row)
-        : null;
-  }
-
-  Future<void> upsertUserTrust(MapUserTrust trust) async {
-    await into(mapUserTrust).insert(
-      db.MapUserTrustCompanion.insert(
-        userId: trust.userId,
-        level: Value(trust.level.index),
-        approvedCount: Value(trust.approvedCount),
-        rejectedCount: Value(trust.rejectedCount),
-        upheldFlagsCount: Value(trust.upheldFlagsCount),
-        suspendedUntil: Value(trust.suspendedUntil),
-      ),
-      mode: InsertMode.insertOrReplace,
-    );
-  }
-
-  // ============================================================
-  // REPORT TYPE CONFIGS
-  // ============================================================
-
-  Future<List<MapReportTypeConfig>> getAllReportTypeConfigs() async {
-    final rows = await select(mapReportTypeConfigs).get();
-    return rows
-        .map(
-            (row) => _mapReportTypeConfigFromRow(row))
-        .toList();
-  }
-
-  Future<void> upsertReportTypeConfigs(
-      List<MapReportTypeConfig> configs) async {
-    await batch((batch) {
-      for (final config in configs) {
-        batch.insert(
-          mapReportTypeConfigs,
-          db.MapReportTypeConfigsCompanion.insert(
-            typeKey: config.typeKey,
-            name: config.name,
-            defaultTtlHours: config.defaultTtlHours,
-          ),
-          mode: InsertMode.insertOrReplace,
-        );
-      }
-    });
-  }
-
   // ============================================================
   // MAP PACKS
   // ============================================================
 
-  Future<List<MapPack>> getAllPacks() async {
+  Future<List<sp_domain.MapPack>> getAllPacks() async {
     final rows = await select(mapPacks).get();
-    return rows.map((row) => _mapPackFromRow(row)).toList();
+    return rows.map((r) => sp_domain.MapPack(
+      id: r.id,
+      name: r.name,
+      cells: jsonDecode(r.cells) as List<String>,
+      cellCount: r.cellCount,
+      downloadedAt: r.downloadedAt,
+      lastSyncedAt: r.lastSyncedAt,
+      sizeBytes: r.sizeBytes,
+    )).toList();
   }
 
-  Future<MapPack?> getPackById(String id) async {
-    final row = await (select(mapPacks)..where(mapPacks.id.equals(id)))
-        .getSingleOrNull();
-    return row != null ? _mapPackFromRow(row) : null;
-  }
-
-  Future<void> upsertPack(MapPack pack) async {
+  Future<void> upsertPack(sp_domain.MapPack pack) async {
     await into(mapPacks).insert(
-      db.MapPacksCompanion.insert(
+      MapPacksCompanion.insert(
         id: pack.id,
         name: pack.name,
         cells: jsonEncode(pack.cells),
@@ -646,241 +520,270 @@ class MapDao extends DatabaseAccessor<db.AppDatabase> with _$MapDaoMixin {
     );
   }
 
+  Future<sp_domain.MapPack?> getPackById(String id) async {
+    final query = select(mapPacks)..where((t) => t.id.equals(id));
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return sp_domain.MapPack(
+      id: row.id,
+      name: row.name,
+      cells: jsonDecode(row.cells) as List<String>,
+      cellCount: row.cellCount,
+      downloadedAt: row.downloadedAt,
+      lastSyncedAt: row.lastSyncedAt,
+      sizeBytes: row.sizeBytes,
+    );
+  }
+
   Future<void> deletePack(String id) async {
-    await (delete(mapPacks)..where(mapPacks.id.equals(id))).go();
+    await (delete(mapPacks)..where((t) => t.id.equals(id))).go();
+  }
+
+  // ============================================================
+  // USER TRUST
+  // ============================================================
+
+  Future<sp_domain.MapUserTrust?> getUserTrust(String userId) async {
+    final query = select(mapUserTrust)..where((t) => t.userId.equals(userId));
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return sp_domain.MapUserTrust(
+      userId: row.userId,
+      level: sp_domain.UserTrustLevel.values[row.level],
+      approvedCount: row.approvedCount,
+      rejectedCount: row.rejectedCount,
+      upheldFlagsCount: row.upheldFlagsCount,
+      suspendedUntil: row.suspendedUntil,
+    );
   }
 
   // ============================================================
   // OUTBOX
   // ============================================================
 
-  Future<List<MapOutboxRecord>> getPendingOutbox({int limit = 50}) async {
-    final rows = await (select(mapOutbox)
-          ..where(mapOutbox.status.equals(OutboxStatus.pending.name))
-          ..orderBy([(t) => OrderingTerm.asc(mapOutbox.createdAt)])
-          ..limit(limit))
-        .get();
-    return rows
-        .map((row) => _mapOutboxFromRow(row))
-        .toList();
+  Future<void> insertOutbox(sp_domain.MapOutboxRecord record) async {
+    await into(mapOutbox).insert(
+      MapOutboxCompanion.insert(
+        type: record.type.name,
+        payload: jsonEncode(record.payload),
+        clientId: record.clientId,
+        status: Value(record.status.name),
+        rejectCode: Value(record.rejectCode),
+        createdAt: record.createdAt,
+        syncedAt: Value(record.syncedAt),
+      ),
+    );
   }
 
-  Future<void> insertOutbox(MapOutboxRecord record) async {
-    await into(mapOutbox).insert(db.MapOutboxCompanion.insert(
-      type: record.type.name,
-      payload: jsonEncode(record.payload),
-      clientId: record.clientId,
-      status: Value(record.status.name),
-      createdAt: record.createdAt,
-    ));
+  Future<List<sp_domain.MapOutboxRecord>> getPendingOutbox({int limit = 50}) async {
+    final query = select(mapOutbox)
+      ..where((t) => t.status.equals('pending'))
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc),
+      ])
+      ..limit(limit);
+    final rows = await query.get();
+    return rows.map((r) => sp_domain.MapOutboxRecord(
+      id: r.id,
+      type: sp_domain.OutboxType.values.byName(r.type),
+      payload: jsonDecode(r.payload) as Map<String, dynamic>,
+      clientId: r.clientId,
+      status: sp_domain.OutboxStatus.values.byName(r.status),
+      rejectCode: r.rejectCode,
+      createdAt: r.createdAt,
+      syncedAt: r.syncedAt,
+    )).toList();
   }
 
-  Future<void> updateOutboxStatus(int id, OutboxStatus status,
-      {String? rejectCode}) async {
-    await (update(mapOutbox)..where(mapOutbox.id.equals(id)))
-        .write(db.MapOutboxCompanion(
-      status: Value(status.name),
-      rejectCode: Value(rejectCode),
-      syncedAt: status == OutboxStatus.accepted
-          ? Value(DateTime.now())
-          : const Value.absent(),
-    ));
+  Future<void> updateOutboxStatus(int id, sp_domain.OutboxStatus status, {String? rejectCode}) async {
+    await (update(mapOutbox)..where((t) => t.id.equals(id))).write(
+      MapOutboxCompanion(
+        status: Value(status.name),
+        rejectCode: Value(rejectCode),
+        syncedAt: Value(status == sp_domain.OutboxStatus.accepted ? DateTime.now() : null),
+      ),
+    );
   }
 
   // ============================================================
-  // HELPERS
+  // HELPER METHODS
   // ============================================================
 
-  MapCategory _mapCategoryFromRow(db.MapCategory row) => MapCategory(
-        id: row.id,
-        name: row.name,
-        icon: row.icon,
-        color: row.color,
-        attributeSchema: jsonDecode(row.attributeSchema) as Map<String, dynamic>,
-        isActive: row.isActive,
-        sortOrder: row.sortOrder,
-      );
+  place_domain.MapCategory _mapCategoryRowToDomain(MapCategoryRow row) {
+    return place_domain.MapCategory(
+      id: row.id,
+      name: row.name,
+      icon: row.icon,
+      color: row.color,
+      attributeSchema: jsonDecode(row.attributeSchema) as Map<String, dynamic>,
+      isActive: row.isActive,
+      sortOrder: row.sortOrder,
+    );
+  }
 
-  MapSpecialization _mapSpecializationFromRow(db.MapSpecialization row) =>
-      MapSpecialization(
-        id: row.id,
-        categoryId: row.categoryId,
-        name: row.name,
-        description: row.description,
-        isActive: row.isActive,
-      );
+  place_domain.MapSpecialization _mapSpecializationRowToDomain(MapSpecializationRow row) {
+    return place_domain.MapSpecialization(
+      id: row.id,
+      categoryId: row.categoryId,
+      name: row.name,
+      description: row.description,
+      isActive: row.isActive,
+    );
+  }
 
-  MapPlace _mapPlaceFromRow(db.MapPlace row) => MapPlace(
-        id: row.id,
-        category: MapCategory(
-          id: row.categoryId,
-          name: '',
-          icon: '',
-          color: '',
-          attributeSchema: {},
-          isActive: true,
-          sortOrder: 0,
-        ),
-        specializations: [],
-        name: row.name,
-        description: row.description,
-        location: LatLng(row.latitude, row.longitude),
-        addressText: row.addressText,
-        phone: row.phone,
-        whatsapp: row.whatsapp,
-        email: row.email,
-        hours: jsonDecode(row.hours) as Map<String, dynamic>,
-        attributes: jsonDecode(row.attributes) as Map<String, dynamic>,
-        source: PlaceSource.values.byName(row.source),
-        externalId: row.externalId,
-        status: PlaceStatus.values.byName(row.status),
-        verified: row.verified,
-        ratingAvg: row.ratingAvg,
-        ratingCount: row.ratingCount,
-        createdBy: row.createdBy,
-        serverUpdatedAt: row.serverUpdatedAt,
-        deletedAt: row.deletedAt,
-        geohash: row.geohash,
-        distance: null,
-      );
+  Future<place_domain.MapPlace> _mapPlaceRowToDomain(MapPlaceRow row, {double? distance}) async {
+    // Get category
+    final catQuery = select(mapCategories)..where((t) => t.id.equals(row.categoryId));
+    final catRow = await catQuery.getSingleOrNull();
+    if (catRow == null) {
+      throw StateError('Category not found: ${row.categoryId}');
+    }
+    final category = _mapCategoryRowToDomain(catRow);
 
-  MapReview _mapReviewFromRow(db.MapReview row) => MapReview(
-        id: row.id,
-        placeId: row.placeId,
-        userId: row.userId,
-        rating: row.rating,
-        reviewText: row.reviewText,
-        visitedVerified: row.visitedVerified,
-        status: ReviewStatus.values.byName(row.status),
-        clientId: row.clientId,
-        createdAt: row.createdAt,
-        editedAt: row.editedAt,
-        serverUpdatedAt: row.serverUpdatedAt,
-      );
+    // Get specializations
+    final specQuery = select(mapPlaceSpecializations)
+      ..where((t) => t.placeId.equals(row.id));
+    final specRows = await specQuery.get();
+    final specializations = <place_domain.MapSpecialization>[];
+    for (final specRow in specRows) {
+      final specDetailQuery = select(mapSpecializations)
+        ..where((t) => t.id.equals(specRow.specializationId) & t.categoryId.equals(specRow.specializationCategoryId));
+      final specDetail = await specDetailQuery.getSingleOrNull();
+      if (specDetail != null) {
+        specializations.add(_mapSpecializationRowToDomain(specDetail));
+      }
+    }
 
-  MapReviewVote _mapReviewVoteFromRow(db.MapReviewVote row) => MapReviewVote(
-        reviewId: row.reviewId,
-        userId: row.userId,
-        helpful: row.helpful,
-      );
+    return place_domain.MapPlace(
+      id: row.id,
+      category: category,
+      specializations: specializations,
+      name: row.name,
+      description: row.description,
+      location: LatLng(row.latitude, row.longitude),
+      addressText: row.addressText,
+      phone: row.phone,
+      whatsapp: row.whatsapp,
+      email: row.email,
+      hours: jsonDecode(row.hours) as Map<String, dynamic>,
+      attributes: jsonDecode(row.attributes) as Map<String, dynamic>,
+      source: place_domain.PlaceSource.values.byName(row.source),
+      externalId: row.externalId,
+      status: place_domain.PlaceStatus.values.byName(row.status),
+      verified: row.verified,
+      ratingAvg: row.ratingAvg,
+      ratingCount: row.ratingCount,
+      createdBy: row.createdBy,
+      serverUpdatedAt: row.serverUpdatedAt,
+      deletedAt: row.deletedAt,
+      geohash: row.geohash,
+      distance: distance,
+    );
+  }
 
-  fuel_price.MapFuelPriceReport _mapFuelPriceReportFromRow(db.MapFuelPriceReport row) =>
-      fuel_price.MapFuelPriceReport(
-        id: row.id,
-        placeId: row.placeId,
-        fuelType: row.fuelType,
-        price: row.price,
-        currency: row.currency,
-        reportedBy: row.reportedBy,
-        reportedAt: row.reportedAt,
-        clientId: row.clientId,
-        serverUpdatedAt: row.serverUpdatedAt,
-      );
+  review_domain.MapReview _mapReviewRowToDomain(MapReviewRow row) {
+    return review_domain.MapReview(
+      id: row.id,
+      placeId: row.placeId,
+      userId: row.userId,
+      rating: row.rating,
+      reviewText: row.reviewText,
+      visitedVerified: row.visitedVerified,
+      status: review_domain.ReviewStatus.values.byName(row.status),
+      clientId: row.clientId,
+      createdAt: row.createdAt,
+      editedAt: row.editedAt,
+      serverUpdatedAt: row.serverUpdatedAt,
+    );
+  }
 
-  MapPlaceEditProposal _mapPlaceEditProposalFromRow(
-          db.MapPlaceEditProposal row) =>
-      MapPlaceEditProposal(
-        id: row.id,
-        placeId: row.placeId,
-        proposedBy: row.proposedBy,
-        changes: jsonDecode(row.changes) as Map<String, dynamic>,
-        status: row.status,
-        reviewedBy: row.reviewedBy,
-        reviewedAt: row.reviewedAt,
-        reason: row.reason,
-        clientId: row.clientId,
-        serverUpdatedAt: row.serverUpdatedAt,
-      );
+  fuel_price.MapFuelPriceReport _mapFuelPriceReportRowToDomain(MapFuelPriceReportRow row) {
+    return fuel_price.MapFuelPriceReport(
+      id: row.id,
+      placeId: row.placeId,
+      fuelType: row.fuelType,
+      price: row.price,
+      currency: row.currency,
+      reportedBy: row.reportedBy,
+      reportedAt: row.reportedAt,
+      clientId: row.clientId,
+      serverUpdatedAt: row.serverUpdatedAt,
+    );
+  }
 
-  MapReport _mapReportFromRow(db.MapReport row) => MapReport(
-        id: row.id,
-        type: ReportType.values.byName(row.type),
-        location: LatLng(row.latitude, row.longitude),
-        radiusM: row.radiusM,
-        note: row.note,
-        severity: row.severity,
-        createdBy: row.createdBy,
-        source: ReportSource.values.byName(row.source),
-        createdAt: row.createdAt,
-        expiresAt: row.expiresAt,
-        confirmations: row.confirmations,
-        dismissals: row.dismissals,
-        status: ReportStatus.values.byName(row.status),
-        serverUpdatedAt: row.serverUpdatedAt,
-        geohash: row.geohash,
-      );
+  report_domain.MapReport _mapReportRowToDomain(MapReportRow row, {double? distance}) {
+    return report_domain.MapReport(
+      id: row.id,
+      type: report_domain.ReportType.values.byName(row.type),
+      location: LatLng(row.latitude, row.longitude),
+      radiusM: row.radiusM,
+      note: row.note,
+      severity: row.severity,
+      createdBy: row.createdBy,
+      source: report_domain.ReportSource.values.byName(row.source),
+      createdAt: row.createdAt,
+      expiresAt: row.expiresAt,
+      confirmations: row.confirmations,
+      dismissals: row.dismissals,
+      status: report_domain.ReportStatus.values.byName(row.status),
+      serverUpdatedAt: row.serverUpdatedAt,
+      geohash: row.geohash,
+      distance: distance,
+    );
+  }
 
-  MapReportVote _mapReportVoteFromRow(db.MapReportVote row) => MapReportVote(
-        reportId: row.reportId,
-        userId: row.userId,
-        value: ReportVoteValue.values.byName(row.value),
-      );
+  String _encodeGeohash(double lat, double lng, int precision) {
+    // Simplified geohash encoding for precision 5
+    // In production, use a proper geohash library
+    const base32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+    double minLat = -90, maxLat = 90;
+    double minLng = -180, maxLng = 180;
+    String hash = '';
+    int bit = 0;
+    int ch = 0;
+    bool even = true;
 
-  MapFlag _mapFlagFromRow(db.MapFlag row) => MapFlag(
-        id: row.id,
-        targetType: FlagTargetType.values.byName(row.targetType),
-        targetId: row.targetId,
-        reason: FlagReason.values.byName(row.reason),
-        note: row.note,
-        flaggedBy: row.flaggedBy,
-        createdAt: row.createdAt,
-        status: FlagStatus.values.byName(row.status),
-        handledBy: row.handledBy,
-        handledAt: row.handledAt,
-        resolutionNote: row.resolutionNote,
-      );
+    while (hash.length < precision) {
+      if (even) {
+        double mid = (minLng + maxLng) / 2;
+        if (lng > mid) {
+          ch = (ch << 1) | 1;
+          minLng = mid;
+        } else {
+          ch = (ch << 1) | 0;
+          maxLng = mid;
+        }
+      } else {
+        double mid = (minLat + maxLat) / 2;
+        if (lat > mid) {
+          ch = (ch << 1) | 1;
+          minLat = mid;
+        } else {
+          ch = (ch << 1) | 0;
+          maxLat = mid;
+        }
+      }
+      even = !even;
+      bit++;
+      if (bit == 5) {
+        hash += base32[ch];
+        bit = 0;
+        ch = 0;
+      }
+    }
+    return hash;
+  }
 
-  MapUserTrust _mapUserTrustFromRow(db.MapUserTrustData row) => MapUserTrust(
-        userId: row.userId,
-        level: UserTrustLevel.values[row.level],
-        approvedCount: row.approvedCount,
-        rejectedCount: row.rejectedCount,
-        upheldFlagsCount: row.upheldFlagsCount,
-        suspendedUntil: row.suspendedUntil,
-      );
-
-  MapReportTypeConfig _mapReportTypeConfigFromRow(db.MapReportTypeConfig row) =>
-      MapReportTypeConfig(
-        typeKey: row.typeKey,
-        name: row.name,
-        defaultTtlHours: row.defaultTtlHours,
-      );
-
-  MapPack _mapPackFromRow(db.MapPack row) => MapPack(
-        id: row.id,
-        name: row.name,
-        cells: jsonDecode(row.cells) as List<String>,
-        cellCount: row.cellCount,
-        downloadedAt: row.downloadedAt,
-        lastSyncedAt: row.lastSyncedAt,
-        sizeBytes: row.sizeBytes,
-      );
-
-  MapOutboxRecord _mapOutboxFromRow(db.MapOutboxData row) => MapOutboxRecord(
-        id: row.id,
-        type: OutboxType.values.byName(row.type),
-        payload: jsonDecode(row.payload) as Map<String, dynamic>,
-        clientId: row.clientId,
-        status: OutboxStatus.values.byName(row.status),
-        rejectCode: row.rejectCode,
-        createdAt: row.createdAt,
-        syncedAt: row.syncedAt,
-      );
-
-  // Haversine distance in km
-  double _haversineDistance(
-      double lat1, double lng1, double lat2, double lng2) {
-    const r = 6371.0; // Earth radius in km
-    final dLat = _deg2rad(lat2 - lat1);
-    final dLng = _deg2rad(lng2 - lng1);
+  double _haversineDistance(double lat1, double lng1, double lat2, double lng2) {
+    const R = 6371.0; // Earth radius in km
+    final dLat = _toRadians(lat2 - lat1);
+    final dLng = _toRadians(lng2 - lng1);
     final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_deg2rad(lat1)) *
-            math.cos(_deg2rad(lat2)) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    final c = 2 * math.asin(math.sqrt(a));
-    return r * c;
+        math.cos(_toRadians(lat1)) * math.cos(_toRadians(lat2)) *
+        math.sin(dLng / 2) * math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return R * c;
   }
 
-  double _deg2rad(double deg) => deg * math.pi / 180.0;
+  double _toRadians(double deg) => deg * math.pi / 180.0;
 }

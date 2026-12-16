@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/specialization.dart';
 import '../../data/map_repository.dart';
-import '../map_controller.dart' as presentation_map_controller;
+import '../map_controller.dart';
 
 /// Offline map packs management page
 class PacksPage extends StatelessWidget {
@@ -11,7 +11,7 @@ class PacksPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => presentation_map_controller.MapController(
+      create: (_) => MapViewController(
         context.read<MapRepository>(),
         context.read<String>(),
       )..loadPacks(),
@@ -25,7 +25,7 @@ class _PacksPageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<presentation_map_controller.MapController>(
+    return Consumer<MapViewController>(
       builder: (context, controller, _) {
         return Scaffold(
           appBar: AppBar(
@@ -37,7 +37,7 @@ class _PacksPageView extends StatelessWidget {
               ),
             ],
           ),
-          body: controller.state == presentation_map_controller.MapViewState.loading
+          body: controller.state == MapViewState.loading
               ? const Center(child: CircularProgressIndicator())
               : controller.packs.isEmpty
                   ? _emptyState(context)
@@ -87,7 +87,7 @@ class _PacksPageView extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () =>
-                _showCreatePackSheet(context, context.read<presentation_map_controller.MapController>()),
+                _showCreatePackSheet(context, context.read<MapViewController>()),
             icon: const Icon(Icons.download),
             label: const Text('Download First Map'),
           ),
@@ -96,7 +96,7 @@ class _PacksPageView extends StatelessWidget {
     );
   }
 
-  void _showCreatePackSheet(BuildContext context, presentation_map_controller.MapController controller) {
+  void _showCreatePackSheet(BuildContext context, MapViewController controller) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

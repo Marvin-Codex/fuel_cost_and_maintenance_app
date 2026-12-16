@@ -18,6 +18,7 @@ export const TAB_PERMISSIONS = {
   services: ['maintenance.view'],
   trips: ['trips.view'],
   system: ['workspace.manage'],
+  map: ['places.view'],
 }
 
 /** Permission code required for each write action in the UI. */
@@ -43,6 +44,19 @@ export const ACTION_PERMISSIONS = {
   manageBilling: 'billing.manage',
   manageTelemetry: 'telemetry.manage',
   viewAuditLog: 'audit.view',
+  addPlace: 'places.add',
+  editPlace: 'places.edit',
+  deletePlace: 'places.delete',
+  addReview: 'places.review.add',
+  editReview: 'places.review.edit',
+  deleteReview: 'places.review.delete',
+  voteReview: 'places.review.vote',
+  addPriceReport: 'places.price.add',
+  addFlag: 'places.flag.add',
+  voteFlag: 'places.flag.vote',
+  addProposal: 'places.proposal.add',
+  moderateProposal: 'places.proposal.moderate',
+  moderateFlag: 'places.flag.moderate',
 }
 
 export const ROLE_LABELS = {
