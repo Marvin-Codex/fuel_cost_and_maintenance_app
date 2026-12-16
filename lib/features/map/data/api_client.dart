@@ -9,7 +9,7 @@ import '../domain/specialization.dart';
 /// API client for community map endpoints
 class MapApiClient {
   final String baseUrl;
-  final String? Function() getAuthToken;
+  final Future<String?> Function() getAuthToken;
 
   MapApiClient({
     required this.baseUrl,
@@ -21,7 +21,7 @@ class MapApiClient {
   // ============================================================
 
   Future<Map<String, String>> _headers() async {
-    final token = getAuthToken();
+    final token = await getAuthToken();
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',

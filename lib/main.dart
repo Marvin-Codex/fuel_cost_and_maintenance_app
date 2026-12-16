@@ -3,11 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:provider/provider.dart';
 
 import 'core/app_theme.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
 import 'models/vehicle.dart';
+import 'features/map/data/map_dao.dart';
+import 'features/map/data/map_repository.dart';
+import 'features/map/data/api_client.dart';
+import 'features/map/presentation/map_page.dart';
 import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
 import 'screens/telemetry_page.dart';
@@ -1634,6 +1639,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     final activeVehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
+
     final pages = [
       _DashboardContent(
         vehicleCount: activeVehicles.length,
@@ -1703,6 +1709,26 @@ class _DashboardPageState extends State<DashboardPage> {
         api: _api,
         access: _access,
         onChanged: () => setState(() {}),
+      ),
+      // Map community feature
+      MultiProvider(
+        providers: [
+          Provider<MapDao>(
+            create: (_) => MapDao(_appDatabase),
+          ),
+          Provider<MapApiClient>(
+            create: (_) => MapApiClient(
+              baseUrl: _api.baseUrl,
+              getAuthToken: _api.getToken,
+            ),
+          ),
+          ProxyProvider2<MapDao, MapApiClient, MapRepository>(
+            update: (_, dao, api, __) => MapRepository(dao, api),
+            dispose: (_, repo) => repo.dispose(),
+          ),
+          Provider<String>.value(value: _hasSession ? 'current_user' : 'anonymous'),
+        ],
+        child: const MapPage(),
       ),
       PlanTripPage(api: _api),
       TelemetryPage(
@@ -1800,6 +1826,12 @@ class _DashboardPageState extends State<DashboardPage> {
                   label: 'Vehicles',
                   outlinedIcon: Icons.directions_car_outlined,
                   filledIcon: Icons.directions_car_rounded,
+                ),
+                _buildNavDestination(
+                  pageIndex: 5,
+                  label: 'Map',
+                  outlinedIcon: Icons.map_outlined,
+                  filledIcon: Icons.map_rounded,
                 ),
                 _buildCenterMoreDestination(),
                 _buildNavDestination(

@@ -16,6 +16,10 @@ class MapRepository {
 
   MapRepository(this._dao, this._api);
 
+  void dispose() {
+    // No resources to dispose currently
+  }
+
   // ============================================================
   // CATEGORIES
   // ============================================================

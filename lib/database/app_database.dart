@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
+import '../features/map/data/map_dao.dart';
+
 part 'app_database.g.dart';
 
 class Vehicles extends Table {
@@ -383,7 +385,8 @@ class MapOutbox extends Table {
       MapReviews, MapReviewVotes, MapFuelPriceReports, MapPlaceEditProposals,
       MapReports, MapReportVotes, MapFlags, MapModerationActions, MapUserTrust,
       MapReportTypeConfigs, MapPacks, MapOutbox,
-    ])
+    ],
+    daos: [MapDao])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 

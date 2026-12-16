@@ -66,6 +66,65 @@ the date, the component touched, the files involved, and how it was verified.
 - Flutter `flutter analyze` — no errors, no warnings
 - All diagnostic issues resolved (type mismatches, missing imports, BuildContext async gaps)
 
+### Added — Secure network config, offline sync engine, and UI enhancements (2026-12-13)
+
+- **Secure Network Configuration** — `lib/core/network_config.dart`: Added certificate pinning, TLS validation, and secure HTTP client configuration with configurable trusted certificates and hostname verification.
+- **Offline Sync Engine** — `lib/services/sync_service.dart`: Implemented robust offline-first synchronization with conflict resolution, retry logic with exponential backoff, and background sync scheduling. Supports queuing mutations offline and replaying when connectivity is restored.
+- **UI Enhancements** — Updated `lib/main.dart` and `lib/screens/` with improved loading states, error handling, and user feedback for network operations.
+
+### Added — Design tokens refresh and input styling (2026-12-13)
+
+- **Color Tokens** — `lib/core/app_theme.dart`: Updated brand, status, and surface colors across light and dark modes for higher contrast and better readability; tweaked brandDeep, ok, warn, backgrounds, outlines, text, and muted tones.
+- **New Tokens** — Added light/dark input fill and brandSoftLight for soft branded surfaces.
+- **Input Styling** — Wired input fill tokens into ThemeData so text fields get consistent filled backgrounds in both themes.
+- **Telemetry Dialogs** — Polished with leading icons in text fields.
+- **Code Cleanup** — Removed stale header comments from app_theme.dart and normalized formatting in route option models.
+
+### Added — Trip planner rework and WidgetState API migration (2026-12-13)
+
+- **WidgetState Migration** — Replaced deprecated `MaterialStateProperty`/`MaterialState` with `WidgetStateProperty`/`WidgetState` in NavigationBarTheme.
+- **AppCard Enhancement** — Added optional color parameter to AppCard to support custom background colors.
+- **PlanTripPage Rework** — Inputs now use origin/destination lat-lon text fields with parsing and dynamic route results.
+- **Drift Regeneration** — Regenerated Drift database code for updated schema (GpsPoints table with trip reference).
+
+### Added — Material 3 design system with light/dark themes (2026-12-12)
+
+- **AppTheme** — `lib/core/app_theme.dart`: Implemented `light()` and `dark()` `ThemeData` builders based on `ColorScheme.fromSeed` using a deep-teal brand seed. Added grouped color tokens (brand, status, light/dark surfaces) and tabular figures for numeric column alignment (litres, UGX, km).
+- **Typography** — Documented Inter font bundling and configured `MaterialApp` wire-up for offline-first usage.
+- **Trip Details UI** — Added GPS track lookup, duration and date-time formatting helpers in `lib/screens/trips_page.dart`.
+
+### Added — GPS telemetry capture for trips (2026-12-12)
+
+- **GpsPoint Model** — `lib/models/gps_point.dart` and backend `backend/trips/models.py`: Added model to store per-trip GPS readings linked to both Trip and Vehicle, capturing coordinates (latitude, longitude), altitude, speed, heading, odometer reading, and accuracy metadata (speed and horizontal accuracy).
+- **Validation** — Coordinate range validation with MinValueValidator/MaxValueValidator at DB level via check constraints (lat -90..90, lon -180..180).
+- **Indexes** — Composite indexes on (vehicle, timestamp) and (trip, timestamp) for efficient time-ordered queries.
+- **Flutter Services** — `lib/services/gps_service.dart` and `lib/services/local_gps_store.dart` for GPS capture and local storage; `lib/services/sync_service.dart` updated for GPS point sync.
+- **API** — Batch ingestion endpoint `POST /api/v1/trips/{trip_id}/gps-points/batch/` to avoid overwhelming the database with individual inserts.
+- **Migration** — Backend migration `backend/trips/migrations/0002_add_gps_point.py` creating the new model and constraints.
+
+### Added — Telemetry management and gateway support (2026-12-04)
+
+- **Backend Telemetry App** — `backend/telemetry/`: Registered Django app with models, views, serializers, authentication, and tests. Added `telemetry_ingest` throttle rate and settings: `TELEMETRY_STALE_AFTER_SECONDS`, `TELEMETRY_MAX_BACKFILL_DAYS`, `TELEMETRY_FUTURE_TOLERANCE_SECONDS`.
+- **Gateway Management** — Flutter telemetry dashboard (`lib/screens/telemetry_page.dart`) that polls vehicle data, lists devices, and supports gateway registration and revocation. Added `telemetry.manage` permission to CORE access group.
+- **Vehicle Integration** — Updated `backend/vehicles/` to reject fuel records for inactive vehicles with new API test.
+- **Frontend** — `frontend/fuelmaintenance/src/pages/Telemetry.jsx` and `Telemetry.css`: Enhanced with disconnected/waiting states for readings requiring OBD-II adapter.
+- **Documentation** — Added `docs/TELEMETRY_INGESTION.md`.
+
+### Added — User profile display and remote profile restoration (2026-12-04)
+
+- **iOS Location Permission** — Added `NSLocationWhenInUseUsageDescription` to `ios/Runner/Info.plist` for location access while app is open.
+- **Profile Helpers** — Time-based greeting and display name helpers in `lib/main.dart`.
+- **Profile Restoration** — Restore cached user profile and fetch remote profile during dashboard initialization.
+- **Vehicle Presets** — Added `VehiclePreset.fromJson` factory for parsing vehicle presets from JSON.
+- **UI Updates** — Updated `lib/screens/maintenance_page.dart`, `lib/screens/plan_trip_page.dart`, `lib/screens/trips_page.dart` with profile integration.
+
+### Added — Android build upgrade and user settings (2026-12-04)
+
+- **Build Configuration** — Upgraded Gradle wrapper to 8.7, Android Gradle Plugin to 8.6.1, Kotlin to 1.9.0. Set compileSdk to 35, enabled core library desugaring, multiDex, and Kotlin JVM target 1.8.
+- **VS Code Settings** — Updated `.vscode/settings.json` for Java JDK 17 and CMake source directory.
+- **User Preferences** — Added user preference state for units, language, notifications, and alerts to `DashboardPage` in `lib/main.dart`.
+- **API Service Refactor** — Refactored `ApiService` to route HTTP requests through a shared `_send` helper and added `_getObject` method.
+
 ### Added — Persisted fuel management (2026-10-11)
 
 - **Backend purchase records** — `backend/fuel/models.py`,
