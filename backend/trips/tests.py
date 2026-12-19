@@ -277,7 +277,9 @@ class GpsPointAPITests(APITestCase):
             vehicle=self.vehicle,
             start_location='Kampala',
             destination='Entebbe',
-            started_at=timezone.now(),
+            started_at=timezone.now() - timedelta(hours=1),
+            # A trip with a distance is a completed trip: the DB requires ended_at (> started_at).
+            ended_at=timezone.now(),
             end_odometer_km=10050,
             distance_km=Decimal('50.00'),
         )

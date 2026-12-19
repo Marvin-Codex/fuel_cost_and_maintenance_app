@@ -62,9 +62,11 @@ class VehicleViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _deactivate_vehicle(self, vehicle):
-        if vehicle.is_active:
+        if vehicle.is_active or vehicle.status != 'inactive':
             vehicle.is_active = False
-            vehicle.save(update_fields=['is_active', 'updated_at'])
+            # Keep the status in step with the legacy flag (the serializer maps the two).
+            vehicle.status = 'inactive'
+            vehicle.save(update_fields=['is_active', 'status', 'updated_at'])
         UserPreference.objects.filter(active_vehicle=vehicle).update(active_vehicle=None)
 
     @action(detail=True, methods=['post'])
@@ -76,9 +78,11 @@ class VehicleViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def reactivate(self, request, pk=None):
         vehicle = self.get_object()
-        if not vehicle.is_active:
+        if not vehicle.is_active or vehicle.status == 'inactive':
             vehicle.is_active = True
-            vehicle.save(update_fields=['is_active', 'updated_at'])
+            if vehicle.status == 'inactive':
+                vehicle.status = 'active'
+            vehicle.save(update_fields=['is_active', 'status', 'updated_at'])
         return Response(self.get_serializer(vehicle).data)
 
     @action(detail=True, methods=['post'])
