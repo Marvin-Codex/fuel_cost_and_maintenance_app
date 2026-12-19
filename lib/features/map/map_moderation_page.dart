@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+
+import '../../services/api_service.dart';
+import 'map_api.dart';
+import 'map_models.dart';
+
+/// Staff-only queue of places waiting for review.
+///
+/// Defence in depth: the More menu only lists this screen for moderators, DashboardPage only
+/// builds it for them, this widget renders nothing without [isModerator], and the API itself
+/// answers 403 to anyone who is not staff. The API is the only check that actually counts.
+class MapModerationPage extends StatefulWidget {
+  const MapModerationPage({
+    super.key,
+    required this.api,
+    required this.isModerator,
+  });
+
+  final ApiService api;
+  final bool isModerator;
+
+  @override
+  State<MapModerationPage> createState() => _MapModerationPageState();
+}
+
+class _MapModerationPageState extends State<MapModerationPage> {
+  late final MapApi _map = MapApi(widget.api);
+  List<MapPlace> _items = const [];
+  bool _loading = true;
+  String? _error;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isModerator) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await _map.pending();
+      if (!mounted) return;
+      setState(() => _items = items);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(MapPlace place, {required bool approve}) async {
+    setState(() {
+      _busyId = place.id;
+      _error = null;
+    });
+    try {
+      if (approve) {
+        await _map.approve(place.id);
+      } else {
+        await _map.hide(place.id);
+      }
+      if (!mounted) return;
+      setState(() => _items = _items.where((p) => p.id != place.id).toList());
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  String _when(DateTime? value) {
+    if (value == null) return '';
+    final t = value.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isModerator) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Places to review', style: textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text('Pull down to refresh.',
+              style: TextStyle(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(_error!, style: TextStyle(color: scheme.onErrorContainer)),
+            ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text('Nothing is waiting.',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              ),
+            )
+          else
+            for (final place in _items)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: place.color,
+                            child: Icon(place.icon, color: Colors.white),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(place.name, style: textTheme.titleMedium),
+                                Text(
+                                  '${place.categoryName} · by ${place.submittedBy ?? 'unknown'} · ${_when(place.createdAt)}',
+                                  style: textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (place.addressText.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(place.addressText),
+                      ],
+                      if (place.description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(place.description),
+                      ],
+                      if (place.phone.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(place.phone),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '${place.point.latitude.toStringAsFixed(5)}, ${place.point.longitude.toStringAsFixed(5)}',
+                        style: textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          FilledButton(
+                            onPressed: _busyId == place.id
+                                ? null
+                                : () => _decide(place, approve: true),
+                            child: const Text('Approve'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busyId == place.id
+                                ? null
+                                : () => _decide(place, approve: false),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: scheme.error,
+                            ),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}

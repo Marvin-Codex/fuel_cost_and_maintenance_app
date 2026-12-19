@@ -1,0 +1,154 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../../services/api_service.dart';
+import 'map_models.dart';
+
+/// Error from the community map API with a message that is safe to show.
+class MapApiException implements Exception {
+  MapApiException(this.message, {this.status, this.retryAfterSeconds});
+
+  final String message;
+  final int? status;
+  final int? retryAfterSeconds;
+
+  bool get isRateLimited => status == 429;
+
+  @override
+  String toString() => message;
+}
+
+/// Community map endpoints (global data, not workspace-scoped).
+/// Staff-only calls (pending queue, approve, hide) are refused by the server with 403 for
+/// everyone else, whatever the UI shows.
+class MapApi {
+  MapApi(this._api);
+
+  final ApiService _api;
+
+  Future<List<MapCategory>> categories() async {
+    final data = await _call('GET', '/api/v1/place-categories/');
+    return (data as List)
+        .whereType<Map<String, dynamic>>()
+        .map(MapCategory.fromJson)
+        .toList();
+  }
+
+  Future<List<MapPlace>> nearby({
+    required double lat,
+    required double lng,
+    required double radiusM,
+    List<String> categories = const [],
+    String query = '',
+    int limit = 100,
+  }) async {
+    final data = await _call('GET', '/api/v1/places/', query: {
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      'radius': radiusM.round().toString(),
+      'limit': limit.toString(),
+      if (categories.isNotEmpty) 'category': categories.join(','),
+      if (query.isNotEmpty) 'q': query,
+    });
+    return _results(data);
+  }
+
+  Future<MapPlace> createPlace(Map<String, dynamic> body) async {
+    final data = await _call('POST', '/api/v1/places/', body: body);
+    return MapPlace.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<MapReview>> reviews(String placeId) async {
+    final data = await _call('GET', '/api/v1/places/$placeId/reviews/');
+    return ((data as Map<String, dynamic>)['results'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(MapReview.fromJson)
+        .toList();
+  }
+
+  Future<void> saveReview(String placeId, int rating, String text) => _call(
+        'POST',
+        '/api/v1/places/$placeId/reviews/',
+        body: {'rating': rating, 'text': text},
+      );
+
+  Future<void> deleteReview(String placeId) =>
+      _call('DELETE', '/api/v1/places/$placeId/reviews/');
+
+  // ---- staff only (server-enforced) ----
+  Future<List<MapPlace>> pending() async {
+    final data = await _call('GET', '/api/v1/places/', query: {'status': 'pending'});
+    return _results(data);
+  }
+
+  Future<void> approve(String placeId) =>
+      _call('POST', '/api/v1/places/$placeId/approve/');
+
+  Future<void> hide(String placeId) =>
+      _call('POST', '/api/v1/places/$placeId/hide/');
+
+  // ---- plumbing ----
+  List<MapPlace> _results(Object? data) =>
+      ((data as Map<String, dynamic>)['results'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(MapPlace.fromJson)
+          .toList();
+
+  Future<Object?> _call(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+  }) async {
+    final http.Response res;
+    try {
+      res = await _api.request(method, path, query: query, body: body);
+    } catch (_) {
+      throw MapApiException('No connection. Check your internet and try again.');
+    }
+    if (res.statusCode == 204) return null;
+    Object? decoded;
+    try {
+      decoded = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+    } on FormatException {
+      decoded = null;
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return decoded;
+
+    if (res.statusCode == 429) {
+      final wait = int.tryParse(res.headers['retry-after'] ?? '') ?? 60;
+      throw MapApiException(
+        'Too many requests. Please wait a moment.',
+        status: 429,
+        retryAfterSeconds: wait,
+      );
+    }
+    if (res.statusCode == 401) {
+      throw MapApiException('Sign in to do that.', status: 401);
+    }
+    if (res.statusCode == 403) {
+      throw MapApiException(
+        _firstMessage(decoded) ?? 'You are not allowed to do this.',
+        status: 403,
+      );
+    }
+    throw MapApiException(
+      _firstMessage(decoded) ?? 'Something went wrong. Please try again.',
+      status: res.statusCode,
+    );
+  }
+
+  static String? _firstMessage(Object? body) {
+    if (body is! Map<String, dynamic>) return null;
+    final detail = body['detail'];
+    if (detail is String) return detail;
+    for (final value in body.values) {
+      if (value is List && value.isNotEmpty && value.first is String) {
+        return value.first as String;
+      }
+      if (value is String) return value;
+    }
+    return null;
+  }
+}
