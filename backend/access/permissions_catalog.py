@@ -45,6 +45,13 @@ PERMISSIONS.update(
         "places.proposal.add": ("Places", "Suggest edits to places"),
         "places.proposal.moderate": ("Places", "Moderate place edit proposals"),
         "places.flag.moderate": ("Places", "Moderate flags"),
+        # Hazard Reports
+        "places.report.add": ("Places", "Submit hazard reports"),
+        "places.report.view": ("Places", "View hazard reports"),
+        "places.report.moderate": ("Places", "Moderate hazard reports"),
+        # User Trust
+        "places.trust.view": ("Places", "View user trust levels"),
+        "places.trust.manage": ("Places", "Manage user trust levels"),
     }
 )
 

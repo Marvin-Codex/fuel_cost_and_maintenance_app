@@ -97,7 +97,7 @@ def access_exception_handler(exc, context):
 def my_access(request):
     """Everything an offline client needs to cache: every workspace, role, permissions, limits.
 
-    Returns `{ active_workspace, is_superuser, workspaces:[...] }`. `active_workspace`
+    Returns `{ active_workspace, is_superuser, is_staff, workspaces:[...] }`. `active_workspace`
     is the workspace a header-less client should use (the user's default). Superuser
     status is included so clients can show the platform console without a second call.
     """
@@ -111,6 +111,7 @@ def my_access(request):
         {
             "active_workspace": active_id,
             "is_superuser": request.user.is_superuser,
+            "is_staff": request.user.is_staff,
             "workspaces": workspaces,
         }
     )

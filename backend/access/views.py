@@ -449,3 +449,46 @@ def superadmin_overview(request):
             for plan in plans
         ],
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def superadmin_places(request):
+    """Return places data for superadmin moderation."""
+    if not request.user.is_superuser:
+        raise PermissionDenied('Only platform admins can view places moderation.')
+
+    from places.models import Place, PlaceEditProposal, Flag
+    from places.serializers import PlaceSerializer, PlaceEditProposalSerializer, FlagSerializer
+
+    # Get query params
+    status = request.query_params.get('status')
+    page = int(request.query_params.get('page', 1))
+    page_size = int(request.query_params.get('page_size', 20))
+
+    # Filter places
+    places_qs = Place.objects.select_related('category', 'created_by').order_by('-server_updated_at')
+    if status:
+        places_qs = places_qs.filter(status=status)
+
+    # Paginate
+    from django.core.paginator import Paginator
+    paginator = Paginator(places_qs, page_size)
+    page_obj = paginator.get_page(page)
+
+    # Get pending proposals
+    proposals_qs = PlaceEditProposal.objects.select_related('place', 'proposed_by').filter(status='pending').order_by('-server_updated_at')[:10]
+
+    # Get open flags
+    flags_qs = Flag.objects.select_related('flagged_by').filter(status='open').order_by('-server_updated_at')[:10]
+
+    return Response({
+        'places': {
+            'results': PlaceSerializer(page_obj.object_list, many=True, context={'request': request}).data,
+            'count': paginator.count,
+            'num_pages': paginator.num_pages,
+            'current_page': page_obj.number,
+        },
+        'pending_proposals': PlaceEditProposalSerializer(proposals_qs, many=True, context={'request': request}).data,
+        'open_flags': FlagSerializer(flags_qs, many=True, context={'request': request}).data,
+    })

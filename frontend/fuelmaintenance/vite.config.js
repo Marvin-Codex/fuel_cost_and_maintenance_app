@@ -74,6 +74,15 @@ export default defineConfig({
         secure: true,
         rewrite: (path) => path.replace(/^\/osm-route/, ''),
       },
+            // Same-origin MapTiler tiles — avoids Firefox Opaque Response Blocking
+            // on cross-origin tile images when using an API key.
+            '/maptiler-tiles': {
+              target: 'https://api.maptiler.com',
+              changeOrigin: true,
+              secure: true,
+              rewrite: (path) => path.replace(/^\/maptiler-tiles/, ''),
+              headers: { Referer: 'http://localhost:5173/' },
+            },
     },
   },
 })

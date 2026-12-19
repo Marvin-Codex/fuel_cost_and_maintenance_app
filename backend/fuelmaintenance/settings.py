@@ -159,12 +159,18 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'routing': '60/minute',
         'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
-        # Community map rate limits (per user per day)
+        # Community map rate limits
+        'map_read': '120/minute',    # reads: generous, per minute
+        'map_write': '30/hour',      # writes: reviews, reports, new places
         'places_review': '20/day',
         'places_suggest': '10/day',
         'reports': '10/hour',
         'flags': '30/day',
     },
+    # Disable throttling in DEBUG mode for easier development
+    'DEFAULT_THROTTLE_CLASSES': [] if DEBUG else [
+        'rest_framework.throttling.UserRateThrottle',
+    ],
 }
 
 TELEMETRY_STALE_AFTER_SECONDS = int(

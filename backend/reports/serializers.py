@@ -59,5 +59,5 @@ class ReportSerializer(serializers.ModelSerializer):
 class ReportVoteSerializer(serializers.ModelSerializer):
     class Meta:
         model = ReportVote
-        fields = ['report', 'value']
+        fields = ['value']
         read_only_fields = ['report']

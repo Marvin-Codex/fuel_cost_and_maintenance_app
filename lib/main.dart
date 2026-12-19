@@ -439,6 +439,17 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 6),
               _MoreSheetTile(
+                icon: Icons.map_outlined,
+                title: 'Map',
+                subtitle: 'Community places & fuel prices',
+                selected: _selectedIndex == 5,
+                scheme: scheme,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  setState(() => _selectedIndex = 5);
+                },
+              ),
+              _MoreSheetTile(
                 icon: Icons.alt_route_rounded,
                 title: 'Trips',
                 subtitle: 'Logged journeys & GPS tracks',
@@ -453,22 +464,22 @@ class _DashboardPageState extends State<DashboardPage> {
                 icon: Icons.route_rounded,
                 title: 'Plan trip',
                 subtitle: 'Compare routes & estimate fuel cost',
-                selected: _selectedIndex == 5,
+                selected: _selectedIndex == 6,
                 scheme: scheme,
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  setState(() => _selectedIndex = 5);
+                  setState(() => _selectedIndex = 6);
                 },
               ),
               _MoreSheetTile(
                 icon: Icons.sensors_rounded,
                 title: 'Telemetry',
                 subtitle: 'Live vehicle sensors & OBD gateways',
-                selected: _selectedIndex == 6,
+                selected: _selectedIndex == 7,
                 scheme: scheme,
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  setState(() => _selectedIndex = 6);
+                  setState(() => _selectedIndex = 7);
                 },
               ),
             ],
@@ -565,7 +576,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _buildCenterMoreDestination() {
     final isMoreRoute =
-        _selectedIndex == 3 || _selectedIndex == 5 || _selectedIndex == 6;
+        _selectedIndex == 3 || _selectedIndex == 5 || _selectedIndex == 6 || _selectedIndex == 7;
     final active = _moreSheetOpen || isMoreRoute;
     final scheme = Theme.of(context).colorScheme;
 
@@ -1826,12 +1837,6 @@ class _DashboardPageState extends State<DashboardPage> {
                   label: 'Vehicles',
                   outlinedIcon: Icons.directions_car_outlined,
                   filledIcon: Icons.directions_car_rounded,
-                ),
-                _buildNavDestination(
-                  pageIndex: 5,
-                  label: 'Map',
-                  outlinedIcon: Icons.map_outlined,
-                  filledIcon: Icons.map_rounded,
                 ),
                 _buildCenterMoreDestination(),
                 _buildNavDestination(

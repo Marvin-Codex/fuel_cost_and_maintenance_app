@@ -24,6 +24,10 @@ import Services from './Services'
 import System from './System'
 import Telemetry from './Telemetry'
 import Trips from './Trips'
+import CommunityMap from './CommunityMap'
+import ModerationQueue from './ModerationQueue'
+import HazardReports from './HazardReports'
+import { useDashboardNavItems, useDashboardTabChange } from '../utils/dashboardNav'
 import './Dashboard.css'
 
 function Icon({ children, size = 20 }) {
@@ -104,7 +108,7 @@ export default function Dashboard() {
 
 function DashboardContent() {
   const navigate = useNavigate()
-  const { state: accessState, error: accessError, refresh, workspaces: workspaceOptions, active, access, switchWorkspace, roleLabel } = useAccess()
+  const { state: accessState, error: accessError, refresh, workspaces: workspaceOptions, active, access, switchWorkspace, roleLabel, isPlatformStaff } = useAccess()
   
   // Fetch and manage vehicles for this workspace
   const [vehicles, setVehicles] = useState([])
@@ -496,21 +500,10 @@ function DashboardContent() {
     }
   }, [isPlatformSuperUser])
 
-  const dashboardNavItems = [
-    { id: 'overview', label: 'OVERVIEW', allowed: access.tabs.overview, icon: <Icon><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></Icon> },
-    { id: 'map', label: 'MAP', allowed: access.tabs.map, icon: <Icon><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></Icon> },
-    { id: 'telemetry', label: 'TELEMETRY', allowed: access.tabs.telemetry, icon: <Icon><path d="M4 16a8 8 0 1 1 8 4" /><path d="m12 12 4-4" /></Icon> },
-    { id: 'fuel', label: 'FUEL', allowed: access.tabs.fuel, icon: <Icon><path d="M6 4v16M18 4v16M6 7h8M6 12h12M6 17h8" /><path d="M18 9l2 2v5" /></Icon> },
-    { id: 'services', label: 'SERVICE', allowed: access.tabs.services, icon: <Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6" /></Icon> },
-    { id: 'trips', label: 'TRIPS', allowed: access.tabs.trips, icon: <Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /></Icon> },
-    { id: 'system', label: 'SYSTEM', allowed: access.tabs.system, icon: <Icon><path d="M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M11 16v4" /></Icon> },
-  ]
-
-  // A tab the current permissions don't allow must never stay selected. Deriving
-  // it (rather than correcting in an effect) means the redirect happens in the
-  // same render as the snapshot arriving.
-  const permittedTab = Object.entries(access.tabs).find(([, allowed]) => allowed)?.[0] ?? 'overview'
-  const visibleTab = activeTab === 'overview' || access.tabs[activeTab] ? activeTab : permittedTab
+  const navItems = useDashboardNavItems(access.tabs)
+  const handleTabChange = useDashboardTabChange(navigate, setActiveTab, 'dashboard')
+  const permittedTab = navItems.find(item => item.allowed)?.id ?? 'overview'
+  const visibleTab = activeTab === 'overview' || navItems.find(item => item.id === activeTab)?.allowed ? activeTab : permittedTab
 
   function signOut() {
     auth.logout()
@@ -543,6 +536,7 @@ function DashboardContent() {
 
   const superAdminNavItems = [
     { id: 'sa-overview', label: 'OVERVIEW', allowed: true, icon: <Icon><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></Icon> },
+      { id: 'sa-map', label: 'MAP', allowed: true, icon: <Icon><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></Icon> },
     { id: 'sa-workspaces', label: 'WORKSPACES', allowed: true, icon: <Icon><path d="M3 21h18M6 21V3h12v18M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01" /></Icon> },
     { id: 'sa-plans', label: 'PLANS', allowed: true, icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></Icon> },
     { id: 'sa-users', label: 'USERS', allowed: true, icon: <Icon><circle cx="9" cy="8" r="3" /><path d="M3 20c.5-3.4 2.5-5 6-5s5.5 1.6 6 5M16 5c2.5.5 3.5 2 3.5 4M17 15c2.5.5 3.5 2 4 5" /></Icon> },
@@ -553,6 +547,7 @@ function DashboardContent() {
 
   const handleSuperAdminNav = (id) => {
     const route = ({
+        'sa-map': '/map',
       'sa-workspaces': '/super-admin/workspaces',
       'sa-plans': '/super-admin/plans',
       'sa-users': '/super-admin/users',
@@ -813,7 +808,9 @@ function DashboardContent() {
           </section>
         )}
 
-        {visibleTab === 'telemetry' ? (
+        {visibleTab === 'map' ? (
+                  <CommunityMap access={access} />
+                ) : visibleTab === 'telemetry' ? (
           <Telemetry
             onBack={() => setActiveTab('overview')}
             vehicle={selectedVehicle}
@@ -921,9 +918,9 @@ function DashboardContent() {
       </section>
 
       <Sidebar
-        items={dashboardNavItems}
+        items={navItems}
         activeTab={visibleTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         collapsed={sidebarCollapsed}
         onCollapsedChange={setSidebarCollapsed}
         title="SECTIONS"

@@ -24,7 +24,13 @@ class SpecializationSerializer(serializers.ModelSerializer):
 
 class PlaceSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
-    category_id = serializers.SlugField(source='category.id', write_only=True, required=False)
+    category_id = serializers.SlugRelatedField(
+        queryset=Category.objects.all(),
+        slug_field='id',
+        write_only=True,
+        required=False,
+        source='category'
+    )
     specializations = SpecializationSerializer(many=True, read_only=True)
     specialization_ids = serializers.ListField(
         child=serializers.CharField(),
@@ -51,11 +57,7 @@ class PlaceSerializer(serializers.ModelSerializer):
                            'deleted_at', 'distance']
 
     def create(self, validated_data):
-        category_id = validated_data.pop('category_id', None)
         spec_ids = validated_data.pop('specialization_ids', [])
-
-        if category_id:
-            validated_data['category_id'] = category_id
 
         # Assign user and client_id from request context
         request = self.context.get('request')
@@ -172,3 +174,12 @@ class UserTrustSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserTrust
         fields = ['level', 'approved_count', 'rejected_count', 'upheld_flags_count']
+
+
+class UserTrustDetailSerializer(UserTrustSerializer):
+    """Extended serializer with user details for superadmin"""
+    user = UserSerializer(read_only=True)
+    level_display = serializers.CharField(source='get_level_display', read_only=True)
+
+    class Meta(UserTrustSerializer.Meta):
+        fields = ['id', 'user', 'level', 'level_display', 'approved_count', 'rejected_count', 'upheld_flags_count', 'suspended_until', 'updated_at']

@@ -19,14 +19,16 @@ export function useAccess() {
   const [state, setState] = useState('loading')
   const [error, setError] = useState(null)
   const [isSuperuser, setIsSuperuser] = useState(() => Boolean(getCachedSnapshot()?.is_superuser))
+  const [isStaff, setIsStaff] = useState(() => Boolean(getCachedSnapshot()?.is_staff))
   const [workspaces, setWorkspaces] = useState(() => getCachedSnapshot()?.workspaces ?? [])
   const [activeId, setActiveId] = useState(getActiveWorkspaceId)
 
   const refresh = useCallback(async () => {
     try {
-      const { workspaces: fresh, activeWorkspace, isSuperuser: su } = await fetchAccessSnapshot()
+      const { workspaces: fresh, activeWorkspace, isSuperuser: su, is_staff: staff } = await fetchAccessSnapshot()
       setWorkspaces(fresh)
       setIsSuperuser(su)
+      setIsStaff(staff)
       // Adopt the server's default workspace when there is no stored choice,
       // or when the stored choice is not one of this user's workspaces
       // (e.g. a stale ID left over from a previous user/session).
@@ -87,6 +89,9 @@ export function useAccess() {
     [workspaces],
   )
 
+  // Platform-level access (not workspace-scoped): is_staff or is_superuser
+  const isPlatformStaff = isSuperuser || isStaff
+
   return {
     state,
     error,
@@ -96,6 +101,8 @@ export function useAccess() {
     access,
     switchWorkspace,
     isSuperuser,
+    isStaff,
+    isPlatformStaff,
     roleLabel: roleLabel(activeEntry?.role?.key),
   }
 }

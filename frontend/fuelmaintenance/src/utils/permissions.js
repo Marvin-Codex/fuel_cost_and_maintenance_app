@@ -19,6 +19,9 @@ export const TAB_PERMISSIONS = {
   trips: ['trips.view'],
   system: ['workspace.manage'],
   map: ['places.view'],
+  moderation: ['places.proposal.moderate', 'places.flag.moderate'],
+  hazards: ['places.report.view'],
+  trust: ['places.report.view'], // Users who can view reports can also view trust
 }
 
 /** Permission code required for each write action in the UI. */
@@ -57,6 +60,8 @@ export const ACTION_PERMISSIONS = {
   addProposal: 'places.proposal.add',
   moderateProposal: 'places.proposal.moderate',
   moderateFlag: 'places.flag.moderate',
+  addHazardReport: 'places.report.add',
+  moderateHazardReport: 'places.report.moderate',
 }
 
 export const ROLE_LABELS = {

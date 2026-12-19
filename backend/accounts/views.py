@@ -170,5 +170,6 @@ class MeAccessView(APIView):
         return Response({
             'active_workspace': str(active.pk),
             'is_superuser': request.user.is_superuser,
+            'is_staff': request.user.is_staff,
             'workspaces': entries,
         })

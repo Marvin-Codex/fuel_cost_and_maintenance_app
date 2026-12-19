@@ -83,11 +83,12 @@ export async function fetchAccessSnapshot() {
   if (!response.ok) throw new Error('Unable to load your access rights.')
   const body = await response.json()
   const workspaces = Array.isArray(body) ? body : body.workspaces ?? []
-  cacheSnapshot({ workspaces, is_superuser: Boolean(body.is_superuser) })
+  cacheSnapshot({ workspaces, is_superuser: Boolean(body.is_superuser), is_staff: Boolean(body.is_staff) })
   return {
     workspaces,
     activeWorkspace: body.active_workspace ?? null,
     isSuperuser: Boolean(body.is_superuser),
+    isStaff: Boolean(body.is_staff),
   }
 }
 

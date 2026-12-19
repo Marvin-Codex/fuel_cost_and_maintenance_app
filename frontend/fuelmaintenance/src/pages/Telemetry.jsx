@@ -147,12 +147,9 @@ export default function Telemetry({ onBack, vehicle, access }) {
     }
   }
 
-  const latest = snapshot?.vehicleId === vehicleId ? snapshot.data : null
-  const history = historyState?.vehicleId === vehicleId
-    && historyState?.period === period
-    ? historyState.data
-    : []
-  const devices = devicesState?.vehicleId === vehicleId ? devicesState.data : []
+  const latest = snapshot?.vehicleId === vehicleId && snapshot ? snapshot.data : null
+  const history = historyState?.vehicleId === vehicleId && historyState?.period === period && historyState ? historyState.data : []
+  const devices = devicesState?.vehicleId === vehicleId && devicesState ? devicesState.data : []
   const connectionStatus = latest?.connection_status ?? 'not_paired'
   const activeDevices = devices.filter((device) => !device.revoked_at)
   const readings = latest?.readings ?? []

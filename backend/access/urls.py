@@ -13,6 +13,7 @@ from .views import (
     WorkspaceViewSet,
     permission_catalog,
     superadmin_overview,
+    superadmin_places,
 )
 
 router = DefaultRouter()
@@ -29,4 +30,5 @@ urlpatterns = [
     *router.urls,
     path('superadmin/overview/', superadmin_overview, name='superadmin-overview'),
     path('superadmin/permissions/', permission_catalog, name='superadmin-permissions'),
+    path('superadmin/places/', superadmin_places, name='superadmin-places'),
 ]

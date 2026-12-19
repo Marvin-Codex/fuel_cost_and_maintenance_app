@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MapContainer, TileLayer, Marker, Popup, CircleMarker, useMapEvents } from 'react-leaflet'
+
+// Debounce utility
+function useDebouncedCallback(callback, delay) {
+  const timeoutRef = useRef(null)
+  const callbackRef = useRef(callback)
+  callbackRef.current = callback
+
+  return useCallback((...args) => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    timeoutRef.current = setTimeout(() => {
+      callbackRef.current(...args)
+    }, delay)
+  }, [delay])
+}
+import { MapContainer, TileLayer, Marker, Popup, CircleMarker, Tooltip, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useNavigate } from 'react-router-dom'
@@ -11,7 +25,12 @@ import './CommunityMap.css'
 
 /* ───────────────────────── Tile provider (configurable, NOT tile.openstreetmap.org) ───────────────────────── */
 
-const TILE_TEMPLATE = import.meta.env.VITE_MAP_TILE_TEMPLATE ?? 'https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key={apiKey}'
+// In development, use Vite proxy to avoid CORS/OpaqueResponseBlocking issues
+// In production, use direct MapTiler URL with API key
+const isDev = import.meta.env.DEV
+const TILE_TEMPLATE = import.meta.env.VITE_MAP_TILE_TEMPLATE ?? (isDev
+  ? '/maptiler-tiles/maps/streets/{z}/{x}/{y}.png?key={apiKey}'
+  : 'https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key={apiKey}')
 const TILE_API_KEY = import.meta.env.VITE_MAP_TILER_KEY ?? ''
 
 function buildTileUrl() {
@@ -51,17 +70,23 @@ function colorForCategory(categoryId, categoryName) {
 const iconMe = L.divIcon({
   className: 'fm-map-me',
   html: '<span class="fm-map-me-dot"></span>',
-  iconSize: [20, 20],
-  iconAnchor: [10, 10],
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
 })
 
 function makeCategoryPin(categoryId, categoryName) {
   const color = colorForCategory(categoryId, categoryName)
   return L.divIcon({
     className: 'fm-map-category-pin',
-    html: `<span class="fm-map-category-dot" style="background:${color}"></span>`,
-    iconSize: [16, 16],
-    iconAnchor: [8, 8],
+    html: `
+      <div class="fm-map-category-marker" style="--marker-color: ${color};">
+        <span class="fm-map-category-dot"></span>
+        <span class="fm-map-category-label">${categoryName || categoryId || 'Place'}</span>
+      </div>
+    `,
+    iconSize: [40, 40],
+    iconAnchor: [20, 40],
+    popupAnchor: [0, -36],
   })
 }
 
@@ -71,12 +96,225 @@ function makeHazardPin(severity) {
   return L.divIcon({
     className: 'fm-map-hazard-pin',
     html: `<span class="fm-map-hazard-dot" style="background:${color}"></span>`,
-    iconSize: [14, 14],
-    iconAnchor: [7, 7],
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
   })
 }
 
 /* ───────────────────────── Map event handlers ───────────────────────── */
+
+/* ───────────────────────── Add Place Modal ───────────────────────── */
+
+function AddPlaceModal({ isOpen, onClose, onSubmit, categories, access, initialLat, initialLng }) {
+  if (!isOpen) return null
+
+  const [form, setForm] = useState({
+    name: '',
+    category_id: '',
+    lat: initialLat ?? '',
+    lng: initialLng ?? '',
+    address_text: '',
+    description: '',
+    phone: '',
+    website: '',
+    opening_hours: '',
+  })
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(null)
+  const [mapInstance, setMapInstance] = useState(null)
+  const mapContainerRef = useRef(null)
+
+  // Initialize map when modal opens
+  useEffect(() => {
+    if (!isOpen || mapInstance || !mapContainerRef.current) return
+    // Use a small timeout to ensure the DOM is ready
+    const timer = setTimeout(() => {
+      if (!mapContainerRef.current) return
+      // Use initialLat/initialLng props directly for initial center
+      const initialLat = parseFloat(form.lat) || parseFloat(initialLat) || 0
+      const initialLng = parseFloat(form.lng) || parseFloat(initialLng) || 0
+      const map = L.map(mapContainerRef.current, {
+        center: [initialLat, initialLng],
+        zoom: 15,
+        zoomControl: true,
+      })
+      L.tileLayer(buildTileUrl(), { attribution: TILE_ATTRIBUTION }).addTo(map)
+      setMapInstance(map)
+
+      // Add marker at current coordinates
+      let marker = null
+      function updateMarker(lat, lng) {
+        if (marker) map.removeLayer(marker)
+        marker = L.marker([lat, lng], { 
+          draggable: true,
+          icon: L.divIcon({
+            className: 'fm-map-add-marker',
+            html: '<div class="fm-map-add-marker-inner"></div>',
+            iconSize: [32, 32],
+            iconAnchor: [16, 32],
+          })
+        }).addTo(map)
+        marker.on('dragend', (e) => {
+          const pos = e.target.getLatLng()
+          setForm((prev) => ({ ...prev, lat: pos.lat.toFixed(6), lng: pos.lng.toFixed(6) }))
+        })
+      }
+      if (initialLat !== 0 || initialLng !== 0) {
+        updateMarker(initialLat, initialLng)
+      }
+
+      // Click on map to set location
+      map.on('click', (e) => {
+        const { lat, lng } = e.latlng
+        setForm((prev) => ({ ...prev, lat: lat.toFixed(6), lng: lng.toFixed(6) }))
+        updateMarker(lat, lng)
+      })
+
+      // Invalidate size after a moment to fix rendering issues
+      setTimeout(() => map.invalidateSize(), 100)
+    }, 50)
+    return () => clearTimeout(timer)
+  }, [isOpen, initialLat, initialLng])
+
+  // Cleanup map on close
+  useEffect(() => {
+    return () => {
+      if (mapInstance) {
+        mapInstance.remove()
+        setMapInstance(null)
+      }
+    }
+  }, [mapInstance])
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setError(null)
+    try {
+      const payload = {
+        name: form.name,
+        category_id: form.category_id,
+        lat: parseFloat(form.lat),
+        lng: parseFloat(form.lng),
+        address_text: form.address_text || undefined,
+        description: form.description || undefined,
+        phone: form.phone || undefined,
+        website: form.website || undefined,
+        opening_hours: form.opening_hours || undefined,
+      }
+      console.log('Submitting payload:', payload)
+      await onSubmit(payload)
+      onClose()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="fm-map-modal-overlay" onClick={onClose}>
+      <div className="fm-map-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Add New Place</h3>
+        <form onSubmit={handleSubmit}>
+          <div className="fm-map-form-group">
+            <label htmlFor="name">Name *</label>
+            <input
+              id="name"
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+              placeholder="Place name"
+            />
+          </div>
+          <div className="fm-map-form-group">
+            <label htmlFor="category">Category *</label>
+            <select
+              id="category"
+              value={form.category_id}
+              onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+              required
+            >
+              <option value="">Select category</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>{cat.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="fm-map-form-group">
+            <label>Location * <span className="fm-map-hint">Click on map or drag the pin</span></label>
+            <div className="fm-map-mini-map" ref={mapContainerRef} />
+            <div className="fm-map-coords-display">
+              Lat: {form.lat || '—'}  Lng: {form.lng || '—'}
+            </div>
+          </div>
+          <div className="fm-map-form-group">
+            <label htmlFor="address">Address</label>
+            <input
+              id="address"
+              type="text"
+              value={form.address_text}
+              onChange={(e) => setForm({ ...form, address_text: e.target.value })}
+              placeholder="Street address"
+            />
+          </div>
+          <div className="fm-map-form-group">
+            <label htmlFor="description">Description</label>
+            <textarea
+              id="description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Optional description"
+              rows={3}
+            />
+          </div>
+          <div className="fm-map-form-row">
+            <div className="fm-map-form-group">
+              <label htmlFor="phone">Phone</label>
+              <input
+                id="phone"
+                type="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="+256..."
+              />
+            </div>
+            <div className="fm-map-form-group">
+              <label htmlFor="website">Website</label>
+              <input
+                id="website"
+                type="url"
+                value={form.website}
+                onChange={(e) => setForm({ ...form, website: e.target.value })}
+                placeholder="https://..."
+              />
+            </div>
+          </div>
+          <div className="fm-map-form-group">
+            <label htmlFor="hours">Opening Hours</label>
+            <input
+              id="hours"
+              type="text"
+              value={form.opening_hours}
+              onChange={(e) => setForm({ ...form, opening_hours: e.target.value })}
+              placeholder="e.g. Mon-Fri 8:00-18:00"
+            />
+          </div>
+          {error && <div className="fm-map-error">{error}</div>}
+          <div className="fm-map-modal-actions">
+            <button type="button" className="fm-map-btn-secondary" onClick={onClose} disabled={submitting}>
+              Cancel
+            </button>
+            <button type="submit" className="fm-map-btn-primary" disabled={submitting}>
+              {submitting ? 'Adding…' : 'Add Place'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
 
 function MapClickHandler({ onMapClick }) {
   useMapEvents({
@@ -89,8 +327,12 @@ function MapClickHandler({ onMapClick }) {
 
 function FitBoundsHandler({ points }) {
   const map = useMapEvents({})
+  const hasFittedRef = useRef(false)
   useEffect(() => {
     if (!map || !points?.length) return
+    // Fit only on the first load so refetches don't yank the view back
+    if (hasFittedRef.current) return
+    hasFittedRef.current = true
     if (points.length === 1) {
       map.setView([points[0].lat, points[0].lng], 16)
       return
@@ -98,6 +340,16 @@ function FitBoundsHandler({ points }) {
     const bounds = points.map((p) => [p.lat, p.lng])
     map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 })
   }, [map, points])
+  return null
+}
+
+// Pan the map to the user's location as soon as it is known
+function RecenterOnLocation({ location, zoom = 15 }) {
+  const map = useMapEvents({})
+  useEffect(() => {
+    if (!map || !location) return
+    map.setView([location.lat, location.lng], zoom)
+  }, [map, location, zoom])
   return null
 }
 
@@ -329,8 +581,6 @@ function PlaceDetailPanel({
   const canAddPrice = access?.can(ACTION_PERMISSIONS.addPriceReport)
   const canAddProposal = access?.can(ACTION_PERMISSIONS.addProposal)
   const canAddFlag = access?.can(ACTION_PERMISSIONS.addFlag)
-  const canModerateProposal = access?.can(ACTION_PERMISSIONS.moderateProposal)
-  const canModerateFlag = access?.can(ACTION_PERMISSIONS.moderateFlag)
 
   return (
     <div className="fm-map-detail-panel">
@@ -588,7 +838,7 @@ function PlaceDetailPanel({
 export default function CommunityMap() {
   const navigate = useNavigate()
   const hasSession = auth.hasSession()
-  const { access } = useAccess()
+  const { access, isPlatformStaff } = useAccess()
 
   useEffect(() => {
     if (!hasSession) navigate('/login', { replace: true })
@@ -601,6 +851,8 @@ export default function CommunityMap() {
   const canAddPlace = access?.can(ACTION_PERMISSIONS.addPlace)
   const canEditPlace = access?.can(ACTION_PERMISSIONS.editPlace)
   const canDeletePlace = access?.can(ACTION_PERMISSIONS.deletePlace)
+  // Moderation button visibility is based on platform staff/superuser, not workspace permissions
+  const canModerate = isPlatformStaff
 
   // State
   const [places, setPlaces] = useState([])
@@ -611,34 +863,166 @@ export default function CommunityMap() {
   const [mapZoom, setMapZoom] = useState(13)
   const [userLocation, setUserLocation] = useState(null)
   const [showUserLocation, setShowUserLocation] = useState(false)
+  const [geoStatus, setGeoStatus] = useState('pending') // 'pending' | 'granted' | 'denied'
   const [filters, setFilters] = useState({ category: '', radius: 5000, bounds: null })
   const [showFilters, setShowFilters] = useState(false)
+  const [addPlaceModal, setAddPlaceModal] = useState({ open: false, lat: null, lng: null })
+
+  // AbortController for cancelling in-flight requests
+  const abortControllerRef = useRef(null)
+
+  // Geohash cache: stores { geohash: { places: [], timestamp: number } }
+  const cacheRef = useRef(new Map())
+  const CACHE_TTL = 5 * 60 * 1000 // 5 minutes
+
+  // Simple geohash function (precision ~1.2km at equator for 5 chars)
+  function encodeGeohash(lat, lng, precision = 5) {
+    const base32 = '0123456789bcdefghjkmnpqrstuvwxyz'
+    let latMin = -90, latMax = 90
+    let lngMin = -180, lngMax = 180
+    let hash = ''
+    let bit = 0
+    let evenBit = true
+    while (hash.length < precision) {
+      if (evenBit) {
+        const mid = (lngMin + lngMax) / 2
+        if (lng >= mid) {
+          bit = (bit << 1) | 1
+          lngMin = mid
+        } else {
+          bit = (bit << 1) | 0
+          lngMax = mid
+        }
+      } else {
+        const mid = (latMin + latMax) / 2
+        if (lat >= mid) {
+          bit = (bit << 1) | 1
+          latMin = mid
+        } else {
+          bit = (bit << 1) | 0
+          latMax = mid
+        }
+      }
+      evenBit = !evenBit
+      if (!evenBit) {
+        hash += base32[bit]
+        bit = 0
+      }
+    }
+    return hash
+  }
+
+  // Get geohash cells covering the current viewport
+  function getViewportGeohashes(bounds, zoom) {
+    if (!bounds) return []
+    const precision = zoom >= 14 ? 6 : zoom >= 11 ? 5 : 4
+    const [west, south, east, north] = bounds
+    const hashes = new Set()
+    // Sample a grid of points within bounds
+    const steps = Math.max(2, Math.min(8, Math.ceil(18 / precision)))
+    for (let i = 0; i <= steps; i++) {
+      for (let j = 0; j <= steps; j++) {
+        const lat = south + (north - south) * i / steps
+        const lng = west + (east - west) * j / steps
+        hashes.add(encodeGeohash(lat, lng, precision))
+      }
+    }
+    return Array.from(hashes)
+  }
+
+  // Debounced filter updates to prevent excessive API calls
+  const debouncedSetBounds = useDebouncedCallback((bounds) => {
+    setFilters((prev) => ({ ...prev, bounds }))
+  }, 800)
+  const debouncedSetCategory = useDebouncedCallback((category) => {
+    setFilters((prev) => ({ ...prev, category }))
+  }, 500)
+  const debouncedSetRadius = useDebouncedCallback((radius) => {
+    setFilters((prev) => ({ ...prev, radius }))
+  }, 500)
 
   // Load places
   const loadPlaces = useCallback(async () => {
     if (!canViewPlaces) return
+    // Cancel any in-flight request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+    }
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+
+    // Check cache first
+    const now = Date.now()
+    const viewportHashes = getViewportGeohashes(filters.bounds, mapZoom)
+    const cachedPlaces = []
+    const missingHashes = []
+    for (const hash of viewportHashes) {
+      const entry = cacheRef.current.get(hash)
+      if (entry && now - entry.timestamp < CACHE_TTL) {
+        cachedPlaces.push(...entry.places)
+      } else {
+        missingHashes.push(hash)
+      }
+    }
+
+    // If we have cached data for all cells, use it
+    if (missingHashes.length === 0 && cachedPlaces.length > 0) {
+      setPlaces(cachedPlaces)
+      setLoading(false)
+      return
+    }
+
     setLoading(true)
     setError(null)
     try {
-      const params = { ...filters }
+      let data
       if (userLocation) {
-        params.lat = userLocation.lat
-        params.lng = userLocation.lng
-        params.radius = filters.radius
+        // Use nearby endpoint with lat/lng/radius
+        data = await mapApi.fetchNearbyPlaces(
+          userLocation.lat,
+          userLocation.lng,
+          filters.radius,
+          { category: filters.category || undefined },
+          { signal: controller.signal }
+        )
       } else if (filters.bounds) {
-        params.bounds = filters.bounds.join(',')
+        // Use list endpoint with bbox parameter
+        const [west, south, east, north] = filters.bounds
+        data = await mapApi.listPlaces(
+          { bbox: `${west},${south},${east},${north}`, category: filters.category || undefined },
+          { signal: controller.signal }
+        )
+      } else {
+        // Fallback: list all (will be paginated)
+        data = await mapApi.listPlaces({ category: filters.category || undefined }, { signal: controller.signal })
       }
-      const data = await mapApi.listPlaces(params)
-      setPlaces(data)
+      // Handle both paginated response (data.results) and plain array
+      const placesList = Array.isArray(data) ? data : (data?.results ?? [])
+      if (!controller.signal.aborted) {
+        // Update cache with new data
+        for (const hash of viewportHashes) {
+          cacheRef.current.set(hash, { places: placesList, timestamp: now })
+        }
+        setPlaces(placesList)
+      }
     } catch (e) {
-      setError(e.message)
+      if (e.name !== 'AbortError' && !controller.signal.aborted) {
+        setError(e.message)
+      }
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) {
+        setLoading(false)
+      }
     }
-  }, [canViewPlaces, filters, userLocation])
+  }, [canViewPlaces, filters, userLocation, mapZoom])
 
   useEffect(() => {
     loadPlaces()
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort()
+      }
+    }
   }, [loadPlaces])
 
   // Geolocation
@@ -650,25 +1034,46 @@ export default function CommunityMap() {
         setUserLocation(loc)
         setMapCenter([loc.lat, loc.lng])
         setShowUserLocation(true)
+        setGeoStatus('granted')
       },
-      (err) => console.warn('Geolocation denied', err),
+      (err) => {
+        console.warn('Geolocation denied', err)
+        setGeoStatus('denied')
+      },
       { enableHighAccuracy: true, timeout: 10000 }
     )
   }, [])
 
+  // Auto-request location on mount so the map opens at the user's position
+  useEffect(() => {
+    if (geoStatus === 'pending' && navigator.geolocation) {
+      requestLocation()
+    }
+  }, [geoStatus, requestLocation])
+
   // Map click to add place
   const handleMapClick = useCallback((lat, lng) => {
     if (!canAddPlace) return
-    // Could open a "add place" modal here with pre-filled coords
-    console.log('Map clicked at', lat, lng)
+    setAddPlaceModal({ open: true, lat, lng })
   }, [canAddPlace])
+
+  // Handle add place form submission
+  const handleAddPlaceSubmit = useCallback(async (payload) => {
+    await mapApi.createPlace(payload)
+    // Refresh places after adding
+    loadPlaces()
+  }, [loadPlaces])
 
   // Category filter options
   const [categories, setCategories] = useState([])
   useEffect(() => {
     let cancelled = false
     mapApi.listCategories().then(data => {
-      if (!cancelled) setCategories(data)
+      if (!cancelled) {
+        // Handle both paginated response (data.results) and plain array
+        const categoryList = Array.isArray(data) ? data : (data?.results ?? [])
+        setCategories(categoryList)
+      }
     }).catch(console.error)
     return () => { cancelled = true }
   }, [])
@@ -699,7 +1104,7 @@ export default function CommunityMap() {
             <div className="fm-map-filters">
               <select
                 value={filters.category}
-                onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+                onChange={(e) => debouncedSetCategory(e.target.value)}
                 aria-label="Filter by category"
               >
                 <option value="">All Categories</option>
@@ -715,7 +1120,7 @@ export default function CommunityMap() {
                   max="50000"
                   step="100"
                   value={filters.radius}
-                  onChange={(e) => setFilters({ ...filters, radius: Number(e.target.value) })}
+                  onChange={(e) => debouncedSetRadius(Number(e.target.value))}
                 />
               </label>
               <button onClick={requestLocation} disabled={showUserLocation}>
@@ -728,9 +1133,14 @@ export default function CommunityMap() {
             <button onClick={() => setShowFilters(true)}>Filters</button>
           )}
           {canAddPlace && (
-            <button className="fm-map-add-place-btn" onClick={() => navigate('/map/add-place')}>
+            <button className="fm-map-add-place-btn" onClick={() => setAddPlaceModal({ open: true, lat: mapCenter[0], lng: mapCenter[1] })}>
               + Add Place
             </button>
+          )}
+          {canModerate && (
+            <a href="/moderation" className="fm-map-moderation-btn">
+              Moderation Queue
+            </a>
           )}
         </div>
       </div>
@@ -750,7 +1160,7 @@ export default function CommunityMap() {
               setMapZoom(zoom)
               if (!userLocation) {
                 const bounds = e.target.getBounds()
-                setFilters({ ...filters, bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()] })
+                debouncedSetBounds([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
               }
             }}
           >
@@ -760,6 +1170,7 @@ export default function CommunityMap() {
             />
             <MapClickHandler onMapClick={handleMapClick} />
             <FitBoundsHandler points={filteredPlaces.map(p => ({ lat: p.lat, lng: p.lng }))} />
+            <RecenterOnLocation location={userLocation} zoom={15} />
             {showUserLocation && userLocation && (
               <Marker position={[userLocation.lat, userLocation.lng]} icon={iconMe}>
                 <Popup>Your Location</Popup>
@@ -771,6 +1182,13 @@ export default function CommunityMap() {
                 position={[place.lat, place.lng]}
                 icon={makeCategoryPin(place.category_id, place.category?.name)}
               >
+                <Tooltip direction="top" offset={[0, -32]} opacity={1}>
+                  <div className="fm-map-tooltip">
+                    <strong>{place.name}</strong>
+                    <br />
+                    <span>{place.category?.name || place.category_id}</span>
+                  </div>
+                </Tooltip>
                 <Popup>
                   <div className="fm-map-popup">
                     <strong>{place.name}</strong>
@@ -792,6 +1210,15 @@ export default function CommunityMap() {
             access={access}
           />
         )}
+        <AddPlaceModal
+          isOpen={addPlaceModal.open}
+          onClose={() => setAddPlaceModal({ open: false, lat: null, lng: null })}
+          onSubmit={handleAddPlaceSubmit}
+          categories={categories}
+          access={access}
+          initialLat={addPlaceModal.lat || userLocation?.lat}
+          initialLng={addPlaceModal.lng || userLocation?.lng}
+        />
       </div>
 
       {loading && <div className="fm-map-loading">Loading places…</div>}

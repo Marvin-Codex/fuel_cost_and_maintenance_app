@@ -26,15 +26,17 @@ function firstErrorMessage(data, fallback) {
   return fallback
 }
 
-async function request(path, { method = 'GET', body, workspaceId, errorMessage } = {}) {
+async function request(path, { method = 'GET', body, workspaceId, errorMessage, signal } = {}) {
   async function doFetch() {
     try {
       return await fetch(`${API_BASE_URL}${path}`, {
         method,
         headers: headers(workspaceId, body !== undefined),
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal,
       })
-    } catch {
+    } catch (e) {
+      if (e.name === 'AbortError') throw e
       throw new Error('Cannot reach the server. Check your connection and try again.')
     }
   }
@@ -59,6 +61,11 @@ async function request(path, { method = 'GET', body, workspaceId, errorMessage }
     throw new Error(firstErrorMessage(data, 'You do not have permission for this action.'))
   }
   if (response.status === 404) throw new Error('That record no longer exists.')
+  if (response.status === 429) {
+    const retryAfter = response.headers.get('Retry-After')
+    const waitTime = retryAfter ? `${retryAfter} seconds` : 'a while'
+    throw new Error(`Too many requests. Please wait ${waitTime} before trying again.`)
+  }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(firstErrorMessage(data, errorMessage || 'The request failed.'))
   return data
@@ -242,8 +249,53 @@ export async function createFlag(payload, options = {}) {
 
 // Note: Flag moderation requires trusted user status. No direct voting endpoint.
 
+/* Moderation (Superadmin) */
+
+export async function moderatePlace(id, action, options = {}) {
+  return request(`${MAP_BASE}/places/${encodeURIComponent(id)}/moderate/`, { ...options, method: 'POST', body: { action }, errorMessage: 'Unable to moderate place.' })
+}
+
+export async function moderateProposal(id, action, options = {}) {
+  return request(`${MAP_BASE}/proposals/${encodeURIComponent(id)}/moderate/`, { ...options, method: 'POST', body: { action }, errorMessage: 'Unable to moderate proposal.' })
+}
+
+export async function moderateFlag(id, action, options = {}) {
+  return request(`${MAP_BASE}/flags/${encodeURIComponent(id)}/vote/`, { ...options, method: 'POST', body: { action }, errorMessage: 'Unable to moderate flag.' })
+}
+
 /* User Trust */
 
 export async function fetchUserTrust(options = {}) {
   return request(`${MAP_BASE}/trust/`, { ...options, errorMessage: 'Unable to load trust info.' })
+}
+
+export async function fetchUserTrustDetail(userId, options = {}) {
+  return request(`${MAP_BASE}/trust/${encodeURIComponent(userId)}/`, { ...options, errorMessage: 'Unable to load trust info.' })
+}
+
+export async function listAllUserTrust(params = {}, options = {}) {
+  return request(`${MAP_BASE}/trust/${query(params)}`, { ...options, errorMessage: 'Unable to load trust list.' })
+}
+
+/* Review Moderation */
+
+export async function moderateReview(reviewId, action, options = {}) {
+  // action: 'hide' or 'restore'
+  return request(`${MAP_BASE}/reviews/${encodeURIComponent(reviewId)}/moderate/`, {
+    ...options,
+    method: 'POST',
+    body: { action },
+    errorMessage: 'Unable to moderate review.',
+  })
+}
+
+/**
+ * List all reviews for moderation (pending/hidden).
+ * Uses the ReviewViewSet at /api/v1/map/reviews/ which returns all reviews.
+ */
+export async function listReviewsForModeration(params = {}, options = {}) {
+  return request(`${MAP_BASE}/reviews/${query(params)}`, {
+    ...options,
+    errorMessage: 'Unable to load reviews for moderation.',
+  })
 }

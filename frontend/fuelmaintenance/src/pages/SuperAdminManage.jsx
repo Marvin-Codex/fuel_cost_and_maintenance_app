@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import * as auth from '../api/auth'
+import * as mapApi from '../api/map'
 import { createAdmin, bulkImportVehiclePresets, deactivateAdmin, fetchAdminReference, listAdmin, updateAdmin } from '../api/access'
 import Sidebar from '../components/Sidebar'
 import DashboardHeader from '../components/DashboardHeader'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import './Dashboard.css'
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : 'http://localhost:8000')
 
 function Icon({ children, size = 20 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -44,12 +47,19 @@ const SECTIONS = {
     singular: 'role',
     readOnly: true,
   },
+  places: {
+    title: 'Places management',
+    description: 'Moderate community places: review pending places, approve/reject proposals, handle flags and reports.',
+    singular: 'place',
+    readOnly: true,
+  },
 }
 
 /* The API path each section talks to. Workspaces use the superadmin endpoint
    (plan assignment + overrides); roles are read-only for reference. */
 function apiPath(resource) {
   if (resource === 'workspaces') return 'super-workspaces'
+  if (resource === 'places') return 'superadmin/places'
   return resource
 }
 
@@ -407,6 +417,20 @@ function fields(resource, form, editingId, setField, refs) {
     <Field label="Scope"><input value={form.workspace ? 'Custom (one workspace)' : 'Template (every workspace)'} disabled /></Field>
     <PermissionPicker label="Permissions" permissions={permissions} selected={form.permissions} onChange={() => {}} disabled />
   </>
+  if (resource === 'places') return <>
+    <Field label="Name"><input value={form.name ?? ''} disabled /></Field>
+    <Field label="Category"><input value={form.category?.name ?? form.category_id ?? ''} disabled /></Field>
+    <Field label="Status">
+      <select value={form.status ?? 'pending'} onChange={(e) => setField('status', e.target.value)} disabled={SECTIONS.places.readOnly}>
+        <option value="pending">Pending</option>
+        <option value="approved">Approved</option>
+        <option value="hidden">Hidden</option>
+      </select>
+    </Field>
+    <Field label="Verified"><input type="checkbox" checked={form.verified ?? false} onChange={(e) => setField('verified', e.target.checked)} disabled={SECTIONS.places.readOnly} /></Field>
+    <Field label="Created by"><input value={form.created_by?.username ?? form.created_by ?? ''} disabled /></Field>
+    <Field label="Created at"><input value={form.created_at ?? ''} disabled /></Field>
+  </>
   return null
 }
 
@@ -532,6 +556,7 @@ function rowDetail(resource, row) {
   if (resource === 'memberships') return `${row.workspace_name ?? ''} \u00b7 ${row.role_name ?? ''}`
   if (resource === 'vehicle-presets') return [row.category, row.make, row.model, row.year].filter(Boolean).join(' ')
   if (resource === 'roles') return `${row.workspace ? 'custom' : 'template'} \u00b7 ${(row.permissions ?? []).length} permissions`
+  if (resource === 'places') return `${row.category?.name ?? row.category_id ?? ''} \u00b7 ${row.status ?? 'pending'}`
   return ''
 }
 
@@ -553,6 +578,8 @@ export default function SuperAdminManage() {
   const [refs, setRefs] = useState({ plans: [], workspaces: [], users: [], roles: [], permissions: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [pendingProposals, setPendingProposals] = useState([])
+  const [openFlags, setOpenFlags] = useState([])
 
   useEffect(() => {
     if (!SECTIONS[resource]) { navigate('/super-admin/workspaces', { replace: true }); return undefined }
@@ -561,7 +588,13 @@ export default function SuperAdminManage() {
     setLoading(true)
     listAdmin(apiPath(resource), { page, search: search || undefined }).then((data) => {
       if (mounted) {
-        if (Array.isArray(data)) {
+        if (resource === 'places') {
+          // Places endpoint returns { places: { results, count, ... }, pending_proposals, open_flags }
+          setRows(data.places?.results ?? [])
+          setPagination({ count: data.places?.count ?? 0, next: data.places?.next, previous: data.places?.previous })
+          setPendingProposals(data.pending_proposals ?? [])
+          setOpenFlags(data.open_flags ?? [])
+        } else if (Array.isArray(data)) {
           setRows(data)
           setPagination({ count: data.length, next: null, previous: null })
         } else {
@@ -600,6 +633,33 @@ export default function SuperAdminManage() {
     try { await deactivateAdmin(apiPath(resource), id); setRows((current) => current.map((row) => row.id === id ? { ...row, is_active: false } : row)); setDeleteId(null) }
     catch (e) { setError(e.message) } finally { setLoading(false) }
   }
+  async function moderatePlace(placeId, action) {
+    setLoading(true); setError(null)
+    try {
+      await mapApi.moderatePlace(placeId, action)
+      // Refresh data
+      const data = await listAdmin(apiPath(resource), { page, search: search || undefined })
+      setRows(data.places?.results ?? [])
+    } catch (e) { setError(e.message) } finally { setLoading(false) }
+  }
+  async function moderateProposal(proposalId, action) {
+    setLoading(true); setError(null)
+    try {
+      await mapApi.moderateProposal(proposalId, action)
+      // Refresh data
+      const data = await listAdmin(apiPath(resource), { page, search: search || undefined })
+      setPendingProposals(data.pending_proposals ?? [])
+    } catch (e) { setError(e.message) } finally { setLoading(false) }
+  }
+  async function moderateFlag(flagId, action) {
+    setLoading(true); setError(null)
+    try {
+      await mapApi.moderateFlag(flagId, action)
+      // Refresh data
+      const data = await listAdmin(apiPath(resource), { page, search: search || undefined })
+      setOpenFlags(data.open_flags ?? [])
+    } catch (e) { setError(e.message) } finally { setLoading(false) }
+  }
   function openCreate() { setEditingId(null); setForm(emptyForm(resource)); setEditorOpen(true) }
   function openEdit(row) { setEditingId(row.id); setForm(formFromRow(resource, row)); setEditorOpen(true) }
   function closeEditor() { setEditorOpen(false); setEditingId(null); setForm({}) }
@@ -612,10 +672,17 @@ export default function SuperAdminManage() {
     { id: 'sa-memberships', label: 'MEMBERSHIPS', icon: <Icon><path d="M4 5h16v14H4zM8 9h8M8 13h5" /></Icon> },
     { id: 'sa-roles', label: 'ROLES', icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /></Icon> },
     { id: 'sa-vehicle-presets', label: 'VEHICLE PRESETS', icon: <Icon><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon> },
+    { id: 'sa-places', label: 'PLACES', icon: <Icon><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></Icon> },
+    { id: 'sa-moderation', label: 'MODERATION', icon: <Icon><path d="M9 12l2 2 4-4M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /><path d="M9 12h6" /></Icon> },
+    { id: 'sa-hazards', label: 'HAZARDS', icon: <Icon><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></Icon> },
+    { id: 'sa-trust', label: 'TRUST', icon: <Icon><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></Icon> },
   ]
-  const activeNav = resource === 'workspaces' ? 'sa-workspaces' : `sa-${resource}`
+  const activeNav = resource === 'workspaces' ? 'sa-workspaces' : resource === 'overview' ? 'sa-overview' : resource === 'moderation' ? 'sa-moderation' : resource === 'hazards' ? 'sa-hazards' : resource === 'trust' ? 'sa-trust' : `sa-${resource}`
   function handleNav(id) {
     if (id === 'sa-overview') navigate('/super-admin')
+    else if (id === 'sa-moderation') navigate('/moderation')
+    else if (id === 'sa-hazards') navigate('/hazards')
+    else if (id === 'sa-trust') navigate('/trust')
     else navigate(`/super-admin/${id.replace('sa-', '')}`)
     setPage(1)
     setSearch('')
@@ -670,9 +737,57 @@ export default function SuperAdminManage() {
             {rows.length ? rows.map((row) => {
               const title = row.name ?? row.username ?? row.workspace_name ?? row.key ?? row.id
               const detail = rowDetail(resource, row)
+              if (resource === 'places') {
+                const isPending = row.status === 'pending'
+                return (
+                  <div key={row.id} className={row.is_active === false ? 'is-inactive' : ''}>
+                    <span>{title}<small>{detail}</small></span>
+                    <strong>
+                      {isPending ? (
+                        <>
+                          <button type="button" onClick={() => moderatePlace(row.id, 'approve')}>Approve</button>
+                          <button type="button" onClick={() => moderatePlace(row.id, 'reject')}>Reject</button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" onClick={() => openEdit(row)}>{section.readOnly ? 'View' : 'Edit'}</button>
+                          {!section.readOnly && <button type="button" onClick={() => setDeleteId(row.id)}>Delete</button>}
+                        </>
+                      )}
+                    </strong>
+                  </div>
+                )
+              }
               return <div key={row.id} className={row.is_active === false ? 'is-inactive' : ''}><span>{title}<small>{detail}</small></span><strong>{row.is_active === false ? 'Inactive' : <><button type="button" onClick={() => openEdit(row)}>{section.readOnly ? 'View' : 'Edit'}</button>{!section.readOnly && <button type="button" onClick={() => setDeleteId(row.id)}>Delete</button>}</>}</strong></div>
             }) : <p className="super-admin-empty">{loading ? 'Loading records…' : 'No records found.'}</p>}
           </div>
+          {resource === 'places' && (
+            <div className="super-admin-places-moderation">
+              <div className="super-admin-moderation-links">
+                <a href="/moderation" className="super-admin-moderation-link">Open Full Moderation Queue →</a>
+              </div>
+              <h3>Pending Proposals</h3>
+              {pendingProposals.length ? pendingProposals.map((p) => (
+                <div key={p.id} className="super-admin-proposal-item">
+                  <span>{p.place ? 'Place' : 'Unknown'} - {Object.entries(p.changes ?? {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</span>
+                  <div>
+                    <button type="button" onClick={() => moderateProposal(p.id, 'approve')}>Approve</button>
+                    <button type="button" onClick={() => moderateProposal(p.id, 'reject')}>Reject</button>
+                  </div>
+                </div>
+              )) : <p>No pending proposals</p>}
+              <h3>Open Flags</h3>
+              {openFlags.length ? openFlags.map((f) => (
+                <div key={f.id} className="super-admin-flag-item">
+                  <span>{f.target_type} ({f.target_id}) - {f.reason}: {f.note}</span>
+                  <div>
+                    <button type="button" onClick={() => moderateFlag(f.id, 'confirm')}>Confirm</button>
+                    <button type="button" onClick={() => moderateFlag(f.id, 'dismiss')}>Dismiss</button>
+                  </div>
+                </div>
+              )) : <p>No open flags</p>}
+            </div>
+          )}
           {resource === 'vehicle-presets' && (pagination.next || pagination.previous) && (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
               <button type="button" disabled={!pagination.previous || loading} onClick={() => setPage(p => Math.max(1, p-1))}>Previous</button>
