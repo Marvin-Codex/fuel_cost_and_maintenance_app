@@ -18,6 +18,7 @@ class PlaceSerializer(serializers.ModelSerializer):
     category_color = serializers.CharField(source='category.color', read_only=True)
     distance_m = serializers.SerializerMethodField()
     my_review = serializers.SerializerMethodField()
+    submitted_by = serializers.SerializerMethodField()
 
     class Meta:
         model = Place
@@ -26,7 +27,7 @@ class PlaceSerializer(serializers.ModelSerializer):
             'name', 'description', 'latitude', 'longitude', 'address_text',
             'phone', 'whatsapp', 'email', 'hours',
             'status', 'verified', 'rating_avg', 'rating_count',
-            'distance_m', 'my_review', 'created_at', 'updated_at',
+            'distance_m', 'my_review', 'submitted_by', 'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'status', 'verified', 'rating_avg', 'rating_count', 'created_at', 'updated_at',
@@ -35,6 +36,14 @@ class PlaceSerializer(serializers.ModelSerializer):
     def get_distance_m(self, obj):
         d = getattr(obj, 'distance_m', None)
         return None if d is None else round(d)
+
+    def get_submitted_by(self, obj):
+        """Who submitted it: moderators only. Everyone else gets null, never a username."""
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if not (user and user.is_authenticated and (user.is_staff or user.is_superuser)):
+            return None
+        return obj.created_by.get_username() if obj.created_by_id else None
 
     def get_my_review(self, obj):
         mine = self.context.get('my_reviews')

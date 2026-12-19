@@ -1,0 +1,76 @@
+// Community map API client (places, reviews, moderation).
+// Rights are decided by the server. Staff-only calls (approve/hide/pending queue) will return
+// 403 for anyone else no matter what the UI shows.
+
+import { authenticatedFetch } from './auth'
+
+const BASE = '/api/v1'
+
+/** Error carrying the server's `code`, HTTP status and (for 429) seconds to wait. */
+export class MapApiError extends Error {
+  constructor(message, { status, code, retryAfter } = {}) {
+    super(message)
+    this.name = 'MapApiError'
+    this.status = status
+    this.code = code
+    this.retryAfter = retryAfter
+  }
+}
+
+function firstMessage(body) {
+  if (!body) return null
+  if (typeof body.detail === 'string') return body.detail
+  for (const value of Object.values(body)) {
+    if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+    if (typeof value === 'string') return value
+  }
+  return null
+}
+
+async function request(path, { method = 'GET', body, signal, params } = {}) {
+  const query = params
+    ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
+    : ''
+  const response = await authenticatedFetch(`${BASE}${path}${query}`, {
+    method,
+    signal,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (response.status === 204) return null
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    /* empty or non-JSON body */
+  }
+  if (!response.ok) {
+    if (response.status === 429) {
+      const wait = Number(response.headers.get('Retry-After')) || 60
+      throw new MapApiError('Too many requests. Please wait a moment.', { status: 429, retryAfter: wait })
+    }
+    if (response.status === 403) {
+      throw new MapApiError(firstMessage(data) || 'You are not allowed to do this.', { status: 403, code: data?.code })
+    }
+    throw new MapApiError(firstMessage(data) || 'Something went wrong. Please try again.', { status: response.status, code: data?.code })
+  }
+  return data
+}
+
+export const listCategories = (signal) => request('/place-categories/', { signal })
+
+export const nearbyPlaces = ({ lat, lng, radius, category, q, limit = 100 }, signal) =>
+  request('/places/', { params: { lat, lng, radius: Math.round(radius), category, q, limit }, signal })
+
+export const myPlaces = (signal) => request('/places/', { params: { mine: 'true' }, signal })
+export const getPlace = (id, signal) => request(`/places/${id}/`, { signal })
+export const createPlace = (payload) => request('/places/', { method: 'POST', body: payload })
+
+export const listReviews = (id, signal) => request(`/places/${id}/reviews/`, { signal })
+export const saveReview = (id, { rating, text }) => request(`/places/${id}/reviews/`, { method: 'POST', body: { rating, text } })
+export const deleteReview = (id) => request(`/places/${id}/reviews/`, { method: 'DELETE' })
+
+// Staff only (server-enforced).
+export const listPendingPlaces = (signal) => request('/places/', { params: { status: 'pending' }, signal })
+export const approvePlace = (id) => request(`/places/${id}/approve/`, { method: 'POST' })
+export const hidePlace = (id) => request(`/places/${id}/hide/`, { method: 'POST' })

@@ -111,6 +111,10 @@ def my_access(request):
         {
             "active_workspace": active_id,
             "is_superuser": request.user.is_superuser,
+            # UI-only hints (the API re-checks every request). `user_id` lets clients drop a
+            # cached snapshot that belongs to a previous account on the same browser.
+            "is_staff": request.user.is_staff,
+            "user_id": str(request.user.pk),
             "workspaces": workspaces,
         }
     )

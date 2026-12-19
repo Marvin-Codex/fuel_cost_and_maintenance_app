@@ -19,7 +19,9 @@ import {
 import { useAccess } from '../hooks/useAccess'
 import { TAB_PERMISSIONS } from '../utils/permissions'
 import { useSyncStatus } from '../hooks/useSyncStatus'
+import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
+import MapModeration from './MapModeration'
 import Services from './Services'
 import System from './System'
 import Telemetry from './Telemetry'
@@ -104,7 +106,7 @@ export default function Dashboard() {
 
 function DashboardContent() {
   const navigate = useNavigate()
-  const { state: accessState, error: accessError, refresh, workspaces: workspaceOptions, active, access, switchWorkspace, roleLabel } = useAccess()
+  const { state: accessState, error: accessError, refresh, workspaces: workspaceOptions, active, access, switchWorkspace, roleLabel, isModerator } = useAccess()
   
   // Fetch and manage vehicles for this workspace
   const [vehicles, setVehicles] = useState([])
@@ -502,6 +504,13 @@ function DashboardContent() {
     { id: 'fuel', label: 'FUEL', allowed: access.tabs.fuel, icon: <Icon><path d="M6 4v16M18 4v16M6 7h8M6 12h12M6 17h8" /><path d="M18 9l2 2v5" /></Icon> },
     { id: 'services', label: 'SERVICE', allowed: access.tabs.services, icon: <Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6" /></Icon> },
     { id: 'trips', label: 'TRIPS', allowed: access.tabs.trips, icon: <Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /></Icon> },
+    // Community map: open to every signed-in user (global community data, not workspace data).
+    { id: 'map', label: 'MAP', allowed: true, icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
+    // Moderation queue: staff/superuser only. Built conditionally so the item is never even
+    // in the list for anyone else (the API still enforces it).
+    ...(isModerator
+      ? [{ id: 'map-moderation', label: 'MAP REVIEW', allowed: true, icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /><path d="m9 12 2 2 4-4" /></Icon> }]
+      : []),
     { id: 'system', label: 'SYSTEM', allowed: access.tabs.system, icon: <Icon><path d="M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M11 16v4" /></Icon> },
   ]
 
@@ -509,7 +518,12 @@ function DashboardContent() {
   // it (rather than correcting in an effect) means the redirect happens in the
   // same render as the snapshot arriving.
   const permittedTab = Object.entries(access.tabs).find(([, allowed]) => allowed)?.[0] ?? 'overview'
-  const visibleTab = activeTab === 'overview' || access.tabs[activeTab] ? activeTab : permittedTab
+  // Tabs outside TAB_PERMISSIONS: the map is open to all; moderation needs the staff flag.
+  // A remembered 'map-moderation' tab from a previous (staff) session falls back here.
+  const visibleTab =
+    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator)
+      ? activeTab
+      : permittedTab
 
   function signOut() {
     auth.logout()
@@ -824,6 +838,10 @@ function DashboardContent() {
           <Services onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'trips' ? (
           <Trips onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
+        ) : visibleTab === 'map' ? (
+          <CommunityMap onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'map-moderation' && isModerator ? (
+          <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'system' ? (
           <System key={selectedVehicle ? String(selectedVehicle.id) : 'system'} onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} vehicles={vehicles} access={access} onVehiclesChanged={loadVehicles} />
         ) : (

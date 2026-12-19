@@ -221,3 +221,55 @@ class SeedTests(PlacesTestBase):
         call_command('seed_places', '--demo', verbosity=0)
         self.assertEqual(Category.objects.count(), before)
         self.assertEqual(Place.objects.count(), 3)
+
+
+class StaffOnlyLeakTests(PlacesTestBase):
+    """Regular users must never see moderation data or capabilities."""
+
+    def test_status_filter_does_not_expose_others_pending_places_to_users(self):
+        make_place(self.mechanic, 'Secret pending', status=Place.Status.PENDING, created_by=self.other)
+        make_place(self.mechanic, 'Hidden one', status=Place.Status.HIDDEN)
+        self.client.force_authenticate(self.user)
+        for status_value in ('pending', 'hidden', 'approved'):
+            res = self.client.get(self.list_url, {'status': status_value})
+            names = [p['name'] for p in res.json()['results']]
+            self.assertNotIn('Secret pending', names)
+            self.assertNotIn('Hidden one', names)
+
+    def test_staff_can_list_pending_queue(self):
+        make_place(self.mechanic, 'Queue me', status=Place.Status.PENDING, created_by=self.user)
+        make_place(self.mechanic, 'Already live')
+        self.client.force_authenticate(self.staff)
+        res = self.client.get(self.list_url, {'status': 'pending'})
+        self.assertEqual([p['name'] for p in res.json()['results']], ['Queue me'])
+        self.assertEqual(res.json()['results'][0]['submitted_by'], 'amina')
+
+    def test_submitted_by_is_null_for_everyone_but_staff(self):
+        p = make_place(self.mechanic, 'Mine', status=Place.Status.PENDING, created_by=self.user)
+        for client_user in (None, self.user, self.other):
+            self.client.force_authenticate(client_user)
+            res = self.client.get(self.detail(p)) if client_user in (self.user,) else self.client.get(self.list_url)
+            body = res.json()
+            items = body['results'] if 'results' in body else [body]
+            self.assertTrue(all(i['submitted_by'] is None for i in items))
+
+    def test_access_snapshot_exposes_staff_flag_and_user_id(self):
+        self.client.force_authenticate(self.user)
+        body = self.client.get(reverse('my-access')).json()
+        self.assertIs(body['is_staff'], False)
+        self.assertEqual(body['user_id'], str(self.user.pk))
+        self.client.force_authenticate(self.staff)
+        self.assertIs(self.client.get(reverse('my-access')).json()['is_staff'], True)
+
+    def test_regular_user_gets_403_on_every_moderation_endpoint(self):
+        p = make_place(self.mechanic, 'P', status=Place.Status.PENDING, created_by=self.other)
+        self.client.force_authenticate(self.user)
+        for call in (
+            lambda: self.client.post(self.detail(p, 'approve')),
+            lambda: self.client.post(self.detail(p, 'hide')),
+            lambda: self.client.patch(self.detail(p), {'name': 'x'}, format='json'),
+            lambda: self.client.delete(self.detail(p)),
+        ):
+            self.assertIn(call().status_code, (403, 404))
+        p.refresh_from_db()
+        self.assertEqual(p.status, Place.Status.PENDING)

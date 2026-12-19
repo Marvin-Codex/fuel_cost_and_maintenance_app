@@ -1,0 +1,469 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import {
+  MapApiError,
+  createPlace,
+  deleteReview,
+  listCategories,
+  listReviews,
+  nearbyPlaces,
+  saveReview,
+} from '../api/map'
+import './CommunityMap.css'
+
+const DEFAULT_CENTER = [0.3476, 32.5825] // Kampala
+const DEFAULT_ZOOM = 13
+const MIN_RADIUS_M = 500
+const MAX_RADIUS_M = 50000
+const SAFE_COLOR = /^#[0-9a-fA-F]{3,8}$/
+
+/* ── helpers ─────────────────────────────────────────────────── */
+function safeColor(color) {
+  return SAFE_COLOR.test(color || '') ? color : '#0ea5c4'
+}
+
+const iconCache = new Map()
+function pinIcon(color, { selected = false, pending = false } = {}) {
+  const key = `${color}|${selected}|${pending}`
+  if (!iconCache.has(key)) {
+    const size = selected ? 38 : 30
+    // `color` is validated against SAFE_COLOR above; nothing user-typed reaches this markup.
+    const html = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="${color}" stroke="#fff" stroke-width="1.6"${pending ? ' stroke-dasharray="2.5 2"' : ''}/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>`
+    iconCache.set(key, L.divIcon({
+      className: 'cm-pin',
+      html,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size],
+    }))
+  }
+  return iconCache.get(key)
+}
+
+const draftIcon = L.divIcon({
+  className: 'cm-pin',
+  html: '<span class="cm-draft-dot"></span>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+})
+
+function formatDistance(m) {
+  if (m === null || m === undefined) return ''
+  return m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`
+}
+
+function digits(value) {
+  return String(value || '').replace(/[^\d]/g, '')
+}
+
+function Stars({ value, size = 14 }) {
+  const full = Math.round(value || 0)
+  return (
+    <span className="cm-stars" aria-label={`${(value || 0).toFixed(1)} out of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <svg key={n} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={n <= full ? 'on' : ''}>
+          <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
+function StarPicker({ value, onChange }) {
+  return (
+    <div className="cm-star-picker" role="radiogroup" aria-label="Your rating">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+          className={n <= value ? 'on' : ''}
+          onClick={() => onChange(n)}
+        >
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" />
+          </svg>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ── map plumbing ────────────────────────────────────────────── */
+function ViewportWatcher({ onViewport, onPick, picking }) {
+  const map = useMapEvents({
+    moveend: () => report(),
+    click: (e) => { if (picking) onPick(e.latlng.lat, e.latlng.lng) },
+  })
+  function report() {
+    const c = map.getCenter()
+    const radius = c.distanceTo(map.getBounds().getNorthEast())
+    onViewport({ lat: c.lat, lng: c.lng, radius: Math.min(MAX_RADIUS_M, Math.max(MIN_RADIUS_M, radius)) })
+  }
+  useEffect(() => { report() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
+function FlyTo({ target }) {
+  const map = useMap()
+  useEffect(() => {
+    if (target) map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 15), { duration: 0.6 })
+  }, [target, map])
+  return null
+}
+
+/* ── place details ───────────────────────────────────────────── */
+function PlaceDetails({ place, onClose, onChanged }) {
+  const [reviews, setReviews] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [rating, setRating] = useState(place.my_review?.rating ?? 0)
+  const [text, setText] = useState(place.my_review?.text ?? '')
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const approved = place.status === 'approved'
+
+  const loadReviews = useCallback(async (signal) => {
+    try {
+      const data = await listReviews(place.id, signal)
+      setReviews(data.results)
+      setError(null)
+    } catch (err) {
+      if (err.name !== 'AbortError') setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [place.id])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadReviews(controller.signal)
+    return () => controller.abort()
+  }, [loadReviews])
+
+  async function submit(event) {
+    event.preventDefault()
+    if (!rating) { setError('Pick a star rating first.'); return }
+    setSaving(true); setError(null); setNotice(null)
+    try {
+      await saveReview(place.id, { rating, text: text.trim() })
+      setNotice('Thanks, your review is saved.')
+      await loadReviews()
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove() {
+    setSaving(true); setError(null); setNotice(null)
+    try {
+      await deleteReview(place.id)
+      setRating(0); setText('')
+      setNotice('Your review was removed.')
+      await loadReviews()
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <aside className="cm-details" aria-label={`Details for ${place.name}`}>
+      <header>
+        <div>
+          <span className="cm-chip" style={{ '--chip': safeColor(place.category_color) }}>{place.category_name}</span>
+          {place.verified && <span className="cm-badge ok">Verified</span>}
+          {!approved && <span className="cm-badge warn">Awaiting review</span>}
+          <h3>{place.name}</h3>
+          <p className="cm-rating">
+            <Stars value={place.rating_avg} />
+            <span>{place.rating_count ? `${place.rating_avg.toFixed(1)} (${place.rating_count})` : 'No reviews yet'}</span>
+            {place.distance_m !== null && <span className="cm-dist">{formatDistance(place.distance_m)}</span>}
+          </p>
+        </div>
+        <button type="button" className="cm-close" onClick={onClose} aria-label="Close details">×</button>
+      </header>
+
+      {place.address_text && <p className="cm-line">{place.address_text}</p>}
+      {place.description && <p className="cm-line">{place.description}</p>}
+      <div className="cm-actions">
+        {digits(place.phone) && <a href={`tel:+${digits(place.phone)}`}>Call</a>}
+        {digits(place.whatsapp) && <a href={`https://wa.me/${digits(place.whatsapp)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        <a href={`https://www.openstreetmap.org/directions?to=${place.latitude}%2C${place.longitude}`} target="_blank" rel="noopener noreferrer">Directions</a>
+      </div>
+
+      <h4>Reviews</h4>
+      {loading ? <p className="cm-muted">Loading…</p> : reviews.length === 0 ? (
+        <p className="cm-muted">Be the first to review this place.</p>
+      ) : (
+        <ul className="cm-reviews">
+          {reviews.map((review) => (
+            <li key={review.id}>
+              <div><strong>{review.is_mine ? 'You' : review.author}</strong> <Stars value={review.rating} size={12} /></div>
+              {review.text && <p>{review.text}</p>}
+              <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</time>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {approved ? (
+        <form className="cm-review-form" onSubmit={submit}>
+          <h4>{place.my_review ? 'Update your review' : 'Write a review'}</h4>
+          <StarPicker value={rating} onChange={setRating} />
+          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} rows={3} placeholder="What was it like? (optional)" />
+          <div className="cm-row">
+            <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save review'}</button>
+            {place.my_review && <button type="button" className="ghost" disabled={saving} onClick={remove}>Delete</button>}
+          </div>
+        </form>
+      ) : (
+        <p className="cm-muted">Reviews open once a moderator approves this place.</p>
+      )}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {notice && <p className="cm-notice" role="status">{notice}</p>}
+    </aside>
+  )
+}
+
+/* ── add place ───────────────────────────────────────────────── */
+function AddPlaceForm({ categories, point, onCancel, onCreated }) {
+  const [form, setForm] = useState({ category: categories[0]?.slug ?? '', name: '', description: '', phone: '', address_text: '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+
+  async function submit(event) {
+    event.preventDefault()
+    setSaving(true); setError(null)
+    try {
+      const created = await createPlace({ ...form, name: form.name.trim(), latitude: point.lat, longitude: point.lng })
+      onCreated(created)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <aside className="cm-details" aria-label="Add a place">
+      <header>
+        <div><h3>Add a place</h3><p className="cm-muted">{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p></div>
+        <button type="button" className="cm-close" onClick={onCancel} aria-label="Cancel">×</button>
+      </header>
+      <form className="cm-form" onSubmit={submit}>
+        <label>Type
+          <select value={form.category} onChange={set('category')} required>
+            {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          </select>
+        </label>
+        <label>Name<input value={form.name} onChange={set('name')} maxLength={150} required /></label>
+        <label>Phone<input value={form.phone} onChange={set('phone')} maxLength={30} inputMode="tel" placeholder="+256…" /></label>
+        <label>Address / landmark<input value={form.address_text} onChange={set('address_text')} maxLength={255} /></label>
+        <label>Description<textarea value={form.description} onChange={set('description')} maxLength={2000} rows={3} /></label>
+        <p className="cm-muted">New places are checked by a moderator before everyone can see them.</p>
+        <div className="cm-row">
+          <button type="submit" disabled={saving || !form.name.trim()}>{saving ? 'Submitting…' : 'Submit place'}</button>
+          <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
+        </div>
+        {error && <p className="cm-error" role="alert">{error}</p>}
+      </form>
+    </aside>
+  )
+}
+
+/* ── page ────────────────────────────────────────────────────── */
+export default function CommunityMap({ onBack }) {
+  const [categories, setCategories] = useState([])
+  const [selectedSlugs, setSelectedSlugs] = useState([])
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [viewport, setViewport] = useState(null)
+  const [places, setPlaces] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [pausedUntil, setPausedUntil] = useState(0)
+  const [selectedId, setSelectedId] = useState(null)
+  const [adding, setAdding] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const [flash, setFlash] = useState(null)
+  const [flyTarget, setFlyTarget] = useState(null)
+  const lastFetch = useRef(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listCategories(controller.signal)
+      .then(setCategories)
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message) })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 400)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const categoryKey = selectedSlugs.join(',')
+
+  // Fetch what is in view. Debounced, cancellable, skipped when the view barely moved, and
+  // paused after a 429 so a busy map can never hammer the API.
+  useEffect(() => {
+    if (!viewport) return undefined
+    const key = `${categoryKey}|${debouncedQuery}|${reloadKey}`
+    const last = lastFetch.current
+    if (last && last.key === key) {
+      const moved = L.latLng(last.lat, last.lng).distanceTo([viewport.lat, viewport.lng])
+      const ratio = viewport.radius / last.radius
+      if (moved < last.radius * 0.25 && ratio > 0.7 && ratio < 1.4) return undefined
+    }
+    const wait = Math.max(0, pausedUntil - Date.now())
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setLoading(true)
+      try {
+        const data = await nearbyPlaces(
+          { ...viewport, category: categoryKey || undefined, q: debouncedQuery || undefined },
+          controller.signal,
+        )
+        lastFetch.current = { ...viewport, key }
+        setPlaces(data.results)
+        setError(null)
+      } catch (err) {
+        if (err.name === 'AbortError') return
+        if (err instanceof MapApiError && err.status === 429) {
+          setPausedUntil(Date.now() + err.retryAfter * 1000)
+          setError(`Too many requests. Map updates resume in ${Math.ceil(err.retryAfter)} s.`)
+        } else {
+          setError(err.message)
+        }
+      } finally {
+        setLoading(false)
+      }
+    }, Math.max(500, wait))
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [viewport, categoryKey, debouncedQuery, reloadKey, pausedUntil])
+
+  const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId])
+
+  function toggleCategory(slug) {
+    setSelectedSlugs((current) => (current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug]))
+  }
+
+  function locateMe() {
+    if (!navigator.geolocation) { setError('Location is not available on this device.'); return }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setFlyTarget({ lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() }),
+      () => setError('Could not get your location. Check the browser permission.'),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
+
+  function startAdding() { setAdding(true); setDraft(null); setSelectedId(null) }
+  function stopAdding() { setAdding(false); setDraft(null) }
+
+  function handleCreated(created) {
+    stopAdding()
+    setFlash(created.status === 'approved' ? 'Place added.' : 'Thanks! A moderator will review your place before it goes public.')
+    lastFetch.current = null
+    setReloadKey((k) => k + 1)
+    setSelectedId(created.id)
+  }
+
+  return (
+    <section className="cm-view" aria-labelledby="cm-title">
+      <header className="cm-head">
+        {onBack && <button type="button" className="cm-back" onClick={onBack} aria-label="Back to dashboard">←</button>}
+        <div>
+          <p className="cm-eyebrow">COMMUNITY</p>
+          <h2 id="cm-title">Map</h2>
+        </div>
+        <div className="cm-head-actions">
+          <button type="button" className="ghost" onClick={locateMe}>My location</button>
+          <button type="button" onClick={adding ? stopAdding : startAdding}>{adding ? 'Cancel' : 'Add a place'}</button>
+        </div>
+      </header>
+
+      <div className="cm-filters">
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or address" aria-label="Search places" />
+        <div className="cm-chips" role="group" aria-label="Filter by type">
+          {categories.map((c) => (
+            <button
+              key={c.slug}
+              type="button"
+              aria-pressed={selectedSlugs.includes(c.slug)}
+              className={selectedSlugs.includes(c.slug) ? 'on' : ''}
+              style={{ '--chip': safeColor(c.color) }}
+              onClick={() => toggleCategory(c.slug)}
+            >{c.name}</button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {flash && <p className="cm-notice" role="status" onAnimationEnd={() => setFlash(null)}>{flash}</p>}
+      {adding && !draft && <p className="cm-notice" role="status">Tap the map where the place is.</p>}
+
+      <div className="cm-layout">
+        <div className={`cm-map${adding ? ' picking' : ''}`}>
+          <MapContainer center={DEFAULT_CENTER} zoom={DEFAULT_ZOOM} minZoom={3} maxZoom={19} style={{ height: '100%', width: '100%' }}>
+            <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="/osm-tiles/{z}/{x}/{y}.png" />
+            <ViewportWatcher onViewport={setViewport} picking={adding} onPick={(lat, lng) => setDraft({ lat, lng })} />
+            <FlyTo target={flyTarget} />
+            {places.map((place) => (
+              <Marker
+                key={place.id}
+                position={[place.latitude, place.longitude]}
+                icon={pinIcon(safeColor(place.category_color), { selected: place.id === selectedId, pending: place.status !== 'approved' })}
+                eventHandlers={{ click: () => { if (!adding) setSelectedId(place.id) } }}
+                title={place.name}
+              />
+            ))}
+            {draft && <Marker position={[draft.lat, draft.lng]} icon={draftIcon} />}
+          </MapContainer>
+          {loading && <span className="cm-loading" role="status">Updating…</span>}
+        </div>
+
+        {adding && draft ? (
+          <AddPlaceForm categories={categories} point={draft} onCancel={stopAdding} onCreated={handleCreated} />
+        ) : selected && !adding ? (
+          <PlaceDetails key={selected.id} place={selected} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />
+        ) : (
+          <aside className="cm-list" aria-label="Places in view">
+            <h3>In view <span>{places.length}</span></h3>
+            {places.length === 0 ? (
+              <p className="cm-muted">{loading ? 'Loading…' : 'No places here yet. Zoom out, change the filters, or add one.'}</p>
+            ) : (
+              <ul>
+                {places.map((place) => (
+                  <li key={place.id}>
+                    <button type="button" onClick={() => { setSelectedId(place.id); setFlyTarget({ lat: place.latitude, lng: place.longitude, at: Date.now() }) }}>
+                      <span className="cm-dot" style={{ background: safeColor(place.category_color) }} aria-hidden="true" />
+                      <span className="cm-li-main">
+                        <strong>{place.name}</strong>
+                        <small>{place.category_name}{place.status !== 'approved' ? ' · awaiting review' : ''}</small>
+                      </span>
+                      <span className="cm-li-side">
+                        <Stars value={place.rating_avg} size={11} />
+                        <small>{formatDistance(place.distance_m)}</small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        )}
+      </div>
+    </section>
+  )
+}

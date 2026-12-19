@@ -66,7 +66,7 @@ class PlaceViewSet(
         return bool(u.is_authenticated and (u.is_staff or u.is_superuser))
 
     def get_queryset(self):
-        qs = Place.objects.select_related('category')
+        qs = Place.objects.select_related('category', 'created_by')
         user = self.request.user
         if self._is_staff():
             status_filter = self.request.query_params.get('status')

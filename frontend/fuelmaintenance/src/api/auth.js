@@ -344,6 +344,9 @@ export function logout() {
     sessionStorage.removeItem(REFRESH_TOKEN_KEY)
     sessionStorage.removeItem(USER_KEY)
     sessionStorage.removeItem(ACTIVE_WORKSPACE_KEY)
+    // Cached rights and the last open tab belong to the account that just left.
+    localStorage.removeItem('fuelmaintenance.accessSnapshot')
+    localStorage.removeItem('fuelmaintenance.activeTab')
   } catch {
     /* storage unavailable — nothing to clear */
   }
