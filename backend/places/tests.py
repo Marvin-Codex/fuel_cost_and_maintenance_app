@@ -1,0 +1,223 @@
+"""Community map (places) API tests."""
+from django.core.cache import cache
+from django.core.management import call_command
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from accounts.models import User
+
+from .models import Category, Place, Review
+
+KAMPALA = (0.3476, 32.6168)  # Ntinda
+
+
+def make_place(category, name='Garage', lat=KAMPALA[0], lng=KAMPALA[1], **kw):
+    kw.setdefault('status', Place.Status.APPROVED)
+    return Place.objects.create(category=category, name=name, latitude=lat, longitude=lng, **kw)
+
+
+class PlacesTestBase(APITestCase):
+    def setUp(self):
+        cache.clear()  # throttle counters live in the cache
+        call_command('seed_places', verbosity=0)
+        self.mechanic = Category.objects.get(slug='mechanic')
+        self.fuel = Category.objects.get(slug='fuel_station')
+        self.user = User.objects.create_user(username='amina', password='pw-123456')
+        self.other = User.objects.create_user(username='brian', password='pw-123456')
+        self.staff = User.objects.create_user(username='staff', password='pw-123456', is_staff=True)
+        self.list_url = reverse('places:place-list')
+
+    def detail(self, place, name=''):
+        return reverse(f'places:place-{name}' if name else 'places:place-detail', args=[place.pk])
+
+
+class ReadTests(PlacesTestBase):
+    def test_anonymous_can_list_categories_and_approved_places_only(self):
+        make_place(self.mechanic, 'Visible')
+        make_place(self.mechanic, 'Waiting', status=Place.Status.PENDING)
+        make_place(self.mechanic, 'Gone', status=Place.Status.HIDDEN)
+        cats = self.client.get(reverse('places:place-category-list'))
+        self.assertEqual(cats.status_code, 200)
+        self.assertGreaterEqual(len(cats.json()), 8)
+        res = self.client.get(self.list_url)
+        self.assertEqual([p['name'] for p in res.json()['results']], ['Visible'])
+
+    def test_nearby_filters_by_radius_and_sorts_by_distance(self):
+        make_place(self.mechanic, 'Far', lat=0.3476 + 0.2)           # ~22 km
+        make_place(self.mechanic, 'Mid', lat=0.3476 + 0.02)          # ~2.2 km
+        make_place(self.mechanic, 'Near', lat=0.3476 + 0.002)        # ~220 m
+        res = self.client.get(self.list_url, {'lat': KAMPALA[0], 'lng': KAMPALA[1], 'radius': 5000})
+        names = [p['name'] for p in res.json()['results']]
+        self.assertEqual(names, ['Near', 'Mid'])
+        distances = [p['distance_m'] for p in res.json()['results']]
+        self.assertEqual(distances, sorted(distances))
+        self.assertTrue(200 < distances[0] < 240)
+
+    def test_nearby_default_radius_and_category_filter(self):
+        make_place(self.mechanic, 'M', lat=KAMPALA[0] + 0.001)
+        make_place(self.fuel, 'F', lat=KAMPALA[0] + 0.001)
+        res = self.client.get(self.list_url, {'lat': KAMPALA[0], 'lng': KAMPALA[1], 'category': 'fuel_station'})
+        self.assertEqual([p['name'] for p in res.json()['results']], ['F'])
+
+    def test_nearby_validates_inputs(self):
+        for params in ({'lat': 'x', 'lng': 1}, {'lat': 95, 'lng': 1}, {'lat': 1}, {'lat': 1, 'lng': 1, 'radius': 10**6}):
+            res = self.client.get(self.list_url, params)
+            self.assertEqual(res.status_code, 400, params)
+
+    def test_search_by_name(self):
+        make_place(self.mechanic, 'Kato Motors')
+        make_place(self.mechanic, 'Other Garage')
+        res = self.client.get(self.list_url, {'q': 'kato'})
+        self.assertEqual([p['name'] for p in res.json()['results']], ['Kato Motors'])
+
+    def test_pending_place_visible_only_to_its_creator_and_staff(self):
+        p = make_place(self.mechanic, 'Mine', status=Place.Status.PENDING, created_by=self.user)
+        self.assertEqual(self.client.get(self.detail(p)).status_code, 404)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(self.detail(p)).status_code, 404)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(self.detail(p)).status_code, 200)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.get(self.detail(p)).status_code, 200)
+
+    def test_mine_lists_own_places_in_any_status(self):
+        make_place(self.mechanic, 'Pending', status=Place.Status.PENDING, created_by=self.user)
+        make_place(self.mechanic, 'NotMine', created_by=self.other)
+        self.client.force_authenticate(self.user)
+        res = self.client.get(self.list_url, {'mine': 'true'})
+        self.assertEqual([p['name'] for p in res.json()['results']], ['Pending'])
+
+    def test_workspace_header_is_not_required(self):
+        """Community data is global: no X-Workspace, and an invalid one is ignored."""
+        make_place(self.mechanic)
+        self.client.force_authenticate(self.user)
+        res = self.client.get(self.list_url, HTTP_X_WORKSPACE='not-a-uuid')
+        self.assertEqual(res.status_code, 200)
+
+
+class WriteTests(PlacesTestBase):
+    payload = {'category': 'mechanic', 'name': 'New Garage', 'latitude': 0.31, 'longitude': 32.58, 'phone': '+256700000000'}
+
+    def test_anonymous_cannot_create(self):
+        self.assertEqual(self.client.post(self.list_url, self.payload, format='json').status_code, 401)
+
+    def test_user_create_is_pending_and_unverified(self):
+        self.client.force_authenticate(self.user)
+        res = self.client.post(self.list_url, self.payload, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['status'], 'pending')
+        self.assertFalse(res.json()['verified'])
+        self.assertEqual(Place.objects.get(pk=res.json()['id']).created_by, self.user)
+
+    def test_user_cannot_set_status_or_verified(self):
+        self.client.force_authenticate(self.user)
+        res = self.client.post(self.list_url, {**self.payload, 'status': 'approved', 'verified': True}, format='json')
+        self.assertEqual(res.json()['status'], 'pending')
+        self.assertFalse(res.json()['verified'])
+
+    def test_staff_create_is_approved_and_verified(self):
+        self.client.force_authenticate(self.staff)
+        res = self.client.post(self.list_url, self.payload, format='json')
+        self.assertEqual((res.json()['status'], res.json()['verified']), ('approved', True))
+
+    def test_invalid_coordinates_and_category_rejected(self):
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(self.list_url, {**self.payload, 'latitude': 123}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(self.list_url, {**self.payload, 'category': 'nope'}, format='json').status_code, 400)
+
+    def test_duplicate_within_100m_rejected(self):
+        make_place(self.mechanic, 'New Garage', lat=0.31, lng=32.58)
+        self.client.force_authenticate(self.user)
+        res = self.client.post(self.list_url, self.payload, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Place.objects.count(), 1)
+
+    def test_only_staff_can_edit_delete_approve_hide(self):
+        p = make_place(self.mechanic, 'P', status=Place.Status.PENDING, created_by=self.user)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.patch(self.detail(p), {'name': 'X'}, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(self.detail(p)).status_code, 403)
+        self.assertEqual(self.client.post(self.detail(p, 'approve')).status_code, 403)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.post(self.detail(p, 'approve')).json()['status'], 'approved')
+        self.assertEqual(self.client.post(self.detail(p, 'hide')).json()['status'], 'hidden')
+        self.assertEqual(self.client.patch(self.detail(p), {'name': 'Renamed'}, format='json').status_code, 200)
+        self.assertEqual(self.client.delete(self.detail(p)).status_code, 204)
+
+    def test_write_throttle_applies(self):
+        self.client.force_authenticate(self.user)
+        codes = []
+        for i in range(32):
+            res = self.client.post(
+                self.list_url, {**self.payload, 'name': f'G{i}', 'latitude': 0.1 + i * 0.01}, format='json'
+            )
+            codes.append(res.status_code)
+        self.assertEqual(codes[:30], [201] * 30)
+        self.assertEqual(codes[30], 429)
+
+
+class ReviewTests(PlacesTestBase):
+    def setUp(self):
+        super().setUp()
+        self.place = make_place(self.mechanic, 'Reviewed')
+        self.url = self.detail(self.place, 'reviews')
+
+    def test_review_requires_login(self):
+        self.assertEqual(self.client.post(self.url, {'rating': 5}, format='json').status_code, 401)
+
+    def test_create_then_update_same_review_and_aggregate(self):
+        self.client.force_authenticate(self.user)
+        first = self.client.post(self.url, {'rating': 4, 'text': 'Good'}, format='json')
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post(self.url, {'rating': 2, 'text': 'Changed my mind'}, format='json')
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(Review.objects.filter(place=self.place).count(), 1)
+        self.client.force_authenticate(self.other)
+        self.client.post(self.url, {'rating': 5}, format='json')
+        self.place.refresh_from_db()
+        self.assertEqual((self.place.rating_avg, self.place.rating_count), (3.5, 2))
+
+    def test_rating_bounds(self):
+        self.client.force_authenticate(self.user)
+        for bad in (0, 6, 'x', None):
+            self.assertEqual(self.client.post(self.url, {'rating': bad}, format='json').status_code, 400, bad)
+
+    def test_list_reviews_marks_own_and_hides_hidden(self):
+        Review.objects.create(place=self.place, user=self.other, rating=3, text='ok')
+        Review.objects.create(place=self.place, user=self.staff, rating=1, status=Review.Status.HIDDEN)
+        self.client.force_authenticate(self.user)
+        self.client.post(self.url, {'rating': 5, 'text': 'mine'}, format='json')
+        res = self.client.get(self.url).json()
+        self.assertEqual(res['count'], 2)
+        self.assertEqual(sorted(r['is_mine'] for r in res['results']), [False, True])
+
+    def test_delete_own_review_recomputes_rating(self):
+        self.client.force_authenticate(self.user)
+        self.client.post(self.url, {'rating': 5}, format='json')
+        self.assertEqual(self.client.delete(self.url).status_code, 204)
+        self.place.refresh_from_db()
+        self.assertEqual((self.place.rating_avg, self.place.rating_count), (0, 0))
+        self.assertEqual(self.client.delete(self.url).status_code, 404)
+
+    def test_cannot_review_unapproved_place(self):
+        p = make_place(self.mechanic, 'Pending', status=Place.Status.PENDING, created_by=self.user)
+        self.client.force_authenticate(self.user)
+        res = self.client.post(self.detail(p, 'reviews'), {'rating': 5}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_my_review_is_embedded_in_place_payload(self):
+        self.client.force_authenticate(self.user)
+        self.client.post(self.url, {'rating': 4, 'text': 'nice'}, format='json')
+        res = self.client.get(self.detail(self.place)).json()
+        self.assertEqual(res['my_review']['rating'], 4)
+        self.assertEqual((res['rating_avg'], res['rating_count']), (4.0, 1))
+
+
+class SeedTests(PlacesTestBase):
+    def test_seed_is_idempotent(self):
+        before = Category.objects.count()
+        call_command('seed_places', '--demo', verbosity=0)
+        call_command('seed_places', '--demo', verbosity=0)
+        self.assertEqual(Category.objects.count(), before)
+        self.assertEqual(Place.objects.count(), 3)

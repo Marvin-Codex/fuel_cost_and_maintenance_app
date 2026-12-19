@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'dashboard',
     'routing',
     'telemetry',
+    'places',
 ]
 
 MIDDLEWARE = [
@@ -152,6 +153,9 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'access.drf.access_exception_handler',
     'DEFAULT_THROTTLE_RATES': {
         'routing': '60/minute',
+        # Community map: generous per-minute reads (pan/zoom), strict hourly writes.
+        'places_read': os.environ.get('PLACES_READ_RATE', '120/minute'),
+        'places_write': os.environ.get('PLACES_WRITE_RATE', '30/hour'),
         'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
     },
 }
