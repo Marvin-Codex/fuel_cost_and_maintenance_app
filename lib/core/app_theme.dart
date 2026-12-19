@@ -439,19 +439,19 @@ class SkeletonDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Greeting skeleton
-        const SkeletonCard(width: 180, height: 32, borderRadius: 8),
-        const SizedBox(height: 4),
-        const SkeletonCard(width: 120, height: 16, borderRadius: 4),
-        const SizedBox(height: 18),
+        SkeletonCard(width: 180, height: 32, borderRadius: 8),
+        SizedBox(height: 4),
+        SkeletonCard(width: 120, height: 16, borderRadius: 4),
+        SizedBox(height: 18),
         // Main card skeleton
-        const SkeletonCard(height: 120, borderRadius: 16),
-        const SizedBox(height: 16),
+        SkeletonCard(height: 120, borderRadius: 16),
+        SizedBox(height: 16),
         // Stats row
-        const SkeletonStats(count: 2),
+        SkeletonStats(count: 2),
       ],
     );
   }

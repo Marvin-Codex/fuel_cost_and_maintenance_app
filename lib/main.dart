@@ -2632,7 +2632,6 @@ class _FuelContent extends StatefulWidget {
     required this.currency,
     this.onAdd,
     this.onRefresh,
-    this.loading = false,
   });
   final List<FuelRecord> records;
   final List<Vehicle> vehicles;
@@ -2640,7 +2639,6 @@ class _FuelContent extends StatefulWidget {
   final String currency;
   final VoidCallback? onAdd;
   final Future<void> Function()? onRefresh;
-  final bool loading;
 
   @override
   State<_FuelContent> createState() => _FuelContentState();
@@ -2681,26 +2679,6 @@ class _FuelContentState extends State<_FuelContent> {
           .compareTo(a.filledAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
 
     final scheme = Theme.of(context).colorScheme;
-
-    // Show skeleton while loading
-    if (widget.loading) {
-      return PullToRefresh(
-        onRefresh: widget.onRefresh ?? () async {},
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SkeletonCard(width: 120, height: 32, borderRadius: 8),
-            SizedBox(height: 4),
-            SkeletonCard(width: 200, height: 16, borderRadius: 4),
-            SizedBox(height: 16),
-            SkeletonCard(height: 60, borderRadius: 8),
-            SizedBox(height: 16),
-            SkeletonList(itemCount: 5, itemHeight: 80),
-          ],
-        ),
-      );
-    }
 
     return PullToRefresh(
       onRefresh: widget.onRefresh ?? () async {},
@@ -2834,7 +2812,6 @@ class _VehiclesContent extends StatelessWidget {
     this.onReactivate,
     this.onPermanentDelete,
     this.onRefresh,
-    this.loading = false,
   });
   final List<Vehicle> vehicles;
   final double fuelPricePerLitre;
@@ -2845,31 +2822,12 @@ class _VehiclesContent extends StatelessWidget {
   final Future<void> Function(Vehicle)? onReactivate;
   final Future<void> Function(Vehicle)? onPermanentDelete;
   final Future<void> Function()? onRefresh;
-  final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final activeVehicles = vehicles.where((vehicle) => vehicle.isActive).toList();
     final inactiveVehicles = vehicles.where((vehicle) => !vehicle.isActive).toList();
     final scheme = Theme.of(context).colorScheme;
-
-    // Show skeleton while loading
-    if (loading) {
-      return PullToRefresh(
-        onRefresh: onRefresh ?? () async {},
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SkeletonCard(width: 100, height: 32, borderRadius: 8),
-            SizedBox(height: 4),
-            SkeletonCard(width: 250, height: 16, borderRadius: 4),
-            SizedBox(height: 16),
-            SkeletonList(itemCount: 5, itemHeight: 100),
-          ],
-        ),
-      );
-    }
 
     return PullToRefresh(
       onRefresh: onRefresh ?? () async {},

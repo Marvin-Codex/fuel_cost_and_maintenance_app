@@ -342,7 +342,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
           const SizedBox(height: 16),
 
           // Upcoming reminders section
-          SectionHeader('Upcoming reminders'),
+          const SectionHeader('Upcoming reminders'),
           _loadingReminders
               ? const SkeletonList(itemCount: 3, itemHeight: 72)
               : _reminderError != null
