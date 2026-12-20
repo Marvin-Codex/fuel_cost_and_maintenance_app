@@ -29,10 +29,12 @@ class CommunityMapPage extends StatefulWidget {
     super.key,
     required this.api,
     required this.signedIn,
+    this.isModerator = false,
   });
 
   final ApiService api;
   final bool signedIn;
+  final bool isModerator;
 
   @override
   State<CommunityMapPage> createState() => _CommunityMapPageState();
@@ -58,6 +60,8 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
   DateTime? _pausedUntil;
 
   bool _adding = false;
+  bool _reporting = false;
+  List<RoadReport> _reports = const [];
   String? _selectedId;
 
   @override
@@ -122,17 +126,27 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     }
     setState(() => _loading = true);
     try {
-      final places = await _map.nearby(
-        lat: center.latitude,
-        lng: center.longitude,
-        radiusM: _radiusM,
-        categories: _selectedSlugs.toList(),
-        query: _query,
-      );
+      final results = await Future.wait([
+        _map.nearby(
+          lat: center.latitude,
+          lng: center.longitude,
+          radiusM: _radiusM,
+          categories: _selectedSlugs.toList(),
+          query: _query,
+        ),
+        _map.reportsNearby(
+          lat: center.latitude,
+          lng: center.longitude,
+          radiusM: _radiusM,
+        ),
+      ]);
+      final places = results[0] as List<MapPlace>;
+      final reports = results[1] as List<RoadReport>;
       if (!mounted) return;
       _lastFetch = _FetchMark(center, _radiusM, key);
       setState(() {
         _places = places;
+        _reports = reports;
         _error = null;
       });
     } on MapApiException catch (e) {
@@ -207,7 +221,55 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     });
   }
 
+  void _startReporting() {
+    if (!widget.signedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to report a road issue.')),
+      );
+      return;
+    }
+    setState(() {
+      _reporting = true;
+      _adding = false;
+      _selectedId = null;
+    });
+  }
+
+  Future<void> _openReport(RoadReport report) async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => _ReportSheet(
+        api: _map,
+        report: report,
+        signedIn: widget.signedIn,
+        isModerator: widget.isModerator,
+      ),
+    );
+    if (mounted && changed == true) _scheduleFetch(force: true);
+  }
+
   Future<void> _onMapTap(LatLng point) async {
+    if (_reporting) {
+      final posted = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        useSafeArea: true,
+        builder: (_) => _AddReportSheet(api: _map, point: point),
+      );
+      if (!mounted) return;
+      setState(() => _reporting = false);
+      if (posted == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Report posted. Thank you!')),
+        );
+        _scheduleFetch(force: true);
+      }
+      return;
+    }
     if (!_adding) {
       if (_selectedId != null) setState(() => _selectedId = null);
       return;
@@ -408,10 +470,41 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                           width: 46,
                           height: 46,
                           child: GestureDetector(
-                            onTap: _adding ? null : () => _openPlace(place),
+                            onTap: (_adding || _reporting) ? null : () => _openPlace(place),
                             child: _Pin(
                               place: place,
                               selected: place.id == _selectedId,
+                            ),
+                          ),
+                        ),
+                      for (final report in _reports)
+                        Marker(
+                          point: report.point,
+                          width: 40,
+                          height: 40,
+                          child: GestureDetector(
+                            onTap: (_adding || _reporting)
+                                ? null
+                                : () => _openReport(report),
+                            child: Semantics(
+                              button: true,
+                              label: report.info.label,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: report.info.color,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: Colors.white, width: 2),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x55000000),
+                                      blurRadius: 5,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(report.info.icon,
+                                    color: Colors.white, size: 22),
+                              ),
                             ),
                           ),
                         ),
@@ -431,7 +524,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                   right: 0,
                   child: Center(child: _UpdatingChip()),
                 ),
-              if (_adding)
+              if (_adding || _reporting)
                 Positioned(
                   top: 8,
                   left: 12,
@@ -445,12 +538,17 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Tap the map where the place is.',
+                              _reporting
+                                  ? 'Tap the map where the problem is.'
+                                  : 'Tap the map where the place is.',
                               style: TextStyle(color: scheme.onPrimaryContainer),
                             ),
                           ),
                           TextButton(
-                            onPressed: () => setState(() => _adding = false),
+                            onPressed: () => setState(() {
+                              _adding = false;
+                              _reporting = false;
+                            }),
                             child: const Text('Cancel'),
                           ),
                         ],
@@ -486,9 +584,16 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                           : const Icon(Icons.my_location_rounded),
                     ),
                     const SizedBox(height: 10),
+                    FloatingActionButton.small(
+                      heroTag: null,
+                      tooltip: 'Report road issue',
+                      onPressed: _reporting ? null : _startReporting,
+                      child: const Icon(Icons.report_problem_rounded),
+                    ),
+                    const SizedBox(height: 10),
                     FloatingActionButton.extended(
                       heroTag: null,
-                      onPressed: _adding ? null : _startAdding,
+                      onPressed: (_adding || _reporting) ? null : _startAdding,
                       icon: const Icon(Icons.add_location_alt_rounded),
                       label: const Text('Add place'),
                     ),
@@ -1034,6 +1139,249 @@ class _AddPlaceSheetState extends State<_AddPlaceSheet> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/* ── road reports ──────────────────────────────────────────── */
+
+String _timeLeft(DateTime? expires) {
+  if (expires == null) return '';
+  final mins = expires.difference(DateTime.now()).inMinutes;
+  if (mins <= 0) return 'under a minute';
+  if (mins < 60) return '$mins min';
+  final hours = (mins / 60).round();
+  return hours < 48 ? '$hours h' : '${(hours / 24).round()} days';
+}
+
+class _ReportSheet extends StatefulWidget {
+  const _ReportSheet({
+    required this.api,
+    required this.report,
+    required this.signedIn,
+    required this.isModerator,
+  });
+
+  final MapApi api;
+  final RoadReport report;
+  final bool signedIn;
+  final bool isModerator;
+
+  @override
+  State<_ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends State<_ReportSheet> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+      if (mounted) Navigator.pop(context, true);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.report;
+    final scheme = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: r.info.color,
+                child: Icon(r.info.icon, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.info.label,
+                        style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      '${r.distanceM != null ? '${formatDistance(r.distanceM)} away · ' : ''}expires in about ${_timeLeft(r.expiresAt)}',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (r.note.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(r.note),
+          ],
+          const SizedBox(height: 8),
+          Text('${r.confirmCount} confirmed · ${r.clearCount} say it is cleared',
+              style: TextStyle(color: scheme.onSurfaceVariant)),
+          if (widget.isModerator && r.submittedBy != null)
+            Text('Reported by ${r.submittedBy}',
+                style: TextStyle(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          if (!widget.signedIn)
+            Text('Sign in to confirm or clear reports.',
+                style: TextStyle(color: scheme.onSurfaceVariant))
+          else if (r.isMine)
+            OutlinedButton(
+              onPressed: _busy ? null : () => _run(() => widget.api.resolveReport(r.id)),
+              child: const Text('Mark as cleared'),
+            )
+          else
+            Row(
+              children: [
+                FilledButton(
+                  onPressed: (_busy || r.myVote == 'confirm')
+                      ? null
+                      : () => _run(() => widget.api.voteReport(r.id, 'confirm')),
+                  child: const Text('Still there'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: (_busy || r.myVote == 'clear')
+                      ? null
+                      : () => _run(() => widget.api.voteReport(r.id, 'clear')),
+                  child: const Text('It is cleared'),
+                ),
+              ],
+            ),
+          if (widget.isModerator) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _busy ? null : () => _run(() => widget.api.hideReport(r.id)),
+              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              child: const Text('Hide report (moderator)'),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: TextStyle(color: scheme.error)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AddReportSheet extends StatefulWidget {
+  const _AddReportSheet({required this.api, required this.point});
+  final MapApi api;
+  final LatLng point;
+
+  @override
+  State<_AddReportSheet> createState() => _AddReportSheetState();
+}
+
+class _AddReportSheetState extends State<_AddReportSheet> {
+  final _note = TextEditingController();
+  String _kind = 'accident';
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.api.createReport(
+        kind: _kind,
+        note: _note.text.trim(),
+        lat: widget.point.latitude,
+        lng: widget.point.longitude,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Report a road condition',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _kind,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'What is it?'),
+              items: [
+                for (final k in reportKinds)
+                  DropdownMenuItem(
+                    value: k.value,
+                    child: Row(
+                      children: [
+                        Icon(k.icon, color: k.color, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(k.label, overflow: TextOverflow.ellipsis)),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: _saving ? null : (v) => setState(() => _kind = v ?? _kind),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLength: 280,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Note (optional)'),
+            ),
+            Text(
+              'Reports disappear on their own after a while unless others confirm them.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: TextStyle(color: scheme.error)),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                FilledButton(
+                  onPressed: _saving ? null : _submit,
+                  child: Text(_saving ? 'Posting…' : 'Post report'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _saving ? null : () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

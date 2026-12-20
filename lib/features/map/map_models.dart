@@ -156,3 +156,72 @@ class MapReview {
         createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
       );
 }
+
+/// Kinds mirror the server's RoadReport.Kind values.
+class ReportKind {
+  const ReportKind(this.value, this.label, this.color, this.icon);
+  final String value;
+  final String label;
+  final Color color;
+  final IconData icon;
+}
+
+const reportKinds = <ReportKind>[
+  ReportKind('accident', 'Accident', Color(0xFFDC2626), Icons.car_crash_rounded),
+  ReportKind('police', 'Police checkpoint', Color(0xFF2563EB), Icons.local_police_rounded),
+  ReportKind('roadblock', 'Road closed', Color(0xFF7C3AED), Icons.block_rounded),
+  ReportKind('traffic', 'Heavy traffic', Color(0xFFEA580C), Icons.traffic_rounded),
+  ReportKind('pothole', 'Pothole / bad road', Color(0xFFA16207), Icons.warning_amber_rounded),
+  ReportKind('flood', 'Flooding', Color(0xFF0891B2), Icons.water_rounded),
+  ReportKind('breakdown', 'Broken-down vehicle', Color(0xFF64748B), Icons.build_circle_rounded),
+  ReportKind('hazard', 'Other hazard', Color(0xFFD97706), Icons.report_problem_rounded),
+];
+
+ReportKind reportKindFor(String value) => reportKinds.firstWhere(
+      (k) => k.value == value,
+      orElse: () => reportKinds.last,
+    );
+
+class RoadReport {
+  const RoadReport({
+    required this.id,
+    required this.kind,
+    required this.note,
+    required this.point,
+    required this.confirmCount,
+    required this.clearCount,
+    required this.expiresAt,
+    required this.isMine,
+    this.myVote,
+    this.distanceM,
+    this.submittedBy,
+  });
+
+  final String id;
+  final String kind;
+  final String note;
+  final LatLng point;
+  final int confirmCount;
+  final int clearCount;
+  final DateTime? expiresAt;
+  final bool isMine;
+  final String? myVote;
+  final int? distanceM;
+  final String? submittedBy;
+
+  ReportKind get info => reportKindFor(kind);
+
+  factory RoadReport.fromJson(Map<String, dynamic> json) => RoadReport(
+        id: json['id'].toString(),
+        kind: (json['kind'] ?? 'hazard').toString(),
+        note: (json['note'] ?? '').toString(),
+        point: LatLng(_toDouble(json['latitude']), _toDouble(json['longitude'])),
+        confirmCount: (json['confirm_count'] as num?)?.toInt() ?? 0,
+        clearCount: (json['clear_count'] as num?)?.toInt() ?? 0,
+        expiresAt: DateTime.tryParse((json['expires_at'] ?? '').toString()),
+        isMine: json['is_mine'] == true,
+        myVote: json['my_vote'] as String?,
+        distanceM: (json['distance_m'] as num?)?.toInt(),
+        submittedBy: json['submitted_by'] as String?,
+      );
+}

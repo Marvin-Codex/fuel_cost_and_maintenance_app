@@ -1731,7 +1731,8 @@ class _DashboardPageState extends State<DashboardPage> {
             .firstOrNull,
         access: _access,
       ),
-      CommunityMapPage(api: _api, signedIn: _hasSession),
+      CommunityMapPage(
+          api: _api, signedIn: _hasSession, isModerator: _canModerateMap),
       _canModerateMap
           ? MapModerationPage(api: _api, isModerator: true)
           : const SizedBox.shrink(),

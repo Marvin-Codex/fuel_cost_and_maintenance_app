@@ -76,7 +76,48 @@ class MapApi {
   Future<void> deleteReview(String placeId) =>
       _call('DELETE', '/api/v1/places/$placeId/reviews/');
 
+  // ---- road reports ----
+  Future<List<RoadReport>> reportsNearby({
+    required double lat,
+    required double lng,
+    required double radiusM,
+  }) async {
+    final data = await _call('GET', '/api/v1/road-reports/', query: {
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      'radius': radiusM.round().clamp(1, 25000).toString(),
+      'limit': '100',
+    });
+    return ((data as Map<String, dynamic>)['results'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(RoadReport.fromJson)
+        .toList();
+  }
+
+  Future<void> createReport({
+    required String kind,
+    required String note,
+    required double lat,
+    required double lng,
+  }) =>
+      _call('POST', '/api/v1/road-reports/', body: {
+        'kind': kind,
+        'note': note,
+        'latitude': lat,
+        'longitude': lng,
+      });
+
+  Future<void> voteReport(String id, String value) =>
+      _call('POST', '/api/v1/road-reports/$id/vote/', body: {'value': value});
+
+  Future<void> resolveReport(String id) =>
+      _call('POST', '/api/v1/road-reports/$id/resolve/');
+
   // ---- staff only (server-enforced) ----
+  Future<void> hideReport(String id) =>
+      _call('POST', '/api/v1/road-reports/$id/hide/');
+
+
   Future<List<MapPlace>> pending() async {
     final data = await _call('GET', '/api/v1/places/', query: {'status': 'pending'});
     return _results(data);
