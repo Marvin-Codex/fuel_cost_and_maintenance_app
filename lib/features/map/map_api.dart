@@ -113,7 +113,39 @@ class MapApi {
   Future<void> resolveReport(String id) =>
       _call('POST', '/api/v1/road-reports/$id/resolve/');
 
+  // ---- flags ----
+  Future<void> flag({
+    required String targetType,
+    required String targetId,
+    required String reason,
+  }) =>
+      _call('POST', '/api/v1/community-flags/', body: {
+        'target_type': targetType,
+        'target_id': targetId,
+        'reason': reason,
+      });
+
   // ---- staff only (server-enforced) ----
+  Future<List<ModFlag>> openFlags() async {
+    final data = await _call('GET', '/api/v1/community-flags/');
+    return ((data as Map<String, dynamic>)['results'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(ModFlag.fromJson)
+        .toList();
+  }
+
+  /// action: 'hide' or 'dismiss'. Closes every open flag on the same item.
+  Future<void> resolveFlag(String id, String action) =>
+      _call('POST', '/api/v1/community-flags/$id/resolve/', body: {'action': action});
+
+  Future<List<AuditEntry>> auditLog() async {
+    final data = await _call('GET', '/api/v1/community-audit/');
+    return ((data as Map<String, dynamic>)['results'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(AuditEntry.fromJson)
+        .toList();
+  }
+
   Future<void> hideReport(String id) =>
       _call('POST', '/api/v1/road-reports/$id/hide/');
 

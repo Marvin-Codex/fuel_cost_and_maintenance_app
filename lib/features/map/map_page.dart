@@ -895,6 +895,8 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                   ],
                 ),
               ],
+              if (widget.signedIn && place.isApproved)
+                _FlagButton(api: widget.api, targetType: 'place', targetId: place.id),
               const SizedBox(height: 16),
               Text('Reviews', style: textTheme.titleMedium),
               const SizedBox(height: 6),
@@ -922,6 +924,13 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                           ],
                         ),
                         if (review.text.isNotEmpty) Text(review.text),
+                        if (widget.signedIn && !review.isMine)
+                          _FlagButton(
+                            api: widget.api,
+                            targetType: 'review',
+                            targetId: review.id,
+                            label: 'Report review',
+                          ),
                       ],
                     ),
                   ),
@@ -1231,6 +1240,8 @@ class _ReportSheetState extends State<_ReportSheet> {
           const SizedBox(height: 8),
           Text('${r.confirmCount} confirmed · ${r.clearCount} say it is cleared',
               style: TextStyle(color: scheme.onSurfaceVariant)),
+          if (widget.signedIn && !r.isMine)
+            _FlagButton(api: widget.api, targetType: 'road_report', targetId: r.id),
           if (widget.isModerator && r.submittedBy != null)
             Text('Reported by ${r.submittedBy}',
                 style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -1384,6 +1395,97 @@ class _AddReportSheetState extends State<_AddReportSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/* ── flagging ──────────────────────────────────────────────── */
+
+/// "Report a problem" with a reason picker. Only built for signed-in users; the server also
+/// refuses own content, hidden items and repeat flags, and its message is shown as-is.
+class _FlagButton extends StatefulWidget {
+  const _FlagButton({
+    required this.api,
+    required this.targetType,
+    required this.targetId,
+    this.label = 'Report a problem',
+  });
+
+  final MapApi api;
+  final String targetType;
+  final String targetId;
+  final String label;
+
+  @override
+  State<_FlagButton> createState() => _FlagButtonState();
+}
+
+class _FlagButtonState extends State<_FlagButton> {
+  bool _sending = false;
+  bool _done = false;
+  String? _error;
+
+  Future<void> _pick() async {
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('What is wrong?',
+                  style: Theme.of(sheetContext).textTheme.titleLarge),
+            ),
+            for (final (value, label) in flagReasons)
+              ListTile(
+                title: Text(label),
+                onTap: () => Navigator.pop(sheetContext, value),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await widget.api.flag(
+        targetType: widget.targetType,
+        targetId: widget.targetId,
+        reason: reason,
+      );
+      if (mounted) setState(() => _done = true);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (_done) {
+      return Text('Thanks, a moderator will take a look.',
+          style: TextStyle(color: scheme.primary));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextButton.icon(
+          onPressed: _sending ? null : _pick,
+          icon: const Icon(Icons.flag_outlined, size: 18),
+          label: Text(widget.label),
+        ),
+        if (_error != null)
+          Text(_error!, style: TextStyle(color: scheme.error)),
+      ],
     );
   }
 }

@@ -225,3 +225,80 @@ class RoadReport {
         submittedBy: json['submitted_by'] as String?,
       );
 }
+
+const flagReasons = <(String, String)>[
+  ('spam', 'Spam or fake'),
+  ('wrong_info', 'Wrong information'),
+  ('closed', 'Closed or no longer exists'),
+  ('offensive', 'Offensive'),
+  ('duplicate', 'Duplicate'),
+  ('other', 'Other'),
+];
+
+/// A flag as moderators see it (the queue endpoint is staff-only).
+class ModFlag {
+  const ModFlag({
+    required this.id,
+    required this.targetType,
+    required this.targetId,
+    required this.reasonLabel,
+    required this.note,
+    required this.reportedBy,
+    required this.flagCount,
+    required this.targetExists,
+    required this.targetLabel,
+    required this.targetText,
+  });
+
+  final String id;
+  final String targetType;
+  final String targetId;
+  final String reasonLabel;
+  final String note;
+  final String reportedBy;
+  final int flagCount;
+  final bool targetExists;
+  final String targetLabel;
+  final String targetText;
+
+  factory ModFlag.fromJson(Map<String, dynamic> json) {
+    final target = (json['target'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final text = (target['text'] ?? target['description'] ?? target['note'] ?? '').toString();
+    return ModFlag(
+      id: json['id'].toString(),
+      targetType: (json['target_type'] ?? '').toString(),
+      targetId: (json['target_id'] ?? '').toString(),
+      reasonLabel: (json['reason_label'] ?? '').toString(),
+      note: (json['note'] ?? '').toString(),
+      reportedBy: (json['reported_by'] ?? '').toString(),
+      flagCount: (json['flag_count'] as num?)?.toInt() ?? 1,
+      targetExists: target['exists'] == true,
+      targetLabel: (target['label'] ?? '').toString(),
+      targetText: text,
+    );
+  }
+}
+
+class AuditEntry {
+  const AuditEntry({
+    required this.id,
+    required this.actorName,
+    required this.action,
+    required this.targetLabel,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String actorName;
+  final String action;
+  final String targetLabel;
+  final DateTime? createdAt;
+
+  factory AuditEntry.fromJson(Map<String, dynamic> json) => AuditEntry(
+        id: json['id'].toString(),
+        actorName: (json['actor_name'] ?? '').toString(),
+        action: (json['action'] ?? '').toString(),
+        targetLabel: (json['target_label'] ?? '').toString(),
+        createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
+      );
+}
