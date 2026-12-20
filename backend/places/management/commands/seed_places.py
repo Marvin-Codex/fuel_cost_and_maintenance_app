@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from places.models import Category, Place
+from places.models import Category, Place, Specialization
 
 CATEGORIES = [
     ('mechanic', 'Mechanic / garage', 'build', '#0C5B55'),
@@ -11,6 +11,13 @@ CATEGORIES = [
     ('car_wash', 'Car wash', 'local_car_wash', '#0891B2'),
     ('parking', 'Parking', 'local_parking', '#64748B'),
     ('rest_stop', 'Rest stop / lodging', 'hotel', '#9333EA'),
+]
+
+SPECIALIZATIONS = [
+    ('engine', 'Engine & overhaul'), ('electrical', 'Auto electrical'), ('tyres', 'Tyres & alignment'),
+    ('brakes', 'Brakes'), ('suspension', 'Suspension'), ('gearbox', 'Gearbox & clutch'),
+    ('ac', 'Air conditioning'), ('body_work', 'Body work & paint'), ('diagnostics', 'Computer diagnostics'),
+    ('hybrid_ev', 'Hybrid & electric'), ('diesel', 'Diesel & fuel injection'), ('trucks', 'Trucks & heavy vehicles'),
 ]
 
 DEMO = [  # Kampala, for local testing only (--demo)
@@ -31,6 +38,8 @@ class Command(BaseCommand):
             Category.objects.update_or_create(
                 slug=slug, defaults={'name': name, 'icon': icon, 'color': color, 'sort_order': order}
             )
+        for order, (slug, name) in enumerate(SPECIALIZATIONS):
+            Specialization.objects.update_or_create(slug=slug, defaults={'name': name, 'sort_order': order})
         say = self.stdout.write if opts['verbosity'] > 0 else (lambda *_: None)
         say(f'{len(CATEGORIES)} categories ready.')
         if opts['demo']:

@@ -10,7 +10,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import AuditLog, Category, Flag, Place, Review, RoadReport
+from .models import AuditLog, Category, Flag, Place, PlaceEdit, Review, RoadReport
 
 KAMPALA = (0.3476, 32.6168)  # Ntinda
 
@@ -501,3 +501,116 @@ class ModerationTests(PlacesTestBase):
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.post(reverse('places:place-hide', args=[self.place.pk])).status_code, 403)
         self.assertEqual(AuditLog.objects.count(), 2)
+
+
+class PriceSpecEditTests(PlacesTestBase):
+    def setUp(self):
+        super().setUp()
+        self.station = make_place(self.fuel, 'Shell Ntinda', created_by=self.other)
+        self.garage = make_place(self.mechanic, 'Kato Motors', created_by=self.other)
+        self.users = [User.objects.create_user(username=f'p{i}', password='pw-123456') for i in range(4)]
+
+    def price(self, user, fuel_type='petrol', price=5200, place=None):
+        self.client.force_authenticate(user)
+        return self.client.post(reverse('places:place-fuel-prices', args=[(place or self.station).pk]),
+                                {'fuel_type': fuel_type, 'price_ugx': price}, format='json')
+
+    def get_place(self, place=None):
+        self.client.force_authenticate(None)
+        return self.client.get(reverse('places:place-detail', args=[(place or self.station).pk])).json()
+
+    def test_price_report_requires_login_and_fuel_station(self):
+        self.client.force_authenticate(None)
+        url = reverse('places:place-fuel-prices', args=[self.station.pk])
+        self.assertEqual(self.client.post(url, {'fuel_type': 'petrol', 'price_ugx': 5000}, format='json').status_code, 401)
+        self.assertEqual(self.price(self.user, place=self.garage).status_code, 400)
+
+    def test_price_bounds_and_fuel_type_validated(self):
+        self.assertEqual(self.price(self.user, price=100).status_code, 400)
+        self.assertEqual(self.price(self.user, price=900000).status_code, 400)
+        self.assertEqual(self.price(self.user, fuel_type='water').status_code, 400)
+
+    def test_price_cooldown_per_user_station_fuel(self):
+        self.assertEqual(self.price(self.user).status_code, 201)
+        again = self.price(self.user)
+        self.assertEqual((again.status_code, again.json()['code']), (400, 'price_cooldown'))
+        self.assertEqual(self.price(self.user, fuel_type='diesel', price=4800).status_code, 201)
+
+    def test_public_price_is_median_so_one_bad_report_cannot_move_it(self):
+        for u, p in zip(self.users[:3], (5200, 5300, 5250)):
+            self.price(u, price=p)
+        self.price(self.users[3], price=19000)  # outlier, still inside bounds
+        petrol = [x for x in self.get_place()['fuel_prices'] if x['fuel_type'] == 'petrol'][0]
+        self.assertEqual(petrol['price_ugx'], 5275)  # median of 5200, 5250, 5300, 19000
+        self.assertEqual(petrol['reports'], 4)
+
+    def test_old_reports_are_ignored(self):
+        from .models import FuelPrice
+        self.price(self.user)
+        FuelPrice.objects.update(created_at=timezone.now() - timedelta(days=5))
+        self.assertEqual(self.get_place()['fuel_prices'], [])
+
+    def test_nearby_list_includes_prices_and_specialization_filter(self):
+        self.client.force_authenticate(self.staff)
+        self.client.patch(reverse('places:place-detail', args=[self.garage.pk]),
+                          {'specializations': ['engine', 'tyres']}, format='json')
+        self.price(self.user)
+        self.client.force_authenticate(None)
+        res = self.client.get(self.list_url, {'lat': KAMPALA[0], 'lng': KAMPALA[1], 'radius': 5000}).json()['results']
+        by_name = {p['name']: p for p in res}
+        self.assertEqual(by_name['Shell Ntinda']['fuel_prices'][0]['price_ugx'], 5200)
+        self.assertEqual(sorted(by_name['Kato Motors']['specializations']), ['engine', 'tyres'])
+        only = self.client.get(self.list_url, {'specialization': 'engine,tyres'}).json()['results']
+        self.assertEqual([p['name'] for p in only], ['Kato Motors'])
+        self.assertEqual(self.client.get(self.list_url, {'specialization': 'engine,brakes'}).json()['count'], 0)
+        self.assertGreaterEqual(len(self.client.get(reverse('places:place-specialization-list')).json()), 10)
+
+    def test_regular_user_cannot_patch_but_can_propose_edit(self):
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.patch(reverse('places:place-detail', args=[self.garage.pk]), {'phone': '1'}, format='json').status_code, 403)
+        res = self.client.post(reverse('places:place-edits', args=[self.garage.pk]),
+                               {'phone': '+256700111222', 'specializations': ['brakes'], 'note': 'new number'}, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.garage.refresh_from_db()
+        self.assertEqual(self.garage.phone, '')  # nothing applied yet
+        dup = self.client.post(reverse('places:place-edits', args=[self.garage.pk]), {'phone': '+256700999999'}, format='json')
+        self.assertEqual(dup.json()['code'], 'edit_pending')
+
+    def test_edit_validation(self):
+        self.client.force_authenticate(self.user)
+        url = reverse('places:place-edits', args=[self.garage.pk])
+        self.assertEqual(self.client.post(url, {'foo': 'bar'}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(url, {'name': 'Kato Motors'}, format='json').status_code, 400)  # no change
+        self.assertEqual(self.client.post(url, {'specializations': ['nope']}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(url, {'latitude': 999}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(url, {'status': 'hidden', 'name': 'X'}, format='json').status_code, 201)
+        edit = PlaceEdit.objects.get()
+        self.assertEqual(list(edit.changes), ['name'])  # status is not an editable field
+
+    def test_moderator_queue_accept_reject_and_audit(self):
+        self.client.force_authenticate(self.user)
+        self.client.post(reverse('places:place-edits', args=[self.garage.pk]), {'phone': '+256700111222', 'specializations': ['brakes']}, format='json')
+        edit = PlaceEdit.objects.get()
+        list_url = reverse('places:place-edit-list')
+        self.assertEqual(self.client.get(list_url).status_code, 403)
+        self.assertEqual(self.client.post(reverse('places:place-edit-accept', args=[edit.pk])).status_code, 403)
+        self.client.force_authenticate(self.staff)
+        row = self.client.get(list_url).json()['results'][0]
+        self.assertEqual(row['current']['phone'], '')
+        self.assertEqual(row['changes']['phone'], '+256700111222')
+        self.assertEqual(self.client.post(reverse('places:place-edit-accept', args=[edit.pk])).status_code, 200)
+        self.garage.refresh_from_db()
+        self.assertEqual(self.garage.phone, '+256700111222')
+        self.assertEqual(list(self.garage.specializations.values_list('slug', flat=True)), ['brakes'])
+        self.assertEqual(self.client.post(reverse('places:place-edit-accept', args=[edit.pk])).status_code, 400)
+        self.assertTrue(AuditLog.objects.filter(action='place.edit_accept', actor_name='staff').exists())
+
+    def test_reject_leaves_place_unchanged(self):
+        self.client.force_authenticate(self.user)
+        self.client.post(reverse('places:place-edits', args=[self.garage.pk]), {'name': 'Hijacked'}, format='json')
+        edit = PlaceEdit.objects.get()
+        self.client.force_authenticate(self.staff)
+        self.client.post(reverse('places:place-edit-reject', args=[edit.pk]))
+        self.garage.refresh_from_db()
+        self.assertEqual(self.garage.name, 'Kato Motors')
+        self.assertTrue(AuditLog.objects.filter(action='place.edit_reject').exists())

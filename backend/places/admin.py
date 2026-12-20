@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AuditLog, Category, Flag, Place, Review, RoadReport
+from .models import AuditLog, Category, Flag, FuelPrice, Place, PlaceEdit, Review, RoadReport, Specialization
 
 
 @admin.register(Category)
@@ -65,3 +65,21 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Specialization)
+class SpecializationAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'sort_order', 'is_active')
+    list_editable = ('sort_order', 'is_active')
+
+
+@admin.register(FuelPrice)
+class FuelPriceAdmin(admin.ModelAdmin):
+    list_display = ('place', 'fuel_type', 'price_ugx', 'reported_by', 'created_at')
+    list_filter = ('fuel_type',)
+
+
+@admin.register(PlaceEdit)
+class PlaceEditAdmin(admin.ModelAdmin):
+    list_display = ('place', 'proposed_by', 'status', 'created_at')
+    list_filter = ('status',)

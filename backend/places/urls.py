@@ -1,6 +1,9 @@
 from rest_framework.routers import DefaultRouter
 
-from .views import AuditLogViewSet, CategoryViewSet, FlagViewSet, PlaceViewSet, RoadReportViewSet
+from .views import (
+    AuditLogViewSet, CategoryViewSet, FlagViewSet, PlaceEditViewSet, PlaceViewSet,
+    RoadReportViewSet, SpecializationViewSet,
+)
 
 app_name = 'places'
 
@@ -9,6 +12,8 @@ router.register('place-categories', CategoryViewSet, basename='place-category')
 router.register('road-reports', RoadReportViewSet, basename='road-report')
 router.register('community-flags', FlagViewSet, basename='community-flag')
 router.register('community-audit', AuditLogViewSet, basename='community-audit')
+router.register('place-specializations', SpecializationViewSet, basename='place-specialization')
+router.register('place-edits', PlaceEditViewSet, basename='place-edit')
 router.register('places', PlaceViewSet, basename='place')
 
 urlpatterns = router.urls

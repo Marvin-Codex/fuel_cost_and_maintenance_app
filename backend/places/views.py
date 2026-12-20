@@ -8,12 +8,15 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from .geo import bounding_box, haversine_m
-from . import moderation
-from .models import AuditLog, Category, Flag, Place, Review, ReportVote, RoadReport
+from . import moderation, prices
+from .models import (
+    AuditLog, Category, Flag, FuelPrice, Place, PlaceEdit, Review, ReportVote, RoadReport, Specialization,
+)
 from .permissions import CommunityPermission, IsModerator
 from .serializers import (
     AuditLogSerializer, CategorySerializer, FlagCreateSerializer, FlagSerializer,
-    PlaceSerializer, ReviewSerializer, RoadReportSerializer,
+    FuelPriceCreateSerializer, PlaceEditSerializer, PlaceSerializer, ReviewSerializer,
+    RoadReportSerializer, SpecializationSerializer,
 )
 
 DEFAULT_RADIUS_M = 5_000
@@ -52,6 +55,14 @@ class CategoryViewSet(ScopedThrottleMixin, viewsets.ReadOnlyModelViewSet):
     lookup_field = 'slug'
 
 
+class SpecializationViewSet(ScopedThrottleMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = Specialization.objects.filter(is_active=True)
+    serializer_class = SpecializationSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+    lookup_field = 'slug'
+
+
 class PlaceViewSet(
     ScopedThrottleMixin,
     mixins.ListModelMixin,
@@ -71,7 +82,7 @@ class PlaceViewSet(
         return bool(u.is_authenticated and (u.is_staff or u.is_superuser))
 
     def get_queryset(self):
-        qs = Place.objects.select_related('category', 'created_by')
+        qs = Place.objects.select_related('category', 'created_by').prefetch_related('specializations')
         user = self.request.user
         if self._is_staff():
             status_filter = self.request.query_params.get('status')
@@ -86,6 +97,8 @@ class PlaceViewSet(
     def _context_with_my_reviews(self, places):
         ctx = self.get_serializer_context()
         user = self.request.user
+        if places:
+            ctx['fuel_prices'] = prices.summarize([p.pk for p in places])
         if user.is_authenticated and places:
             ctx['my_reviews'] = {
                 r.place_id: {'id': str(r.id), 'rating': r.rating, 'text': r.text}
@@ -101,6 +114,9 @@ class PlaceViewSet(
         slugs = [s for s in params.get('category', '').split(',') if s]
         if slugs:
             qs = qs.filter(category__slug__in=slugs)
+        specs = [x for x in params.get('specialization', '').split(',') if x]
+        for spec in specs:  # must have ALL requested specializations
+            qs = qs.filter(specializations__slug=spec)
         q = params.get('q', '').strip()
         if q:
             qs = qs.filter(models.Q(name__icontains=q) | models.Q(address_text__icontains=q))
@@ -177,6 +193,57 @@ class PlaceViewSet(
         place.save(update_fields=['status', 'updated_at'])
         moderation.record(request.user, 'place.hide', 'place', place.pk, place.name)
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
+
+    # ---- fuel prices -----------------------------------------------------
+    @action(detail=True, methods=['post'], url_path='fuel-prices')
+    def fuel_prices(self, request, pk=None):
+        """Report today's pump price. Body: {"fuel_type": "petrol", "price_ugx": 5200}."""
+        place = self.get_object()
+        if place.category.slug != 'fuel_station' or place.status != Place.Status.APPROVED:
+            raise ValidationError({'detail': 'Prices can only be reported for approved fuel stations.'})
+        ser = FuelPriceCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        recent = FuelPrice.objects.filter(
+            place=place, fuel_type=data['fuel_type'], reported_by=request.user,
+            created_at__gte=timezone.now() - prices.REPORT_COOLDOWN,
+        ).exists()
+        if recent:
+            raise ValidationError({'detail': 'You already reported this price recently. Thanks!', 'code': 'price_cooldown'})
+        FuelPrice.objects.create(place=place, reported_by=request.user, **data)
+        summary = prices.summarize([place.pk]).get(place.pk, [])
+        return Response({'fuel_prices': summary}, status=status.HTTP_201_CREATED)
+
+    # ---- edit proposals --------------------------------------------------
+    @action(detail=True, methods=['post'])
+    def edits(self, request, pk=None):
+        """Propose changes to an approved place. A moderator must accept them."""
+        place = self.get_object()
+        if place.status != Place.Status.APPROVED:
+            raise ValidationError({'detail': 'Only approved places can be edited.'})
+        incoming = {k: v for k, v in request.data.items() if k in PlaceEdit.EDITABLE}
+        if not incoming:
+            raise ValidationError({'detail': 'Nothing to change.'})
+        ser = PlaceSerializer(place, data=incoming, partial=True, context=self.get_serializer_context())
+        ser.is_valid(raise_exception=True)
+        changes = {}
+        for key in incoming:
+            new = ser.validated_data.get(key)
+            if key == 'specializations':
+                new_slugs = sorted(s.slug for s in new)
+                if new_slugs != moderation.snapshot_fields(place, [key])[key]:
+                    changes[key] = new_slugs
+            elif new != getattr(place, key):
+                changes[key] = new
+        if not changes:
+            raise ValidationError({'detail': 'That is already how it is.'})
+        if PlaceEdit.objects.filter(place=place, proposed_by=request.user, status=PlaceEdit.Status.PENDING).exists():
+            raise ValidationError({'detail': 'You already have a pending suggestion for this place.', 'code': 'edit_pending'})
+        edit = PlaceEdit.objects.create(
+            place=place, proposed_by=request.user, changes=changes,
+            note=str(request.data.get('note', ''))[:280].strip(),
+        )
+        return Response({'id': str(edit.pk), 'status': edit.status}, status=status.HTTP_201_CREATED)
 
     # ---- reviews ---------------------------------------------------------
     @action(detail=True, methods=['get', 'post', 'delete'])
@@ -407,3 +474,45 @@ class AuditLogViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.Gener
         if p.get('target_id'):
             qs = qs.filter(target_id=p['target_id'])
         return qs
+
+
+class PlaceEditViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Moderator queue of proposed place edits."""
+
+    serializer_class = PlaceEditSerializer
+    permission_classes = [IsModerator]
+
+    def get_queryset(self):
+        qs = PlaceEdit.objects.select_related('place', 'proposed_by')
+        if self.action in ('accept', 'reject'):
+            return qs
+        wanted = self.request.query_params.get('status', PlaceEdit.Status.PENDING)
+        return qs if wanted == 'all' else qs.filter(status=wanted)
+
+    def _review(self, request, accept):
+        edit = self.get_object()
+        if edit.status != PlaceEdit.Status.PENDING:
+            raise ValidationError({'detail': 'This suggestion was already handled.'})
+        place = edit.place
+        if accept:
+            ser = PlaceSerializer(place, data=edit.changes, partial=True,
+                                  context={**self.get_serializer_context()})
+            ser.is_valid(raise_exception=True)
+            ser.save()
+        edit.status = PlaceEdit.Status.ACCEPTED if accept else PlaceEdit.Status.REJECTED
+        edit.reviewed_by = request.user
+        edit.reviewed_at = timezone.now()
+        edit.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
+        moderation.record(
+            request.user, 'place.edit_accept' if accept else 'place.edit_reject',
+            'place', place.pk, place.name, fields=sorted(edit.changes.keys()),
+        )
+        return Response(PlaceEditSerializer(edit, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=['post'])
+    def accept(self, request, pk=None):
+        return self._review(request, True)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        return self._review(request, False)

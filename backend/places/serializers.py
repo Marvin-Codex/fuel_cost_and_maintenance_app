@@ -1,12 +1,18 @@
 from rest_framework import serializers
 
-from .models import AuditLog, Category, Flag, Place, Review, RoadReport
+from .models import AuditLog, Category, Flag, FuelPrice, Place, PlaceEdit, Review, RoadReport, Specialization
 
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ['id', 'slug', 'name', 'icon', 'color', 'sort_order']
+
+
+class SpecializationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Specialization
+        fields = ['slug', 'name']
 
 
 class PlaceSerializer(serializers.ModelSerializer):
@@ -19,13 +25,18 @@ class PlaceSerializer(serializers.ModelSerializer):
     distance_m = serializers.SerializerMethodField()
     my_review = serializers.SerializerMethodField()
     submitted_by = serializers.SerializerMethodField()
+    specializations = serializers.SlugRelatedField(
+        slug_field='slug', many=True, required=False,
+        queryset=Specialization.objects.filter(is_active=True),
+    )
+    fuel_prices = serializers.SerializerMethodField()
 
     class Meta:
         model = Place
         fields = [
             'id', 'category', 'category_name', 'category_icon', 'category_color',
             'name', 'description', 'latitude', 'longitude', 'address_text',
-            'phone', 'whatsapp', 'email', 'hours',
+            'phone', 'whatsapp', 'email', 'hours', 'specializations', 'fuel_prices',
             'status', 'verified', 'rating_avg', 'rating_count',
             'distance_m', 'my_review', 'submitted_by', 'created_at', 'updated_at',
         ]
@@ -44,6 +55,9 @@ class PlaceSerializer(serializers.ModelSerializer):
         if not (user and user.is_authenticated and (user.is_staff or user.is_superuser)):
             return None
         return obj.created_by.get_username() if obj.created_by_id else None
+
+    def get_fuel_prices(self, obj):
+        return (self.context.get('fuel_prices') or {}).get(obj.pk, [])
 
     def get_my_review(self, obj):
         mine = self.context.get('my_reviews')
@@ -160,3 +174,25 @@ class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = ['id', 'actor_name', 'action', 'target_type', 'target_id', 'target_label', 'detail', 'created_at']
+
+
+class FuelPriceCreateSerializer(serializers.Serializer):
+    fuel_type = serializers.ChoiceField(choices=FuelPrice.FuelType.choices)
+    price_ugx = serializers.IntegerField(min_value=FuelPrice.MIN_UGX, max_value=FuelPrice.MAX_UGX)
+
+
+class PlaceEditSerializer(serializers.ModelSerializer):
+    """Moderator view of a proposal: the place as it is now next to what is being proposed."""
+
+    place_name = serializers.CharField(source='place.name', read_only=True)
+    proposed_by_name = serializers.CharField(source='proposed_by.username', read_only=True)
+    current = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PlaceEdit
+        fields = ['id', 'place', 'place_name', 'proposed_by_name', 'changes', 'current', 'note',
+                  'status', 'created_at', 'reviewed_at']
+
+    def get_current(self, obj):
+        from .moderation import snapshot_fields
+        return snapshot_fields(obj.place, obj.changes.keys())

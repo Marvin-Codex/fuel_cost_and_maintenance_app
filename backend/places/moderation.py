@@ -97,3 +97,14 @@ def maybe_autohide(target_type, target_id):
     if report:
         hide_target(report)
         record(None, 'road_report.autohide', target_type, target_id, label_for(report), flags=n)
+
+
+def snapshot_fields(place, fields):
+    """Current values of the given editable fields, in the same shape proposals use."""
+    out = {}
+    for f in fields:
+        if f == 'specializations':
+            out[f] = sorted(place.specializations.values_list('slug', flat=True))
+        else:
+            out[f] = getattr(place, f)
+    return out

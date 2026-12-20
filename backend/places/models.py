@@ -24,6 +24,21 @@ class Category(models.Model):
         return self.name
 
 
+class Specialization(models.Model):
+    """What a garage is good at (engine, tyres...). Data-driven, managed in the admin."""
+
+    slug = models.SlugField(max_length=40, primary_key=True)
+    name = models.CharField(max_length=80)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['sort_order', 'name']
+
+    def __str__(self):
+        return self.name
+
+
 class Place(models.Model):
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending review'
@@ -41,6 +56,7 @@ class Place(models.Model):
     whatsapp = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
     hours = models.JSONField(default=dict, blank=True)
+    specializations = models.ManyToManyField(Specialization, blank=True, related_name='places')
 
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     verified = models.BooleanField(default=False, help_text='Confirmed by staff')
@@ -262,3 +278,72 @@ class AuditLog(models.Model):
     class Meta:
         ordering = ['-created_at']
         indexes = [models.Index(fields=['target_type', 'target_id'], name='audit_target_idx')]
+
+
+class FuelPrice(models.Model):
+    """One crowd-sourced price report for a fuel station. The public price is a median of
+    recent reports (see prices.py), so a single wrong or malicious value cannot move it."""
+
+    class FuelType(models.TextChoices):
+        PETROL = 'petrol', 'Petrol'
+        DIESEL = 'diesel', 'Diesel'
+        KEROSENE = 'kerosene', 'Kerosene'
+
+    MIN_UGX = 500
+    MAX_UGX = 20_000
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    place = models.ForeignKey(Place, on_delete=models.CASCADE, related_name='fuel_prices')
+    fuel_type = models.CharField(max_length=10, choices=FuelType.choices)
+    price_ugx = models.PositiveIntegerField(help_text='UGX per litre')
+    reported_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='fuel_price_reports',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['place', 'fuel_type', '-created_at'], name='fuelprice_lookup_idx')]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price_ugx__gte=500) & models.Q(price_ugx__lte=20000),
+                name='fuelprice_ugx_range',
+            ),
+        ]
+
+
+class PlaceEdit(models.Model):
+    """A user's proposed change to an approved place. Nothing changes until a moderator accepts."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        ACCEPTED = 'accepted', 'Accepted'
+        REJECTED = 'rejected', 'Rejected'
+
+    EDITABLE = (
+        'name', 'description', 'address_text', 'phone', 'whatsapp', 'email', 'hours',
+        'specializations', 'latitude', 'longitude',
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    place = models.ForeignKey(Place, on_delete=models.CASCADE, related_name='edits')
+    proposed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='place_edits',
+    )
+    changes = models.JSONField(help_text='Only the fields that differ from the current place')
+    note = models.CharField(max_length=280, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['place', 'proposed_by'], condition=models.Q(status='pending'),
+                name='one_pending_edit_per_user_place',
+            ),
+        ]
