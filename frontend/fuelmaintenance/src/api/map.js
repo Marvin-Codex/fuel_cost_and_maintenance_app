@@ -94,3 +94,18 @@ export const voteReport = (id, value) => request(`/road-reports/${id}/vote/`, { 
 export const resolveReport = (id) => request(`/road-reports/${id}/resolve/`, { method: 'POST' })
 // Staff only (server-enforced).
 export const hideReport = (id) => request(`/road-reports/${id}/hide/`, { method: 'POST' })
+
+// Flags (any signed-in user) and moderation (staff only, server-enforced).
+export const FLAG_REASONS = [
+  { value: 'spam', label: 'Spam or fake' },
+  { value: 'wrong_info', label: 'Wrong information' },
+  { value: 'closed', label: 'Closed or no longer exists' },
+  { value: 'offensive', label: 'Offensive' },
+  { value: 'duplicate', label: 'Duplicate' },
+  { value: 'other', label: 'Other' },
+]
+export const createFlag = ({ targetType, targetId, reason, note }) =>
+  request('/community-flags/', { method: 'POST', body: { target_type: targetType, target_id: targetId, reason, note } })
+export const listFlags = (signal) => request('/community-flags/', { signal })
+export const resolveFlag = (id, action) => request(`/community-flags/${id}/resolve/`, { method: 'POST', body: { action } })
+export const listAuditLog = (signal) => request('/community-audit/', { signal })

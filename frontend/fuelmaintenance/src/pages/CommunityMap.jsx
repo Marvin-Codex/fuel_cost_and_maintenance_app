@@ -4,7 +4,9 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   MapApiError,
+  FLAG_REASONS,
   REPORT_KINDS,
+  createFlag,
   createPlace,
   createReport,
   hideReport,
@@ -144,7 +146,7 @@ function FlyTo({ target }) {
 }
 
 /* ── place details ───────────────────────────────────────────── */
-function PlaceDetails({ place, onClose, onChanged }) {
+function PlaceDetails({ place, signedIn, onClose, onChanged }) {
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -228,6 +230,8 @@ function PlaceDetails({ place, onClose, onChanged }) {
         <a href={`https://www.openstreetmap.org/directions?to=${place.latitude}%2C${place.longitude}`} target="_blank" rel="noopener noreferrer">Directions</a>
       </div>
 
+      {approved && signedIn && <FlagButton targetType="place" targetId={place.id} />}
+
       <h4>Reviews</h4>
       {loading ? <p className="cm-muted">Loading…</p> : reviews.length === 0 ? (
         <p className="cm-muted">Be the first to review this place.</p>
@@ -237,6 +241,7 @@ function PlaceDetails({ place, onClose, onChanged }) {
             <li key={review.id}>
               <div><strong>{review.is_mine ? 'You' : review.author}</strong> <Stars value={review.rating} size={12} /></div>
               {review.text && <p>{review.text}</p>}
+              {signedIn && !review.is_mine && <FlagButton targetType="review" targetId={review.id} label="Report review" />}
               <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</time>
             </li>
           ))}
@@ -259,6 +264,47 @@ function PlaceDetails({ place, onClose, onChanged }) {
       {error && <p className="cm-error" role="alert">{error}</p>}
       {notice && <p className="cm-notice" role="status">{notice}</p>}
     </aside>
+  )
+}
+
+/* ── flagging ────────────────────────────────────────────────── */
+function FlagButton({ targetType, targetId, label = 'Report a problem' }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('wrong_info')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [error, setError] = useState(null)
+
+  async function send(event) {
+    event.preventDefault()
+    setBusy(true); setError(null)
+    try {
+      await createFlag({ targetType, targetId, reason })
+      setMessage('Thanks, a moderator will take a look.')
+      setOpen(false)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (message) return <p className="cm-notice" role="status">{message}</p>
+  return (
+    <div className="cm-flag">
+      {!open ? (
+        <button type="button" className="ghost" onClick={() => setOpen(true)}>{label}</button>
+      ) : (
+        <form className="cm-row" onSubmit={send}>
+          <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="What is wrong?">
+            {FLAG_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+          <button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
+          <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button>
+        </form>
+      )}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </div>
   )
 }
 
@@ -295,6 +341,7 @@ function ReportDetails({ report, isModerator, signedIn, onClose, onChanged }) {
       </header>
       {report.note && <p className="cm-line">{report.note}</p>}
       <p className="cm-muted">{report.confirm_count} confirmed · {report.clear_count} say it is cleared</p>
+      {signedIn && !report.is_mine && <FlagButton targetType="road_report" targetId={report.id} />}
       {isModerator && report.submitted_by && <p className="cm-muted">Reported by {report.submitted_by}</p>}
       {signedIn && !report.is_mine && (
         <div className="cm-row">
@@ -595,7 +642,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
         ) : adding && draft ? (
           <AddPlaceForm categories={categories} point={draft} onCancel={stopAdding} onCreated={handleCreated} />
         ) : selected && !adding ? (
-          <PlaceDetails key={selected.id} place={selected} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />
+          <PlaceDetails key={selected.id} place={selected} signedIn={signedIn} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />
         ) : (
           <aside className="cm-list" aria-label="Places in view">
             <h3>In view <span>{places.length}</span></h3>
