@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Place, Review, RoadReport
+from .models import AuditLog, Category, Flag, Place, Review, RoadReport
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -112,3 +112,51 @@ class RoadReportSerializer(serializers.ModelSerializer):
 
     def validate_note(self, value):
         return value.strip()
+
+
+class FlagCreateSerializer(serializers.Serializer):
+    target_type = serializers.ChoiceField(choices=Flag.TargetType.choices)
+    target_id = serializers.UUIDField()
+    reason = serializers.ChoiceField(choices=Flag.Reason.choices)
+    note = serializers.CharField(max_length=280, required=False, allow_blank=True, default='')
+
+    def validate_note(self, value):
+        return value.strip()
+
+
+class FlagSerializer(serializers.ModelSerializer):
+    """Moderator view of a flag, with enough of the target to decide without opening it."""
+
+    reported_by = serializers.CharField(source='created_by.username', read_only=True)
+    reason_label = serializers.CharField(source='get_reason_display', read_only=True)
+    target = serializers.SerializerMethodField()
+    flag_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Flag
+        fields = ['id', 'target_type', 'target_id', 'reason', 'reason_label', 'note', 'status',
+                  'reported_by', 'target', 'flag_count', 'created_at', 'resolved_at']
+
+    def get_target(self, obj):
+        from . import moderation
+        t = moderation.get_target(obj.target_type, obj.target_id)
+        if t is None:
+            return {'exists': False}
+        out = {'exists': True, 'label': moderation.label_for(t)}
+        if isinstance(t, Place):
+            out.update(status=t.status, description=t.description, address_text=t.address_text)
+        elif isinstance(t, Review):
+            out.update(status=t.status, text=t.text, place_id=str(t.place_id))
+        elif isinstance(t, RoadReport):
+            out.update(status=t.status, note=t.note)
+        return out
+
+    def get_flag_count(self, obj):
+        counts = self.context.get('open_counts') or {}
+        return counts.get((obj.target_type, obj.target_id), 1)
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AuditLog
+        fields = ['id', 'actor_name', 'action', 'target_type', 'target_id', 'target_label', 'detail', 'created_at']

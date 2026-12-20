@@ -15,3 +15,11 @@ class CommunityPermission(BasePermission):
         if getattr(view, 'action', None) in STAFF_ACTIONS:
             return bool(user.is_staff or user.is_superuser)
         return True
+
+
+class IsModerator(BasePermission):
+    """Django staff or superuser. Used for the flag queue and the audit log: nothing public."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and (user.is_staff or user.is_superuser))

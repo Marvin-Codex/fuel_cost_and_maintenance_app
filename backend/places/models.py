@@ -198,3 +198,67 @@ class ReportVote(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['report', 'user'], name='one_vote_per_user_report'),
         ]
+
+
+class Flag(models.Model):
+    """A user's report that some community content is wrong or abusive. One flag per user per item."""
+
+    class TargetType(models.TextChoices):
+        PLACE = 'place', 'Place'
+        REVIEW = 'review', 'Review'
+        ROAD_REPORT = 'road_report', 'Road report'
+
+    class Reason(models.TextChoices):
+        SPAM = 'spam', 'Spam or fake'
+        WRONG = 'wrong_info', 'Wrong information'
+        CLOSED = 'closed', 'Closed or no longer exists'
+        OFFENSIVE = 'offensive', 'Offensive'
+        DUPLICATE = 'duplicate', 'Duplicate'
+        OTHER = 'other', 'Other'
+
+    class Status(models.TextChoices):
+        OPEN = 'open', 'Open'
+        ACTIONED = 'actioned', 'Content hidden'
+        DISMISSED = 'dismissed', 'Dismissed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    target_type = models.CharField(max_length=12, choices=TargetType.choices)
+    target_id = models.UUIDField()
+    reason = models.CharField(max_length=12, choices=Reason.choices)
+    note = models.CharField(max_length=280, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='community_flags',
+    )
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['created_by', 'target_type', 'target_id'], name='one_flag_per_user_target'),
+        ]
+        indexes = [models.Index(fields=['status', 'target_type', 'target_id'], name='flag_queue_idx')]
+
+
+class AuditLog(models.Model):
+    """Append-only record of moderator actions. Never edited or deleted through the API or admin."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    actor_name = models.CharField(max_length=150, blank=True, help_text='Kept even if the account is deleted; "system" for automatic actions')
+    action = models.CharField(max_length=40)
+    target_type = models.CharField(max_length=12)
+    target_id = models.UUIDField()
+    target_label = models.CharField(max_length=200, blank=True)
+    detail = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['target_type', 'target_id'], name='audit_target_idx')]

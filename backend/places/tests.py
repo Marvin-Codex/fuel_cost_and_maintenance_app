@@ -1,4 +1,7 @@
 """Community map (places) API tests."""
+from datetime import timedelta
+
+from django.utils import timezone
 from django.core.cache import cache
 from django.core.management import call_command
 from django.urls import reverse
@@ -7,7 +10,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, Place, Review, RoadReport
+from .models import AuditLog, Category, Flag, Place, Review, RoadReport
 
 KAMPALA = (0.3476, 32.6168)  # Ntinda
 
@@ -376,3 +379,125 @@ class RoadReportTests(PlacesTestBase):
 
     def test_invalid_kind_rejected(self):
         self.assertEqual(self.post_report(self.user, kind='ufo').status_code, 400)
+
+
+class ModerationTests(PlacesTestBase):
+    def setUp(self):
+        super().setUp()
+        self.flag_url = reverse('places:community-flag-list')
+        self.audit_url = reverse('places:community-audit-list')
+        self.place = make_place(self.mechanic, 'Dodgy Garage', created_by=self.other)
+        self.users = [User.objects.create_user(username=f'u{i}', password='pw-123456') for i in range(3)]
+
+    def flag(self, user, target_type='place', target_id=None, reason='spam'):
+        self.client.force_authenticate(user)
+        return self.client.post(self.flag_url, {
+            'target_type': target_type, 'target_id': str(target_id or self.place.pk), 'reason': reason,
+        }, format='json')
+
+    def test_flag_requires_login(self):
+        self.client.force_authenticate(None)
+        res = self.client.post(self.flag_url, {'target_type': 'place', 'target_id': str(self.place.pk), 'reason': 'spam'}, format='json')
+        self.assertEqual(res.status_code, 401)
+
+    def test_flag_created_once_per_user_and_not_on_own_content(self):
+        self.assertEqual(self.flag(self.user).status_code, 201)
+        dup = self.flag(self.user)
+        self.assertEqual(dup.status_code, 400)
+        self.assertEqual(dup.json()['code'], 'already_flagged')
+        self.assertEqual(self.flag(self.other).status_code, 400)  # own place
+
+    def test_cannot_flag_hidden_pending_or_missing_content(self):
+        hidden = make_place(self.mechanic, 'Hidden', status=Place.Status.HIDDEN)
+        pending = make_place(self.mechanic, 'Pending', status=Place.Status.PENDING)
+        for p in (hidden, pending):
+            self.assertEqual(self.flag(self.user, target_id=p.pk).status_code, 404)
+        import uuid
+        self.assertEqual(self.flag(self.user, target_id=uuid.uuid4()).status_code, 404)
+        self.assertEqual(self.flag(self.user, reason='nonsense').status_code, 400)
+
+    def test_queue_and_audit_are_moderator_only(self):
+        self.flag(self.user)
+        for url in (self.flag_url, self.audit_url):
+            self.client.force_authenticate(None)
+            self.assertEqual(self.client.get(url).status_code, 401)
+            self.client.force_authenticate(self.user)
+            self.assertEqual(self.client.get(url).status_code, 403)
+            self.client.force_authenticate(self.staff)
+            self.assertEqual(self.client.get(url).status_code, 200)
+        flag_id = Flag.objects.get().pk
+        self.client.force_authenticate(self.user)
+        res = self.client.post(reverse('places:community-flag-resolve', args=[flag_id]), {'action': 'hide'}, format='json')
+        self.assertEqual(res.status_code, 403)
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.status, Place.Status.APPROVED)
+
+    def test_queue_shows_target_reporter_and_count(self):
+        self.flag(self.user)
+        self.flag(self.users[0], reason='wrong_info')
+        self.client.force_authenticate(self.staff)
+        row = self.client.get(self.flag_url).json()['results'][0]
+        self.assertEqual(row['target']['label'], 'Dodgy Garage')
+        self.assertEqual(row['flag_count'], 2)
+        self.assertIn(row['reported_by'], ('amina', 'u0'))
+
+    def test_hide_resolves_all_flags_hides_target_and_is_audited(self):
+        self.flag(self.user)
+        self.flag(self.users[0])
+        flag_id = Flag.objects.first().pk
+        self.client.force_authenticate(self.staff)
+        res = self.client.post(reverse('places:community-flag-resolve', args=[flag_id]), {'action': 'hide'}, format='json')
+        self.assertEqual(res.json(), {'resolved': 2, 'action': 'hide'})
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.status, Place.Status.HIDDEN)
+        self.assertEqual(Flag.objects.filter(status=Flag.Status.OPEN).count(), 0)
+        actions = list(AuditLog.objects.values_list('action', 'actor_name'))
+        self.assertIn(('place.hide', 'staff'), actions)
+        again = self.client.post(reverse('places:community-flag-resolve', args=[flag_id]), {'action': 'hide'}, format='json')
+        self.assertEqual(again.status_code, 400)
+
+    def test_dismiss_keeps_content(self):
+        self.flag(self.user)
+        self.client.force_authenticate(self.staff)
+        self.client.post(reverse('places:community-flag-resolve', args=[Flag.objects.get().pk]), {'action': 'dismiss'}, format='json')
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.status, Place.Status.APPROVED)
+        self.assertEqual(Flag.objects.get().status, Flag.Status.DISMISSED)
+
+    def test_hiding_a_flagged_review_updates_place_rating(self):
+        review = Review.objects.create(place=self.place, user=self.users[0], rating=1, text='rude')
+        Review.objects.create(place=self.place, user=self.users[1], rating=5)
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.rating_count, 2)
+        self.flag(self.user, 'review', review.pk, 'offensive')
+        self.client.force_authenticate(self.staff)
+        self.client.post(reverse('places:community-flag-resolve', args=[Flag.objects.get().pk]), {'action': 'hide'}, format='json')
+        self.place.refresh_from_db()
+        self.assertEqual((self.place.rating_count, self.place.rating_avg), (1, 5.0))
+
+    def test_road_report_is_auto_hidden_after_three_flags(self):
+        report = RoadReport.objects.create(
+            kind='accident', latitude=0.3, longitude=32.5, created_by=self.other,
+            expires_at=timezone.now() + timedelta(hours=2),
+        )
+        self.flag(self.user, 'road_report', report.pk)
+        self.flag(self.users[0], 'road_report', report.pk)
+        report.refresh_from_db()
+        self.assertEqual(report.status, RoadReport.Status.ACTIVE)
+        self.flag(self.users[1], 'road_report', report.pk)
+        report.refresh_from_db()
+        self.assertEqual(report.status, RoadReport.Status.HIDDEN)
+        self.assertTrue(AuditLog.objects.filter(action='road_report.autohide', actor_name='system').exists())
+
+    def test_staff_actions_on_places_are_audited(self):
+        pending = make_place(self.mechanic, 'New', status=Place.Status.PENDING)
+        self.client.force_authenticate(self.staff)
+        self.client.post(reverse('places:place-approve', args=[pending.pk]))
+        self.client.post(reverse('places:place-hide', args=[pending.pk]))
+        self.assertEqual(
+            list(AuditLog.objects.order_by('created_at').values_list('action', flat=True)),
+            ['place.approve', 'place.hide'],
+        )
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(reverse('places:place-hide', args=[self.place.pk])).status_code, 403)
+        self.assertEqual(AuditLog.objects.count(), 2)

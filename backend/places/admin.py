@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Place, Review, RoadReport
+from .models import AuditLog, Category, Flag, Place, Review, RoadReport
 
 
 @admin.register(Category)
@@ -41,3 +41,27 @@ class RoadReportAdmin(admin.ModelAdmin):
     list_display = ('kind', 'status', 'confirm_count', 'clear_count', 'created_by', 'created_at', 'expires_at')
     list_filter = ('kind', 'status')
     readonly_fields = ('confirm_count', 'clear_count', 'created_at')
+
+
+@admin.register(Flag)
+class FlagAdmin(admin.ModelAdmin):
+    list_display = ('target_type', 'reason', 'status', 'created_by', 'created_at')
+    list_filter = ('status', 'target_type', 'reason')
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    """Read-only on purpose: an audit trail that can be edited is not an audit trail."""
+
+    list_display = ('created_at', 'actor_name', 'action', 'target_type', 'target_label')
+    list_filter = ('action', 'target_type')
+    search_fields = ('actor_name', 'target_label')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

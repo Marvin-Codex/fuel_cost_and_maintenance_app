@@ -3,14 +3,18 @@ from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from .geo import bounding_box, haversine_m
-from .models import Category, Place, Review, ReportVote, RoadReport
-from .permissions import CommunityPermission
-from .serializers import CategorySerializer, PlaceSerializer, ReviewSerializer, RoadReportSerializer
+from . import moderation
+from .models import AuditLog, Category, Flag, Place, Review, ReportVote, RoadReport
+from .permissions import CommunityPermission, IsModerator
+from .serializers import (
+    AuditLogSerializer, CategorySerializer, FlagCreateSerializer, FlagSerializer,
+    PlaceSerializer, ReviewSerializer, RoadReportSerializer,
+)
 
 DEFAULT_RADIUS_M = 5_000
 MAX_RADIUS_M = 50_000
@@ -163,6 +167,7 @@ class PlaceViewSet(
         place = self.get_object()
         place.status = Place.Status.APPROVED
         place.save(update_fields=['status', 'updated_at'])
+        moderation.record(request.user, 'place.approve', 'place', place.pk, place.name)
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'])
@@ -170,6 +175,7 @@ class PlaceViewSet(
         place = self.get_object()
         place.status = Place.Status.HIDDEN
         place.save(update_fields=['status', 'updated_at'])
+        moderation.record(request.user, 'place.hide', 'place', place.pk, place.name)
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
 
     # ---- reviews ---------------------------------------------------------
@@ -318,4 +324,86 @@ class RoadReportViewSet(
         report = self.get_object()
         report.status = RoadReport.Status.HIDDEN
         report.save(update_fields=['status'])
+        moderation.record(request.user, 'road_report.hide', 'road_report', report.pk, report.get_kind_display())
         return Response(RoadReportSerializer(report, context=self._context([report])).data)
+
+
+class FlagViewSet(ScopedThrottleMixin, mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
+    """Anyone signed in can flag; only moderators can see or resolve flags."""
+
+    serializer_class = FlagSerializer
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_permissions(self):
+        if self.action == 'create':
+            return [IsAuthenticated()]
+        return [IsModerator()]
+
+    def get_queryset(self):
+        qs = Flag.objects.select_related('created_by')
+        if self.action == 'resolve':
+            return qs  # handled flags answer 400 "already handled", not 404
+        wanted = self.request.query_params.get('status', Flag.Status.OPEN)
+        return qs if wanted == 'all' else qs.filter(status=wanted)
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset()
+        target_type = request.query_params.get('target_type')
+        if target_type:
+            qs = qs.filter(target_type=target_type)
+        page = self.paginate_queryset(qs)
+        counts = {
+            (row['target_type'], row['target_id']): row['n']
+            for row in Flag.objects.filter(status=Flag.Status.OPEN)
+            .values('target_type', 'target_id').annotate(n=models.Count('id'))
+        }
+        ctx = {**self.get_serializer_context(), 'open_counts': counts}
+        return self.get_paginated_response(FlagSerializer(page, many=True, context=ctx).data)
+
+    def create(self, request, *args, **kwargs):
+        ser = FlagCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        target = moderation.get_target(data['target_type'], data['target_id'])
+        # Anything the caller could not see publicly is reported as not found, so flagging
+        # cannot be used to probe for hidden or pending content.
+        if target is None or not moderation.is_visible_to_public(target):
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if moderation.author_id(target) == request.user.pk:
+            raise ValidationError({'detail': 'You cannot flag your own content.'})
+        flag, created = Flag.objects.get_or_create(
+            created_by=request.user, target_type=data['target_type'], target_id=data['target_id'],
+            defaults={'reason': data['reason'], 'note': data['note']},
+        )
+        if not created:
+            raise ValidationError({'detail': 'You already flagged this.', 'code': 'already_flagged'})
+        moderation.maybe_autohide(data['target_type'], data['target_id'])
+        return Response({'id': str(flag.pk), 'status': 'received'}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def resolve(self, request, pk=None):
+        """Body: {"action": "hide" | "dismiss"}. Applies to every open flag on the same item."""
+        flag = self.get_object()
+        choice = request.data.get('action')
+        if choice not in ('hide', 'dismiss'):
+            raise ValidationError({'action': 'Must be "hide" or "dismiss".'})
+        if flag.status != Flag.Status.OPEN:
+            raise ValidationError({'detail': 'This flag was already handled.'})
+        n = moderation.resolve_flags(request.user, flag.target_type, flag.target_id, hide=choice == 'hide')
+        return Response({'resolved': n, 'action': choice})
+
+
+class AuditLogViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Read-only trail of moderator actions. Moderators only."""
+
+    serializer_class = AuditLogSerializer
+    permission_classes = [IsModerator]
+
+    def get_queryset(self):
+        qs = AuditLog.objects.all()
+        p = self.request.query_params
+        if p.get('target_type'):
+            qs = qs.filter(target_type=p['target_type'])
+        if p.get('target_id'):
+            qs = qs.filter(target_id=p['target_id'])
+        return qs
