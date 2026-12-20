@@ -238,7 +238,10 @@ class MapApi {
       );
     }
     throw MapApiException(
-      _firstMessage(decoded) ?? 'Something went wrong. Please try again.',
+      _firstMessage(decoded) ??
+          (res.statusCode >= 500
+              ? 'The server hit a problem (HTTP ${res.statusCode}) loading $path. Please try again, and tell an admin if it keeps happening.'
+              : 'Something went wrong (HTTP ${res.statusCode}). Please try again.'),
       status: res.statusCode,
     );
   }

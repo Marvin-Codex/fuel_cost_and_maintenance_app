@@ -52,7 +52,18 @@ async function request(path, { method = 'GET', body, signal, params } = {}) {
     if (response.status === 403) {
       throw new MapApiError(firstMessage(data) || 'You are not allowed to do this.', { status: 403, code: data?.code })
     }
-    throw new MapApiError(firstMessage(data) || 'Something went wrong. Please try again.', { status: response.status, code: data?.code })
+    const message = firstMessage(data)
+    if (!message) {
+      // The server gave us nothing readable (typically an HTML 500 page). Say what failed so a
+      // developer can act on it; the details also go to the console.
+      console.error(`[map] ${method} ${path} -> HTTP ${response.status}`, data)
+    }
+    throw new MapApiError(
+      message || (response.status >= 500
+        ? `The server hit a problem (HTTP ${response.status}) loading ${path}. Please try again, and tell an admin if it keeps happening.`
+        : `Something went wrong (HTTP ${response.status}). Please try again.`),
+      { status: response.status, code: data?.code },
+    )
   }
   return data
 }
