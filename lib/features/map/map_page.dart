@@ -47,6 +47,8 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
 
   List<MapCategory> _categories = const [];
   final Set<String> _selectedSlugs = {};
+  List<Specialization> _specializations = const [];
+  final Set<String> _selectedSpecs = {};
   String _query = '';
   List<MapPlace> _places = const [];
   bool _loading = false;
@@ -78,13 +80,21 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     super.dispose();
   }
 
-  String get _filterKey => '${(_selectedSlugs.toList()..sort()).join(',')}|$_query';
+  String get _filterKey =>
+      '${(_selectedSlugs.toList()..sort()).join(',')}|${(_selectedSpecs.toList()..sort()).join(',')}|$_query';
 
   Future<void> _loadCategories() async {
     try {
       final categories = await _map.categories();
       if (!mounted) return;
       setState(() => _categories = categories);
+      // Specialties are a nice-to-have filter: a failure here must not block the map.
+      try {
+        final specs = await _map.specializations();
+        if (mounted) setState(() => _specializations = specs);
+      } on MapApiException {
+        // ignore
+      }
     } on MapApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
@@ -133,6 +143,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
           radiusM: _radiusM,
           categories: _selectedSlugs.toList(),
           query: _query,
+          specializations: _selectedSpecs.toList(),
         ),
         _map.reportsNearby(
           lat: center.latitude,
@@ -167,6 +178,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
   void _toggleCategory(String slug) {
     setState(() {
       if (!_selectedSlugs.remove(slug)) _selectedSlugs.add(slug);
+      if (!_selectedSlugs.contains('mechanic')) _selectedSpecs.clear();
     });
     _scheduleFetch(force: true);
   }
@@ -304,6 +316,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
         api: _map,
         place: place,
         signedIn: widget.signedIn,
+        specializations: _specializations,
       ),
     );
     if (!mounted) return;
@@ -432,6 +445,29 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
             },
           ),
         ),
+        if (_selectedSlugs.contains('mechanic') && _specializations.isNotEmpty)
+          SizedBox(
+            height: 44,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              itemCount: _specializations.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final sp = _specializations[i];
+                return FilterChip(
+                  label: Text(sp.name),
+                  selected: _selectedSpecs.contains(sp.slug),
+                  onSelected: (on) {
+                    setState(() {
+                      on ? _selectedSpecs.add(sp.slug) : _selectedSpecs.remove(sp.slug);
+                    });
+                    _scheduleFetch(force: true);
+                  },
+                );
+              },
+            ),
+          ),
         if (_error != null)
           Container(
             width: double.infinity,
@@ -703,11 +739,13 @@ class _PlaceSheet extends StatefulWidget {
     required this.api,
     required this.place,
     required this.signedIn,
+    this.specializations = const [],
   });
 
   final MapApi api;
   final MapPlace place;
   final bool signedIn;
+  final List<Specialization> specializations;
 
   @override
   State<_PlaceSheet> createState() => _PlaceSheetState();
@@ -875,6 +913,23 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                 const SizedBox(height: 6),
                 Text(place.description),
               ],
+              if (place.specializations.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final slug in place.specializations)
+                      Chip(
+                        label: Text(widget.specializations
+                            .firstWhere((s) => s.slug == slug,
+                                orElse: () => Specialization(slug, slug))
+                            .name),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ],
               if (place.phone.isNotEmpty || place.whatsapp.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Wrap(
@@ -895,8 +950,23 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                   ],
                 ),
               ],
-              if (widget.signedIn && place.isApproved)
+              if (place.categorySlug == 'fuel_station' && place.isApproved) ...[
+                const SizedBox(height: 12),
+                _FuelPrices(
+                  api: widget.api,
+                  place: place,
+                  signedIn: widget.signedIn,
+                  onReported: () => _changed = true,
+                ),
+              ],
+              if (widget.signedIn && place.isApproved) ...[
+                TextButton.icon(
+                  onPressed: () => _suggestEdit(context),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Suggest an edit'),
+                ),
                 _FlagButton(api: widget.api, targetType: 'place', targetId: place.id),
+              ],
               const SizedBox(height: 16),
               Text('Reviews', style: textTheme.titleMedium),
               const SizedBox(height: 6),
@@ -994,6 +1064,25 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         ),
       ),
     );
+  }
+
+  Future<void> _suggestEdit(BuildContext context) async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => _SuggestEditSheet(
+        api: widget.api,
+        place: widget.place,
+        specializations: widget.specializations,
+      ),
+    );
+    if (sent == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thanks! A moderator will review your suggestion.')),
+      );
+    }
   }
 
   Future<void> _copy(BuildContext context, String value, String label) async {
@@ -1486,6 +1575,285 @@ class _FlagButtonState extends State<_FlagButton> {
         if (_error != null)
           Text(_error!, style: TextStyle(color: scheme.error)),
       ],
+    );
+  }
+}
+
+
+/* ── fuel prices ───────────────────────────────────────────── */
+
+String _ago(DateTime? t) {
+  if (t == null) return '';
+  final hours = DateTime.now().difference(t).inHours;
+  if (hours < 1) return 'just now';
+  return hours < 24 ? '$hours h ago' : '${(hours / 24).round()} d ago';
+}
+
+String _ugx(int value) {
+  final digits = value.toString();
+  final out = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return out.toString();
+}
+
+class _FuelPrices extends StatefulWidget {
+  const _FuelPrices({
+    required this.api,
+    required this.place,
+    required this.signedIn,
+    required this.onReported,
+  });
+
+  final MapApi api;
+  final MapPlace place;
+  final bool signedIn;
+  final VoidCallback onReported;
+
+  @override
+  State<_FuelPrices> createState() => _FuelPricesState();
+}
+
+class _FuelPricesState extends State<_FuelPrices> {
+  final _price = TextEditingController();
+  String _fuel = 'petrol';
+  bool _open = false;
+  bool _busy = false;
+  String? _error;
+  String? _notice;
+
+  @override
+  void dispose() {
+    _price.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final value = int.tryParse(_price.text.trim());
+    if (value == null) {
+      setState(() => _error = 'Enter the price as a whole number.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.reportFuelPrice(widget.place.id, _fuel, value);
+      if (!mounted) return;
+      widget.onReported();
+      setState(() {
+        _open = false;
+        _notice = 'Thanks for the update! It will show once the list refreshes.';
+        _price.clear();
+      });
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final prices = widget.place.fuelPrices;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Fuel prices', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        if (prices.isEmpty)
+          Text('No recent prices. Be the first to report one.',
+              style: TextStyle(color: scheme.onSurfaceVariant))
+        else
+          for (final p in prices)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('${p.label}  ·  UGX ${_ugx(p.priceUgx)} / L',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  Text('${p.reports} report${p.reports > 1 ? 's' : ''} · ${_ago(p.updatedAt)}',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+        if (widget.signedIn && !_open)
+          TextButton(
+            onPressed: () => setState(() {
+              _open = true;
+              _notice = null;
+            }),
+            child: const Text("Report today's price"),
+          ),
+        if (_open)
+          Row(
+            children: [
+              DropdownButton<String>(
+                value: _fuel,
+                items: [
+                  for (final (value, label) in fuelTypes)
+                    DropdownMenuItem(value: value, child: Text(label)),
+                ],
+                onChanged: _busy ? null : (v) => setState(() => _fuel = v ?? _fuel),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _price,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    hintText: 'UGX per litre',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : _send,
+                child: Text(_busy ? '…' : 'Send'),
+              ),
+            ],
+          ),
+        if (_notice != null)
+          Text(_notice!, style: TextStyle(color: scheme.primary)),
+        if (_error != null) Text(_error!, style: TextStyle(color: scheme.error)),
+      ],
+    );
+  }
+}
+
+/* ── suggest an edit ───────────────────────────────────────── */
+
+class _SuggestEditSheet extends StatefulWidget {
+  const _SuggestEditSheet({
+    required this.api,
+    required this.place,
+    required this.specializations,
+  });
+
+  final MapApi api;
+  final MapPlace place;
+  final List<Specialization> specializations;
+
+  @override
+  State<_SuggestEditSheet> createState() => _SuggestEditSheetState();
+}
+
+class _SuggestEditSheetState extends State<_SuggestEditSheet> {
+  late final _name = TextEditingController(text: widget.place.name);
+  late final _phone = TextEditingController(text: widget.place.phone);
+  late final _whatsapp = TextEditingController(text: widget.place.whatsapp);
+  late final _address = TextEditingController(text: widget.place.addressText);
+  late final _description = TextEditingController(text: widget.place.description);
+  final _note = TextEditingController();
+  late final Set<String> _specs = {...widget.place.specializations};
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _phone, _whatsapp, _address, _description, _note]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final p = widget.place;
+    // Send only what changed, so moderators see a clean diff.
+    final changes = <String, dynamic>{};
+    void diff(String key, TextEditingController c, String old) {
+      if (c.text.trim() != old) changes[key] = c.text.trim();
+    }
+
+    diff('name', _name, p.name);
+    diff('phone', _phone, p.phone);
+    diff('whatsapp', _whatsapp, p.whatsapp);
+    diff('address_text', _address, p.addressText);
+    diff('description', _description, p.description);
+    if (!(_specs.length == p.specializations.length &&
+        _specs.containsAll(p.specializations))) {
+      changes['specializations'] = _specs.toList()..sort();
+    }
+    if (changes.isEmpty) {
+      setState(() => _error = 'Change something first.');
+      return;
+    }
+    if (_note.text.trim().isNotEmpty) changes['note'] = _note.text.trim();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.api.proposeEdit(p.id, changes);
+      if (mounted) Navigator.pop(context, true);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Suggest an edit', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            TextField(controller: _name, maxLength: 150, decoration: const InputDecoration(labelText: 'Name')),
+            TextField(controller: _phone, maxLength: 30, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
+            TextField(controller: _whatsapp, maxLength: 30, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp')),
+            TextField(controller: _address, maxLength: 255, decoration: const InputDecoration(labelText: 'Address or landmark')),
+            TextField(controller: _description, maxLength: 2000, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
+            if (widget.place.categorySlug == 'mechanic' && widget.specializations.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Specialties', style: Theme.of(context).textTheme.titleSmall),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final sp in widget.specializations)
+                    FilterChip(
+                      label: Text(sp.name),
+                      selected: _specs.contains(sp.slug),
+                      onSelected: (on) => setState(() {
+                        on ? _specs.add(sp.slug) : _specs.remove(sp.slug);
+                      }),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextField(controller: _note, maxLength: 280, decoration: const InputDecoration(labelText: 'Why? (optional)')),
+            if (_error != null) Text(_error!, style: TextStyle(color: scheme.error)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton(
+                  onPressed: _saving ? null : _send,
+                  child: Text(_saving ? 'Sending…' : 'Send suggestion'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _saving ? null : () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

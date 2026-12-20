@@ -41,6 +41,7 @@ class MapApi {
     required double radiusM,
     List<String> categories = const [],
     String query = '',
+    List<String> specializations = const [],
     int limit = 100,
   }) async {
     final data = await _call('GET', '/api/v1/places/', query: {
@@ -50,9 +51,25 @@ class MapApi {
       'limit': limit.toString(),
       if (categories.isNotEmpty) 'category': categories.join(','),
       if (query.isNotEmpty) 'q': query,
+      if (specializations.isNotEmpty) 'specialization': specializations.join(','),
     });
     return _results(data);
   }
+
+  Future<List<Specialization>> specializations() async {
+    final data = await _call('GET', '/api/v1/place-specializations/');
+    return (data as List)
+        .whereType<Map<String, dynamic>>()
+        .map(Specialization.fromJson)
+        .toList();
+  }
+
+  Future<void> reportFuelPrice(String placeId, String fuelType, int priceUgx) =>
+      _call('POST', '/api/v1/places/$placeId/fuel-prices/',
+          body: {'fuel_type': fuelType, 'price_ugx': priceUgx});
+
+  Future<void> proposeEdit(String placeId, Map<String, dynamic> changes) =>
+      _call('POST', '/api/v1/places/$placeId/edits/', body: changes);
 
   Future<MapPlace> createPlace(Map<String, dynamic> body) async {
     final data = await _call('POST', '/api/v1/places/', body: body);
@@ -126,6 +143,20 @@ class MapApi {
       });
 
   // ---- staff only (server-enforced) ----
+  Future<List<ModEdit>> pendingEdits() async {
+    final data = await _call('GET', '/api/v1/place-edits/');
+    return ((data as Map<String, dynamic>)['results'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(ModEdit.fromJson)
+        .toList();
+  }
+
+  Future<void> acceptEdit(String id) =>
+      _call('POST', '/api/v1/place-edits/$id/accept/');
+
+  Future<void> rejectEdit(String id) =>
+      _call('POST', '/api/v1/place-edits/$id/reject/');
+
   Future<List<ModFlag>> openFlags() async {
     final data = await _call('GET', '/api/v1/community-flags/');
     return ((data as Map<String, dynamic>)['results'] as List)

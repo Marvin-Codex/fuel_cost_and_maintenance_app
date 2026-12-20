@@ -73,8 +73,12 @@ class MapPlace {
     required this.myReview,
     required this.submittedBy,
     required this.createdAt,
+    this.specializations = const [],
+    this.fuelPrices = const [],
   });
 
+  final List<String> specializations;
+  final List<FuelPriceInfo> fuelPrices;
   final String id;
   final String categorySlug;
   final String categoryName;
@@ -126,6 +130,13 @@ class MapPlace {
           : null,
       submittedBy: json['submitted_by'] as String?,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+      specializations: ((json['specializations'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      fuelPrices: ((json['fuel_prices'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(FuelPriceInfo.fromJson)
+          .toList(),
     );
   }
 }
@@ -300,5 +311,73 @@ class AuditEntry {
         action: (json['action'] ?? '').toString(),
         targetLabel: (json['target_label'] ?? '').toString(),
         createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
+      );
+}
+
+class Specialization {
+  const Specialization(this.slug, this.name);
+  final String slug;
+  final String name;
+
+  factory Specialization.fromJson(Map<String, dynamic> json) =>
+      Specialization(json['slug'].toString(), (json['name'] ?? '').toString());
+}
+
+const fuelTypes = <(String, String)>[
+  ('petrol', 'Petrol'),
+  ('diesel', 'Diesel'),
+  ('kerosene', 'Kerosene'),
+];
+
+class FuelPriceInfo {
+  const FuelPriceInfo({
+    required this.fuelType,
+    required this.priceUgx,
+    required this.reports,
+    required this.updatedAt,
+  });
+
+  final String fuelType;
+  final int priceUgx;
+  final int reports;
+  final DateTime? updatedAt;
+
+  String get label => fuelTypes
+      .firstWhere((t) => t.$1 == fuelType, orElse: () => (fuelType, fuelType))
+      .$2;
+
+  factory FuelPriceInfo.fromJson(Map<String, dynamic> json) => FuelPriceInfo(
+        fuelType: (json['fuel_type'] ?? '').toString(),
+        priceUgx: (json['price_ugx'] as num?)?.toInt() ?? 0,
+        reports: (json['reports'] as num?)?.toInt() ?? 1,
+        updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()),
+      );
+}
+
+/// A user's suggested change to a place, as moderators see it.
+class ModEdit {
+  const ModEdit({
+    required this.id,
+    required this.placeName,
+    required this.proposedBy,
+    required this.note,
+    required this.changes,
+    required this.current,
+  });
+
+  final String id;
+  final String placeName;
+  final String proposedBy;
+  final String note;
+  final Map<String, dynamic> changes;
+  final Map<String, dynamic> current;
+
+  factory ModEdit.fromJson(Map<String, dynamic> json) => ModEdit(
+        id: json['id'].toString(),
+        placeName: (json['place_name'] ?? '').toString(),
+        proposedBy: (json['proposed_by_name'] ?? '').toString(),
+        note: (json['note'] ?? '').toString(),
+        changes: (json['changes'] as Map?)?.cast<String, dynamic>() ?? const {},
+        current: (json['current'] as Map?)?.cast<String, dynamic>() ?? const {},
       );
 }

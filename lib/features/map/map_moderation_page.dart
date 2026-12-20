@@ -38,8 +38,9 @@ class _MapModerationPageState extends State<MapModerationPage> {
             showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: 0, label: Text('Places')),
-              ButtonSegment(value: 1, label: Text('Flags')),
-              ButtonSegment(value: 2, label: Text('Activity')),
+              ButtonSegment(value: 1, label: Text('Edits')),
+              ButtonSegment(value: 2, label: Text('Flags')),
+              ButtonSegment(value: 3, label: Text('Activity')),
             ],
             selected: {_tab},
             onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -48,7 +49,8 @@ class _MapModerationPageState extends State<MapModerationPage> {
         Expanded(
           child: switch (_tab) {
             0 => _PlacesQueue(key: const ValueKey('places'), api: widget.api),
-            1 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
+            1 => _EditsQueue(key: const ValueKey('edits'), api: widget.api),
+            2 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
             _ => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
           },
         ),
@@ -377,6 +379,8 @@ class _FlagsQueueState extends State<_FlagsQueue> {
 }
 
 const _actionLabels = {
+  'place.edit_accept': 'Accepted place edit',
+  'place.edit_reject': 'Rejected place edit',
   'place.approve': 'Approved place',
   'place.hide': 'Hid place',
   'review.hide': 'Hid review',
@@ -460,6 +464,173 @@ class _ActivityLogState extends State<_ActivityLog> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(_actionLabels[e.action] ?? e.action),
                 subtitle: Text('${e.targetLabel} · by ${e.actorName} · ${_when(e.createdAt)}'),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+
+const _fieldLabels = {
+  'name': 'Name',
+  'description': 'Description',
+  'address_text': 'Address',
+  'phone': 'Phone',
+  'whatsapp': 'WhatsApp',
+  'email': 'Email',
+  'hours': 'Hours',
+  'specializations': 'Specialties',
+  'latitude': 'Latitude',
+  'longitude': 'Longitude',
+};
+
+String _show(Object? v) {
+  if (v == null || v == '') return '(empty)';
+  if (v is List) return v.isEmpty ? '(none)' : v.join(', ');
+  return v.toString();
+}
+
+class _EditsQueue extends StatefulWidget {
+  const _EditsQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_EditsQueue> createState() => _EditsQueueState();
+}
+
+class _EditsQueueState extends State<_EditsQueue> {
+  late final MapApi _map = MapApi(widget.api);
+  List<ModEdit> _items = const [];
+  bool _loading = true;
+  String? _error;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await _map.pendingEdits();
+      if (mounted) setState(() => _items = items);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(ModEdit edit, {required bool accept}) async {
+    setState(() {
+      _busyId = edit.id;
+      _error = null;
+    });
+    try {
+      if (accept) {
+        await _map.acceptEdit(edit.id);
+      } else {
+        await _map.rejectEdit(edit.id);
+      }
+      if (mounted) setState(() => _items = _items.where((e) => e.id != edit.id).toList());
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Suggested edits', style: textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(_error!, style: TextStyle(color: scheme.error)),
+            ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty && _error == null)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text('No pending suggestions.',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              ),
+            )
+          else
+            for (final edit in _items)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(edit.placeName, style: textTheme.titleMedium),
+                      Text('suggested by ${edit.proposedBy}', style: textTheme.bodySmall),
+                      if (edit.note.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text('"${edit.note}"'),
+                      ],
+                      const SizedBox(height: 8),
+                      for (final key in edit.changes.keys)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_fieldLabels[key] ?? key,
+                                  style: textTheme.labelLarge),
+                              Text(
+                                _show(edit.current[key]),
+                                style: TextStyle(
+                                  decoration: TextDecoration.lineThrough,
+                                  color: scheme.error,
+                                ),
+                              ),
+                              Text(
+                                _show(edit.changes[key]),
+                                style: const TextStyle(color: Color(0xFF15803D)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          FilledButton(
+                            onPressed: _busyId == edit.id ? null : () => _decide(edit, accept: true),
+                            child: const Text('Accept'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busyId == edit.id ? null : () => _decide(edit, accept: false),
+                            style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
         ],
       ),
