@@ -88,3 +88,17 @@
   .cm-queue li { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { .cm-notice { animation: none; } }
+
+/* fuel prices, specialties, edit diff */
+.cm-prices ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.cm-prices li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
+.cm-prices li small { grid-column: 1 / -1; color: var(--cm-muted, #64748b); }
+.cm-specs-line { margin: 4px 0; color: var(--cm-muted, #64748b); }
+.cm-specs { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; display: grid; gap: 4px; }
+.cm-specs label { display: flex; gap: 6px; align-items: center; }
+.cm-spec-filter { margin-top: -4px; }
+.cm-diff { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 0.9em; }
+.cm-diff th { text-align: left; padding: 4px 8px 4px 0; white-space: nowrap; vertical-align: top; }
+.cm-diff td { padding: 4px 8px; vertical-align: top; word-break: break-word; }
+.cm-diff .old { background: rgba(220, 38, 38, 0.1); text-decoration: line-through; }
+.cm-diff .new { background: rgba(22, 163, 74, 0.12); }

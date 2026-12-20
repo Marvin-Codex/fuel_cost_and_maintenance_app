@@ -5,17 +5,21 @@ import 'leaflet/dist/leaflet.css'
 import {
   MapApiError,
   FLAG_REASONS,
+  FUEL_TYPES,
   REPORT_KINDS,
   createFlag,
   createPlace,
   createReport,
   hideReport,
   nearbyReports,
+  proposeEdit,
+  reportFuelPrice,
   resolveReport,
   voteReport,
   deleteReview,
   listCategories,
   listReviews,
+  listSpecializations,
   nearbyPlaces,
   saveReview,
 } from '../api/map'
@@ -146,7 +150,7 @@ function FlyTo({ target }) {
 }
 
 /* ── place details ───────────────────────────────────────────── */
-function PlaceDetails({ place, signedIn, onClose, onChanged }) {
+function PlaceDetails({ place, signedIn, specializations, onClose, onChanged }) {
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -224,12 +228,17 @@ function PlaceDetails({ place, signedIn, onClose, onChanged }) {
 
       {place.address_text && <p className="cm-line">{place.address_text}</p>}
       {place.description && <p className="cm-line">{place.description}</p>}
+      {place.specializations.length > 0 && (
+        <p className="cm-specs-line">{place.specializations.map((slug) => specializations.find((x) => x.slug === slug)?.name ?? slug).join(' · ')}</p>
+      )}
       <div className="cm-actions">
         {digits(place.phone) && <a href={`tel:+${digits(place.phone)}`}>Call</a>}
         {digits(place.whatsapp) && <a href={`https://wa.me/${digits(place.whatsapp)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
         <a href={`https://www.openstreetmap.org/directions?to=${place.latitude}%2C${place.longitude}`} target="_blank" rel="noopener noreferrer">Directions</a>
       </div>
 
+      {place.category === 'fuel_station' && approved && <FuelPrices place={place} signedIn={signedIn} onChanged={onChanged} />}
+      {approved && signedIn && <SuggestEdit place={place} specializations={specializations} />}
       {approved && signedIn && <FlagButton targetType="place" targetId={place.id} />}
 
       <h4>Reviews</h4>
@@ -264,6 +273,134 @@ function PlaceDetails({ place, signedIn, onClose, onChanged }) {
       {error && <p className="cm-error" role="alert">{error}</p>}
       {notice && <p className="cm-notice" role="status">{notice}</p>}
     </aside>
+  )
+}
+
+/* ── fuel prices ─────────────────────────────────────────────── */
+function ageLabel(iso) {
+  const hours = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 3600000))
+  if (hours < 1) return 'just now'
+  return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`
+}
+
+function FuelPrices({ place, signedIn, onChanged }) {
+  const [open, setOpen] = useState(false)
+  const [fuelType, setFuelType] = useState('petrol')
+  const [price, setPrice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [notice, setNotice] = useState(null)
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true); setError(null)
+    try {
+      await reportFuelPrice(place.id, { fuelType, priceUgx: Number(price) })
+      setNotice('Thanks for the update!'); setOpen(false); setPrice('')
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="cm-prices" aria-label="Fuel prices">
+      <h4>Fuel prices</h4>
+      {place.fuel_prices.length === 0 ? <p className="cm-muted">No recent prices. Be the first to report one.</p> : (
+        <ul>
+          {place.fuel_prices.map((p) => (
+            <li key={p.fuel_type}>
+              <strong>{FUEL_TYPES.find((f) => f.value === p.fuel_type)?.label ?? p.fuel_type}</strong>
+              <span>UGX {p.price_ugx.toLocaleString('en-UG')} / L</span>
+              <small>{p.reports} report{p.reports > 1 ? 's' : ''} · {ageLabel(p.updated_at)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {signedIn && !open && <button type="button" className="ghost" onClick={() => { setOpen(true); setNotice(null) }}>Report today&apos;s price</button>}
+      {open && (
+        <form className="cm-row" onSubmit={submit}>
+          <select value={fuelType} onChange={(e) => setFuelType(e.target.value)} aria-label="Fuel type">
+            {FUEL_TYPES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+          </select>
+          <input type="number" inputMode="numeric" min="500" max="20000" step="10" required value={price} onChange={(e) => setPrice(e.target.value)} placeholder="UGX per litre" aria-label="Price in UGX per litre" />
+          <button type="submit" disabled={busy || !price}>{busy ? 'Sending…' : 'Send'}</button>
+          <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button>
+        </form>
+      )}
+      {notice && <p className="cm-notice" role="status">{notice}</p>}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+/* ── suggest an edit ─────────────────────────────────────────── */
+function SuggestEdit({ place, specializations }) {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [done, setDone] = useState(false)
+
+  function start() {
+    setForm({
+      name: place.name, description: place.description, address_text: place.address_text,
+      phone: place.phone, whatsapp: place.whatsapp, specializations: place.specializations, note: '',
+    })
+    setOpen(true)
+  }
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const toggleSpec = (slug) => setForm((f) => ({
+    ...f, specializations: f.specializations.includes(slug) ? f.specializations.filter((x) => x !== slug) : [...f.specializations, slug],
+  }))
+
+  async function submit(event) {
+    event.preventDefault()
+    // Send only what changed so moderators see a clean diff.
+    const payload = {}
+    for (const key of ['name', 'description', 'address_text', 'phone', 'whatsapp']) {
+      if ((form[key] ?? '').trim() !== (place[key] ?? '')) payload[key] = form[key].trim()
+    }
+    if ([...form.specializations].sort().join() !== [...place.specializations].sort().join()) payload.specializations = form.specializations
+    if (Object.keys(payload).length === 0) { setError('Change something first.'); return }
+    if (form.note.trim()) payload.note = form.note.trim()
+    setBusy(true); setError(null)
+    try {
+      await proposeEdit(place.id, payload)
+      setDone(true); setOpen(false)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done) return <p className="cm-notice" role="status">Thanks! A moderator will review your suggestion.</p>
+  if (!open) return <div className="cm-flag"><button type="button" className="ghost" onClick={start}>Suggest an edit</button></div>
+  return (
+    <form className="cm-form" onSubmit={submit} aria-label="Suggest an edit">
+      <h4>Suggest an edit</h4>
+      <label>Name<input value={form.name} onChange={set('name')} maxLength={150} required /></label>
+      <label>Phone<input value={form.phone} onChange={set('phone')} maxLength={30} /></label>
+      <label>WhatsApp<input value={form.whatsapp} onChange={set('whatsapp')} maxLength={30} /></label>
+      <label>Address / landmark<input value={form.address_text} onChange={set('address_text')} maxLength={255} /></label>
+      <label>Description<textarea value={form.description} onChange={set('description')} maxLength={2000} rows={2} /></label>
+      {place.category === 'mechanic' && (
+        <fieldset className="cm-specs"><legend>Specialties</legend>
+          {specializations.map((sp) => (
+            <label key={sp.slug}><input type="checkbox" checked={form.specializations.includes(sp.slug)} onChange={() => toggleSpec(sp.slug)} /> {sp.name}</label>
+          ))}
+        </fieldset>
+      )}
+      <label>Why? (optional)<input value={form.note} onChange={set('note')} maxLength={280} /></label>
+      <div className="cm-row">
+        <button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send suggestion'}</button>
+        <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </form>
   )
 }
 
@@ -461,6 +598,8 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
   const [reportDraft, setReportDraft] = useState(null)
   const [selectedReportId, setSelectedReportId] = useState(null)
   const [categories, setCategories] = useState([])
+  const [specializations, setSpecializations] = useState([])
+  const [selectedSpecs, setSelectedSpecs] = useState([])
   const [selectedSlugs, setSelectedSlugs] = useState([])
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -486,17 +625,24 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
   }, [])
 
   useEffect(() => {
+    const controller = new AbortController()
+    listSpecializations(controller.signal).then(setSpecializations).catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 400)
     return () => clearTimeout(t)
   }, [query])
 
   const categoryKey = selectedSlugs.join(',')
+  const specKey = selectedSpecs.join(',')
 
   // Fetch what is in view. Debounced, cancellable, skipped when the view barely moved, and
   // paused after a 429 so a busy map can never hammer the API.
   useEffect(() => {
     if (!viewport) return undefined
-    const key = `${categoryKey}|${debouncedQuery}|${reloadKey}`
+    const key = `${categoryKey}|${specKey}|${debouncedQuery}|${reloadKey}`
     const last = lastFetch.current
     if (last && last.key === key) {
       const moved = L.latLng(last.lat, last.lng).distanceTo([viewport.lat, viewport.lng])
@@ -510,7 +656,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
       try {
         const [data, reportData] = await Promise.all([
           nearbyPlaces(
-            { ...viewport, category: categoryKey || undefined, q: debouncedQuery || undefined },
+            { ...viewport, category: categoryKey || undefined, specialization: specKey || undefined, q: debouncedQuery || undefined },
             controller.signal,
           ),
           nearbyReports(viewport, controller.signal),
@@ -532,7 +678,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
       }
     }, Math.max(500, wait))
     return () => { clearTimeout(timer); controller.abort() }
-  }, [viewport, categoryKey, debouncedQuery, reloadKey, pausedUntil])
+  }, [viewport, categoryKey, specKey, debouncedQuery, reloadKey, pausedUntil])
 
   const selectedReport = useMemo(() => reports.find((r) => r.id === selectedReportId) ?? null, [reports, selectedReportId])
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId])
@@ -600,6 +746,15 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
         </div>
       </div>
 
+      {selectedSlugs.includes('mechanic') && specializations.length > 0 && (
+        <div className="cm-chips cm-spec-filter" role="group" aria-label="Filter by specialty">
+          {specializations.map((sp) => (
+            <button key={sp.slug} type="button" aria-pressed={selectedSpecs.includes(sp.slug)} className={selectedSpecs.includes(sp.slug) ? 'on' : ''}
+              onClick={() => setSelectedSpecs((cur) => (cur.includes(sp.slug) ? cur.filter((x) => x !== sp.slug) : [...cur, sp.slug]))}>{sp.name}</button>
+          ))}
+        </div>
+      )}
+
       {error && <p className="cm-error" role="alert">{error}</p>}
       {flash && <p className="cm-notice" role="status" onAnimationEnd={() => setFlash(null)}>{flash}</p>}
       {reporting && !reportDraft && <p className="cm-notice" role="status">Tap the map where the problem is.</p>}
@@ -642,7 +797,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
         ) : adding && draft ? (
           <AddPlaceForm categories={categories} point={draft} onCancel={stopAdding} onCreated={handleCreated} />
         ) : selected && !adding ? (
-          <PlaceDetails key={selected.id} place={selected} signedIn={signedIn} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />
+          <PlaceDetails key={selected.id} place={selected} signedIn={signedIn} specializations={specializations} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />
         ) : (
           <aside className="cm-list" aria-label="Places in view">
             <h3>In view <span>{places.length}</span></h3>

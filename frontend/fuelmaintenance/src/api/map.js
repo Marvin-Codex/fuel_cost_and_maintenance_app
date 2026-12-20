@@ -59,8 +59,8 @@ async function request(path, { method = 'GET', body, signal, params } = {}) {
 
 export const listCategories = (signal) => request('/place-categories/', { signal })
 
-export const nearbyPlaces = ({ lat, lng, radius, category, q, limit = 100 }, signal) =>
-  request('/places/', { params: { lat, lng, radius: Math.round(radius), category, q, limit }, signal })
+export const nearbyPlaces = ({ lat, lng, radius, category, q, specialization, limit = 100 }, signal) =>
+  request('/places/', { params: { lat, lng, radius: Math.round(radius), category, q, specialization, limit }, signal })
 
 export const myPlaces = (signal) => request('/places/', { params: { mine: 'true' }, signal })
 export const getPlace = (id, signal) => request(`/places/${id}/`, { signal })
@@ -109,3 +109,18 @@ export const createFlag = ({ targetType, targetId, reason, note }) =>
 export const listFlags = (signal) => request('/community-flags/', { signal })
 export const resolveFlag = (id, action) => request(`/community-flags/${id}/resolve/`, { method: 'POST', body: { action } })
 export const listAuditLog = (signal) => request('/community-audit/', { signal })
+
+// Specializations, fuel prices, edit proposals.
+export const FUEL_TYPES = [
+  { value: 'petrol', label: 'Petrol' },
+  { value: 'diesel', label: 'Diesel' },
+  { value: 'kerosene', label: 'Kerosene' },
+]
+export const listSpecializations = (signal) => request('/place-specializations/', { signal })
+export const reportFuelPrice = (id, { fuelType, priceUgx }) =>
+  request(`/places/${id}/fuel-prices/`, { method: 'POST', body: { fuel_type: fuelType, price_ugx: priceUgx } })
+export const proposeEdit = (id, payload) => request(`/places/${id}/edits/`, { method: 'POST', body: payload })
+// Staff only (server-enforced).
+export const listPlaceEdits = (signal) => request('/place-edits/', { signal })
+export const acceptPlaceEdit = (id) => request(`/place-edits/${id}/accept/`, { method: 'POST' })
+export const rejectPlaceEdit = (id) => request(`/place-edits/${id}/reject/`, { method: 'POST' })
