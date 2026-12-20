@@ -29,6 +29,9 @@ const DEFAULT_CENTER = [0.3476, 32.5825] // Kampala
 const DEFAULT_ZOOM = 13
 const MIN_RADIUS_M = 500
 const MAX_RADIUS_M = 50000
+// Fetch a bit more than what is on screen, so small pans never reveal places that were not loaded.
+const FETCH_PADDING = 1.5
+const FETCH_LIMIT = 200
 const SAFE_COLOR = /^#[0-9a-fA-F]{3,8}$/
 
 /* ── helpers ─────────────────────────────────────────────────── */
@@ -75,6 +78,13 @@ function timeLeft(iso) {
   return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`
 }
 
+const meIcon = L.divIcon({
+  className: 'cm-pin',
+  html: '<span class="cm-me" aria-hidden="true"></span>',
+  iconSize: [22, 22],
+  iconAnchor: [11, 11],
+})
+
 const draftIcon = L.divIcon({
   className: 'cm-pin',
   html: '<span class="cm-draft-dot"></span>',
@@ -84,7 +94,7 @@ const draftIcon = L.divIcon({
 
 function formatDistance(m) {
   if (m === null || m === undefined) return ''
-  return m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`
+  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`
 }
 
 function digits(value) {
@@ -134,8 +144,13 @@ function ViewportWatcher({ onViewport, onPick, picking }) {
   })
   function report() {
     const c = map.getCenter()
-    const radius = c.distanceTo(map.getBounds().getNorthEast())
-    onViewport({ lat: c.lat, lng: c.lng, radius: Math.min(MAX_RADIUS_M, Math.max(MIN_RADIUS_M, radius)) })
+    const b = map.getBounds()
+    const radius = c.distanceTo(b.getNorthEast())
+    onViewport({
+      lat: c.lat, lng: c.lng,
+      radius: Math.min(MAX_RADIUS_M, Math.max(MIN_RADIUS_M, radius)),
+      bounds: { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
+    })
   }
   useEffect(() => { report() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return null
@@ -144,7 +159,9 @@ function ViewportWatcher({ onViewport, onPick, picking }) {
 function FlyTo({ target }) {
   const map = useMap()
   useEffect(() => {
-    if (target) map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 15), { duration: 0.6 })
+    if (!target) return
+    if (target.instant) map.setView([target.lat, target.lng], target.zoom ?? 15, { animate: false })
+    else map.flyTo([target.lat, target.lng], Math.max(map.getZoom(), 15), { duration: 0.6 })
   }, [target, map])
   return null
 }
@@ -605,6 +622,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [viewport, setViewport] = useState(null)
   const [places, setPlaces] = useState([])
+  const [truncated, setTruncated] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [pausedUntil, setPausedUntil] = useState(0)
@@ -613,6 +631,10 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
   const [draft, setDraft] = useState(null)
   const [flash, setFlash] = useState(null)
   const [flyTarget, setFlyTarget] = useState(null)
+  const [userPos, setUserPos] = useState(null)
+  // Hold the first fetch until we know where the user is (or that we cannot find out), so the
+  // map does not load Kampala first and then jump.
+  const [locating, setLocating] = useState(true)
   const lastFetch = useRef(null)
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -638,35 +660,59 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
   const categoryKey = selectedSlugs.join(',')
   const specKey = selectedSpecs.join(',')
 
+  useEffect(() => {
+    if (!navigator.geolocation) { setLocating(false); return undefined }
+    let cancelled = false
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (cancelled) return
+        const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+        setUserPos(here)
+        setFlyTarget({ ...here, zoom: 15, instant: true, at: Date.now() })
+        setLocating(false)
+      },
+      () => {
+        if (cancelled) return
+        setFlash('Showing Kampala. Allow location access to open the map on where you are.')
+        setLocating(false)
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+    )
+    return () => { cancelled = true }
+  }, [])
+
   // Fetch what is in view. Debounced, cancellable, skipped when the view barely moved, and
   // paused after a 429 so a busy map can never hammer the API.
   useEffect(() => {
-    if (!viewport) return undefined
+    if (!viewport || locating) return undefined
     const key = `${categoryKey}|${specKey}|${debouncedQuery}|${reloadKey}`
     const last = lastFetch.current
     if (last && last.key === key) {
+      // Skip only when the new view is still entirely inside what was already fetched.
       const moved = L.latLng(last.lat, last.lng).distanceTo([viewport.lat, viewport.lng])
-      const ratio = viewport.radius / last.radius
-      if (moved < last.radius * 0.25 && ratio > 0.7 && ratio < 1.4) return undefined
+      if (moved + viewport.radius <= last.fetchRadius) return undefined
     }
     const wait = Math.max(0, pausedUntil - Date.now())
     const controller = new AbortController()
+    const fetchRadius = Math.min(MAX_RADIUS_M, viewport.radius * FETCH_PADDING)
+    const area = { lat: viewport.lat, lng: viewport.lng, radius: fetchRadius }
     const timer = setTimeout(async () => {
       setLoading(true)
       try {
         const [data, reportData] = await Promise.all([
           nearbyPlaces(
-            { ...viewport, category: categoryKey || undefined, specialization: specKey || undefined, q: debouncedQuery || undefined },
+            { ...area, limit: FETCH_LIMIT, category: categoryKey || undefined, specialization: specKey || undefined, q: debouncedQuery || undefined },
             controller.signal,
           ),
           // Road reports are secondary: if they fail the places must still load. Aborts and
           // rate limits still propagate so the normal cancel / back-off handling applies.
-          nearbyReports(viewport, controller.signal).catch((err) => {
+          nearbyReports(area, controller.signal).catch((err) => {
             if (err.name === 'AbortError' || err.status === 429) throw err
             return { results: [] }
           }),
         ])
-        lastFetch.current = { ...viewport, key }
+        lastFetch.current = { lat: viewport.lat, lng: viewport.lng, radius: viewport.radius, fetchRadius, key }
+        setTruncated(data.results.length >= FETCH_LIMIT)
         setPlaces(data.results)
         setReports(reportData?.results ?? [])
         setError(null)
@@ -683,9 +729,21 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
       }
     }, Math.max(500, wait))
     return () => { clearTimeout(timer); controller.abort() }
-  }, [viewport, categoryKey, specKey, debouncedQuery, reloadKey, pausedUntil])
+  }, [viewport, locating, categoryKey, specKey, debouncedQuery, reloadKey, pausedUntil])
 
   const selectedReport = useMemo(() => reports.find((r) => r.id === selectedReportId) ?? null, [reports, selectedReportId])
+  // "In view" is exactly what is inside the map frame right now, nearest first (to the user when
+  // their position is known, otherwise to the middle of the map).
+  const inView = useMemo(() => {
+    if (!viewport?.bounds) return places
+    const { south, west, north, east } = viewport.bounds
+    const from = userPos ?? viewport
+    const origin = L.latLng(from.lat, from.lng)
+    return places
+      .filter((p) => p.latitude >= south && p.latitude <= north && p.longitude >= west && p.longitude <= east)
+      .map((p) => ({ place: p, meters: origin.distanceTo([p.latitude, p.longitude]) }))
+      .sort((a, b) => a.meters - b.meters)
+  }, [places, viewport, userPos])
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId])
 
   function toggleCategory(slug) {
@@ -695,7 +753,11 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
   function locateMe() {
     if (!navigator.geolocation) { setError('Location is not available on this device.'); return }
     navigator.geolocation.getCurrentPosition(
-      (pos) => setFlyTarget({ lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() }),
+      (pos) => {
+        const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+        setUserPos(here)
+        setFlyTarget({ ...here, at: Date.now() })
+      },
       () => setError('Could not get your location. Check the browser permission.'),
       { enableHighAccuracy: true, timeout: 10000 },
     )
@@ -771,6 +833,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
             <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="/osm-tiles/{z}/{x}/{y}.png" />
             <ViewportWatcher onViewport={setViewport} picking={adding || reporting} onPick={(lat, lng) => (reporting ? setReportDraft({ lat, lng }) : setDraft({ lat, lng }))} />
             <FlyTo target={flyTarget} />
+            {userPos && <Marker position={[userPos.lat, userPos.lng]} icon={meIcon} zIndexOffset={1000} interactive={false} title="You are here" />}
             {places.map((place) => (
               <Marker
                 key={place.id}
@@ -805,12 +868,13 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
           <PlaceDetails key={selected.id} place={selected} signedIn={signedIn} specializations={specializations} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />
         ) : (
           <aside className="cm-list" aria-label="Places in view">
-            <h3>In view <span>{places.length}</span></h3>
-            {places.length === 0 ? (
+            <h3>In view <span>{inView.length}</span></h3>
+            {truncated && <p className="cm-muted">Showing the nearest {FETCH_LIMIT}. Zoom in to see the rest.</p>}
+            {inView.length === 0 ? (
               <p className="cm-muted">{loading ? 'Loading…' : 'No places here yet. Zoom out, change the filters, or add one.'}</p>
             ) : (
               <ul>
-                {places.map((place) => (
+                {inView.map(({ place, meters }) => (
                   <li key={place.id}>
                     <button type="button" onClick={() => { setSelectedId(place.id); setFlyTarget({ lat: place.latitude, lng: place.longitude, at: Date.now() }) }}>
                       <span className="cm-dot" style={{ background: safeColor(place.category_color) }} aria-hidden="true" />
@@ -820,7 +884,7 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
                       </span>
                       <span className="cm-li-side">
                         <Stars value={place.rating_avg} size={11} />
-                        <small>{formatDistance(place.distance_m)}</small>
+                        <small>{formatDistance(meters)}</small>
                       </span>
                     </button>
                   </li>

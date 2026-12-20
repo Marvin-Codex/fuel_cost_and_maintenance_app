@@ -13,6 +13,8 @@ import 'map_models.dart';
 const LatLng _kampala = LatLng(0.3476, 32.5825);
 const double _minRadiusM = 500;
 const double _maxRadiusM = 50000;
+const double _fetchPadding = 1.5;
+const int _fetchLimit = 200;
 
 String formatDistance(int? meters) {
   if (meters == null) return '';
@@ -57,6 +59,14 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
 
   LatLng? _center;
   double _radiusM = 5000;
+  LatLngBounds? _bounds;
+
+  /// Where the user is, once known: drawn as the blue pin and used to sort "In view".
+  LatLng? _user;
+
+  /// True until the first location attempt finishes, so the first fetch happens where the
+  /// user is instead of loading Kampala and then jumping.
+  bool _initialLocating = true;
   _FetchMark? _lastFetch;
   Timer? _debounce;
   DateTime? _pausedUntil;
@@ -108,6 +118,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
         .toDouble();
     _center = center;
     _radiusM = radius;
+    _bounds = camera.visibleBounds;
     _scheduleFetch();
   }
 
@@ -126,13 +137,15 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
 
   Future<void> _fetch({bool force = false}) async {
     final center = _center;
-    if (center == null || !mounted) return;
+    if (center == null || !mounted || _initialLocating) return;
     final key = _filterKey;
     final last = _lastFetch;
+    // Fetch more than what is on screen, so small pans never reveal places that were not loaded.
+    final fetchRadius = (_radiusM * _fetchPadding).clamp(_minRadiusM, _maxRadiusM).toDouble();
     if (!force && last != null && last.key == key) {
+      // Skip only when the new view is still entirely inside what was already fetched.
       final moved = const Distance().as(LengthUnit.Meter, last.center, center);
-      final ratio = _radiusM / last.radiusM;
-      if (moved < last.radiusM * 0.25 && ratio > 0.7 && ratio < 1.4) return;
+      if (moved + _radiusM <= last.fetchRadiusM) return;
     }
     setState(() => _loading = true);
     try {
@@ -140,7 +153,8 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
         _map.nearby(
           lat: center.latitude,
           lng: center.longitude,
-          radiusM: _radiusM,
+          radiusM: fetchRadius,
+          limit: _fetchLimit,
           categories: _selectedSlugs.toList(),
           query: _query,
           specializations: _selectedSpecs.toList(),
@@ -151,7 +165,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
             .reportsNearby(
               lat: center.latitude,
               lng: center.longitude,
-              radiusM: _radiusM,
+              radiusM: fetchRadius,
             )
             .catchError((Object e) {
           if (e is MapApiException && e.isRateLimited) throw e;
@@ -161,7 +175,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
       final places = results[0] as List<MapPlace>;
       final reports = results[1] as List<RoadReport>;
       if (!mounted) return;
-      _lastFetch = _FetchMark(center, _radiusM, key);
+      _lastFetch = _FetchMark(center, fetchRadius, key);
       setState(() {
         _places = places;
         _reports = reports;
@@ -195,28 +209,58 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     _scheduleFetch(force: true);
   }
 
+  Future<LatLng> _currentPosition() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw Exception('Turn on location services and try again.');
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      throw Exception('Location permission is required to centre the map on you.');
+    }
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 15),
+      ),
+    );
+    return LatLng(position.latitude, position.longitude);
+  }
+
+  /// Runs once when the map is ready: open on the user's position with a pin, or stay on
+  /// Kampala (with a hint) when location is unavailable.
+  Future<void> _locateOnOpen() async {
+    try {
+      final here = await _currentPosition();
+      if (!mounted) return;
+      setState(() => _user = here);
+      _mapController.move(here, 15);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Showing Kampala. Allow location access to open the map where you are.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _initialLocating = false;
+        _reportViewport(_mapController.camera);
+        _scheduleFetch(force: true);
+      }
+    }
+  }
+
   Future<void> _locateMe() async {
     setState(() => _locating = true);
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception('Turn on location services and try again.');
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw Exception('Location permission is required to centre the map on you.');
-      }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
+      final here = await _currentPosition();
       if (!mounted) return;
-      _mapController.move(LatLng(position.latitude, position.longitude), 15);
+      setState(() => _user = here);
+      _mapController.move(here, 15);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -225,6 +269,27 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     } finally {
       if (mounted) setState(() => _locating = false);
     }
+  }
+
+  /// Exactly what is inside the map frame right now, nearest first: to the user when their
+  /// position is known, otherwise to the middle of the map.
+  List<({MapPlace place, double meters})> get _inView {
+    final bounds = _bounds;
+    final origin = _user ?? _center;
+    final visible = bounds == null
+        ? _places
+        : _places.where((p) => bounds.contains(p.point)).toList();
+    final rows = [
+      for (final p in visible)
+        (
+          place: p,
+          meters: origin == null
+              ? (p.distanceM ?? 0).toDouble()
+              : const Distance().as(LengthUnit.Meter, origin, p.point),
+        ),
+    ];
+    rows.sort((a, b) => a.meters.compareTo(b.meters));
+    return rows;
   }
 
   void _startAdding() {
@@ -332,6 +397,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
   }
 
   void _openList() {
+    final rows = _inView; // a snapshot of what is on screen when the list is opened
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -350,12 +416,12 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
-                  'In view (${_places.length})',
+                  'In view (${rows.length})',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               Expanded(
-                child: _places.isEmpty
+                child: rows.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
@@ -368,10 +434,10 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                       )
                     : ListView.separated(
                         controller: controller,
-                        itemCount: _places.length,
+                        itemCount: rows.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, i) {
-                          final place = _places[i];
+                          final place = rows[i].place;
                           return ListTile(
                             leading: CircleAvatar(
                               backgroundColor: place.color,
@@ -387,7 +453,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 _Stars(value: place.ratingAvg, size: 14),
-                                Text(formatDistance(place.distanceM),
+                                Text(formatDistance(rows[i].meters.round()),
                                     style: Theme.of(context).textTheme.bodySmall),
                               ],
                             ),
@@ -496,7 +562,10 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                   initialZoom: 13,
                   minZoom: 3,
                   maxZoom: 19,
-                  onMapReady: () => _reportViewport(_mapController.camera),
+                  onMapReady: () {
+                    _reportViewport(_mapController.camera);
+                    _locateOnOpen();
+                  },
                   onPositionChanged: (camera, _) => _reportViewport(camera),
                   onTap: (_, point) => _onMapTap(point),
                 ),
@@ -507,6 +576,31 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                   ),
                   MarkerLayer(
                     markers: [
+                      if (_user != null)
+                        Marker(
+                          point: _user!,
+                          width: 26,
+                          height: 26,
+                          child: IgnorePointer(
+                            child: Semantics(
+                              label: 'You are here',
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2563EB),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 3),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x662563EB),
+                                      blurRadius: 10,
+                                      spreadRadius: 4,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       for (final place in _places)
                         Marker(
                           point: place.point,
@@ -605,7 +699,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                 child: FilledButton.tonalIcon(
                   onPressed: _openList,
                   icon: const Icon(Icons.list_rounded),
-                  label: Text('${_places.length} in view'),
+                  label: Text('${_inView.length} in view'),
                 ),
               ),
               Positioned(
@@ -652,9 +746,9 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
 }
 
 class _FetchMark {
-  const _FetchMark(this.center, this.radiusM, this.key);
+  const _FetchMark(this.center, this.fetchRadiusM, this.key);
   final LatLng center;
-  final double radiusM;
+  final double fetchRadiusM;
   final String key;
 }
 

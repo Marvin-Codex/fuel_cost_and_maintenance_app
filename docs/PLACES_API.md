@@ -7,7 +7,7 @@ writes need a JWT; curation needs `is_staff`/`is_superuser`. Base: `/api/v1/`.
 |---|---|---|
 | `GET place-categories/` | anyone | unpaginated list |
 | `GET places/` | anyone | paginated, name order. Filters: `category=slug[,slug]`, `q=`, `mine=true` (login) |
-| `GET places/?lat=&lng=&radius=&limit=` | anyone | nearby: radius metres (default 5000, max 50000), limit (default 50, max 100). Sorted by `distance_m`. Same `{count,next,previous,results}` envelope, never more pages |
+| `GET places/?lat=&lng=&radius=&limit=` | anyone | nearby: radius metres (default 5000, max 50000), limit (default 50, max 200). Sorted by `distance_m`. Same `{count,next,previous,results}` envelope, never more pages |
 | `GET places/{id}/` | anyone | approved only; creator also sees own pending; staff sees all |
 | `POST places/` | login | user -> `pending`; staff -> `approved` + `verified`. 400 `duplicate_place` if same name+category within 100 m |
 | `PATCH places/{id}/`, `DELETE` | staff | |
