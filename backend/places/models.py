@@ -105,3 +105,96 @@ class Review(models.Model):
 
     def __str__(self):
         return f'{self.rating}★ {self.place_id}'
+
+
+class RoadReport(models.Model):
+    """A short-lived, crowd-sourced road condition (accident, police, flood...).
+
+    Reports go live immediately because they are only useful while fresh; moderation is after the
+    fact (staff can hide). They expire on their own: confirmations extend the life, 'cleared'
+    votes end it early.
+    """
+
+    class Kind(models.TextChoices):
+        ACCIDENT = 'accident', 'Accident'
+        POLICE = 'police', 'Police checkpoint'
+        ROADBLOCK = 'roadblock', 'Road closed'
+        TRAFFIC = 'traffic', 'Heavy traffic'
+        POTHOLE = 'pothole', 'Pothole / bad road'
+        FLOOD = 'flood', 'Flooding'
+        BREAKDOWN = 'breakdown', 'Broken-down vehicle'
+        HAZARD = 'hazard', 'Other hazard'
+
+    class Status(models.TextChoices):
+        ACTIVE = 'active', 'Active'
+        RESOLVED = 'resolved', 'Cleared'
+        HIDDEN = 'hidden', 'Hidden by moderator'
+
+    # Hours a fresh report stays visible. Potholes outlive accidents.
+    TTL_HOURS = {
+        'accident': 3, 'police': 2, 'roadblock': 6, 'traffic': 1,
+        'pothole': 24 * 14, 'flood': 12, 'breakdown': 2, 'hazard': 6,
+    }
+    CLEAR_THRESHOLD = 3   # net 'cleared' votes that end a report early
+    MAX_LIFE_FACTOR = 3   # confirmations can stretch life to at most 3x the base TTL
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    note = models.CharField(max_length=280, blank=True)
+    latitude = models.FloatField(validators=[MinValueValidator(-90), MaxValueValidator(90)])
+    longitude = models.FloatField(validators=[MinValueValidator(-180), MaxValueValidator(180)])
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='road_reports',
+    )
+    confirm_count = models.PositiveIntegerField(default=0)
+    clear_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', 'expires_at', 'latitude', 'longitude'], name='report_live_geo_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.kind} @ {self.latitude:.4f},{self.longitude:.4f}'
+
+    @classmethod
+    def ttl_for(cls, kind):
+        from datetime import timedelta
+        return timedelta(hours=cls.TTL_HOURS.get(kind, 6))
+
+    def recount_votes(self):
+        """Recompute counters from votes, extend life on confirms, end early on clears."""
+        from django.utils import timezone
+        agg = self.votes.aggregate(
+            c=models.Count('id', filter=models.Q(value=ReportVote.Value.CONFIRM)),
+            x=models.Count('id', filter=models.Q(value=ReportVote.Value.CLEAR)),
+        )
+        self.confirm_count, self.clear_count = agg['c'], agg['x']
+        base = self.ttl_for(self.kind)
+        # The author counts as the first confirmation, so extra confirms = confirm_count.
+        extended = self.created_at + base + (base / 2) * self.confirm_count
+        self.expires_at = min(extended, self.created_at + base * self.MAX_LIFE_FACTOR)
+        if self.status == self.Status.ACTIVE and (self.clear_count - self.confirm_count) >= self.CLEAR_THRESHOLD:
+            self.status = self.Status.RESOLVED
+        self.save(update_fields=['confirm_count', 'clear_count', 'expires_at', 'status'])
+
+
+class ReportVote(models.Model):
+    class Value(models.TextChoices):
+        CONFIRM = 'confirm', 'Still there'
+        CLEAR = 'clear', 'Cleared'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.ForeignKey(RoadReport, on_delete=models.CASCADE, related_name='votes')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='report_votes')
+    value = models.CharField(max_length=8, choices=Value.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['report', 'user'], name='one_vote_per_user_report'),
+        ]

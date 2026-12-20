@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Category, Place, Review
+from .models import Category, Place, Review, RoadReport
 
 
 @admin.register(Category)
@@ -34,3 +34,10 @@ class ReviewAdmin(admin.ModelAdmin):
     list_display = ('place', 'user', 'rating', 'status', 'created_at')
     list_filter = ('status', 'rating')
     search_fields = ('place__name', 'user__username', 'text')
+
+
+@admin.register(RoadReport)
+class RoadReportAdmin(admin.ModelAdmin):
+    list_display = ('kind', 'status', 'confirm_count', 'clear_count', 'created_by', 'created_at', 'expires_at')
+    list_filter = ('kind', 'status')
+    readonly_fields = ('confirm_count', 'clear_count', 'created_at')

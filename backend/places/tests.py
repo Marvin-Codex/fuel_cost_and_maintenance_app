@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Category, Place, Review
+from .models import Category, Place, Review, RoadReport
 
 KAMPALA = (0.3476, 32.6168)  # Ntinda
 
@@ -273,3 +273,106 @@ class StaffOnlyLeakTests(PlacesTestBase):
             self.assertIn(call().status_code, (403, 404))
         p.refresh_from_db()
         self.assertEqual(p.status, Place.Status.PENDING)
+
+
+class RoadReportTests(PlacesTestBase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('places:road-report-list')
+        self.third = User.objects.create_user(username='cara', password='pw-123456')
+        self.fourth = User.objects.create_user(username='dan', password='pw-123456')
+
+    def near(self, **extra):
+        return {'lat': KAMPALA[0], 'lng': KAMPALA[1], 'radius': 5000, **extra}
+
+    def post_report(self, user=None, kind='accident', lat=KAMPALA[0], lng=KAMPALA[1]):
+        if user:
+            self.client.force_authenticate(user)
+        return self.client.post(self.url, {'kind': kind, 'latitude': lat, 'longitude': lng, 'note': ' crash '}, format='json')
+
+    def vote(self, report_id, user, value):
+        self.client.force_authenticate(user)
+        return self.client.post(reverse('places:road-report-vote', args=[report_id]), {'value': value}, format='json')
+
+    def test_anonymous_reads_but_cannot_write(self):
+        self.assertEqual(self.client.get(self.url, self.near()).status_code, 200)
+        self.assertIn(self.post_report().status_code, (401, 403))
+
+    def test_list_requires_location(self):
+        self.assertEqual(self.client.get(self.url).status_code, 400)
+
+    def test_create_sets_expiry_and_is_listed_nearby_only(self):
+        res = self.post_report(self.user)
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()['note'], 'crash')
+        self.assertTrue(res.json()['is_mine'])
+        self.post_report(self.other, kind='police', lat=0.9)  # far away
+        self.client.force_authenticate(None)
+        kinds = [r['kind'] for r in self.client.get(self.url, self.near()).json()['results']]
+        self.assertEqual(kinds, ['accident'])
+
+    def test_duplicate_nearby_same_kind_is_rejected_with_existing_id(self):
+        first = self.post_report(self.user).json()
+        res = self.post_report(self.other)
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()['existing_id'], first['id'])
+        self.assertEqual(self.post_report(self.other, kind='police').status_code, 201)
+
+    def test_expired_reports_disappear(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        rid = self.post_report(self.user).json()['id']
+        RoadReport.objects.filter(pk=rid).update(expires_at=timezone.now() - timedelta(minutes=1))
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url, self.near()).json()['count'], 0)
+
+    def test_confirmations_extend_life_but_are_capped(self):
+        rid = self.post_report(self.user).json()['id']
+        before = RoadReport.objects.get(pk=rid).expires_at
+        self.vote(rid, self.other, 'confirm')
+        mid = RoadReport.objects.get(pk=rid).expires_at
+        self.assertGreater(mid, before)
+        for u in (self.third, self.fourth, self.staff):
+            self.vote(rid, u, 'confirm')
+        r = RoadReport.objects.get(pk=rid)
+        self.assertLessEqual(r.expires_at, r.created_at + RoadReport.ttl_for('accident') * 3)
+
+    def test_vote_is_one_per_user_changeable_and_not_for_author(self):
+        rid = self.post_report(self.user).json()['id']
+        self.assertEqual(self.vote(rid, self.user, 'confirm').status_code, 400)
+        self.assertEqual(self.vote(rid, self.other, 'bogus').status_code, 400)
+        self.vote(rid, self.other, 'confirm')
+        res = self.vote(rid, self.other, 'clear')
+        self.assertEqual((res.json()['confirm_count'], res.json()['clear_count']), (0, 1))
+        self.assertEqual(res.json()['my_vote'], 'clear')
+
+    def test_enough_clear_votes_resolve_it(self):
+        rid = self.post_report(self.user).json()['id']
+        for u in (self.other, self.third, self.fourth):
+            self.vote(rid, u, 'clear')
+        self.assertEqual(RoadReport.objects.get(pk=rid).status, RoadReport.Status.RESOLVED)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url, self.near()).json()['count'], 0)
+
+    def test_only_author_or_staff_can_resolve(self):
+        rid = self.post_report(self.user).json()['id']
+        url = reverse('places:road-report-resolve', args=[rid])
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(url).status_code, 200)
+
+    def test_hide_is_staff_only_and_submitter_is_private(self):
+        rid = self.post_report(self.user).json()['id']
+        url = reverse('places:road-report-hide', args=[rid])
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(self.url, self.near()).json()['results'][0]['submitted_by'], None)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.get(self.url, self.near()).json()['results'][0]['submitted_by'], 'amina')
+        self.assertEqual(self.client.post(url).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.url, self.near()).json()['count'], 0)
+
+    def test_invalid_kind_rejected(self):
+        self.assertEqual(self.post_report(self.user, kind='ufo').status_code, 400)

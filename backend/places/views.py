@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -7,9 +8,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from .geo import bounding_box, haversine_m
-from .models import Category, Place, Review
+from .models import Category, Place, Review, ReportVote, RoadReport
 from .permissions import CommunityPermission
-from .serializers import CategorySerializer, PlaceSerializer, ReviewSerializer
+from .serializers import CategorySerializer, PlaceSerializer, ReviewSerializer, RoadReportSerializer
 
 DEFAULT_RADIUS_M = 5_000
 MAX_RADIUS_M = 50_000
@@ -198,3 +199,123 @@ class PlaceViewSet(
         )
         out = ReviewSerializer(review, context=self.get_serializer_context()).data
         return Response(out, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+REPORT_DUPLICATE_RADIUS_M = 150
+REPORT_MAX_RADIUS_M = 25_000
+
+
+class RoadReportViewSet(
+    ScopedThrottleMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Live road conditions. Public read, signed-in write, staff may hide."""
+
+    serializer_class = RoadReportSerializer
+    permission_classes = [CommunityPermission]
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def _is_staff(self):
+        u = self.request.user
+        return bool(u.is_authenticated and (u.is_staff or u.is_superuser))
+
+    def get_queryset(self):
+        qs = RoadReport.objects.select_related('created_by')
+        if self.action in ('hide',) and self._is_staff():
+            return qs
+        return qs.filter(status=RoadReport.Status.ACTIVE, expires_at__gt=timezone.now())
+
+    def _context(self, reports):
+        ctx = self.get_serializer_context()
+        user = self.request.user
+        if user.is_authenticated and reports:
+            ctx['my_votes'] = {
+                v.report_id: v.value
+                for v in ReportVote.objects.filter(user=user, report__in=[r.pk for r in reports])
+            }
+        return ctx
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset()
+        params = request.query_params
+        kinds = [k for k in params.get('kind', '').split(',') if k]
+        if kinds:
+            qs = qs.filter(kind__in=kinds)
+        if 'lat' not in params and 'lng' not in params:
+            raise ValidationError({'lat': 'lat, lng and radius are required.'})
+        lat = _float_param(params, 'lat', -90, 90)
+        lng = _float_param(params, 'lng', -180, 180)
+        radius = _float_param(params, 'radius', 1, REPORT_MAX_RADIUS_M) if 'radius' in params else DEFAULT_RADIUS_M
+        limit = int(_float_param(params, 'limit', 1, MAX_LIMIT)) if 'limit' in params else DEFAULT_LIMIT
+        min_lat, max_lat, min_lng, max_lng = bounding_box(lat, lng, radius)
+        found = []
+        for r in qs.filter(latitude__gte=min_lat, latitude__lte=max_lat,
+                           longitude__gte=min_lng, longitude__lte=max_lng):
+            d = haversine_m(lat, lng, r.latitude, r.longitude)
+            if d <= radius:
+                r.distance_m = d
+                found.append(r)
+        found.sort(key=lambda r: r.distance_m)
+        found = found[:limit]
+        return Response({
+            'count': len(found), 'next': None, 'previous': None,
+            'results': RoadReportSerializer(found, many=True, context=self._context(found)).data,
+        })
+
+    def retrieve(self, request, *args, **kwargs):
+        report = self.get_object()
+        return Response(RoadReportSerializer(report, context=self._context([report])).data)
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        lat, lng = data['latitude'], data['longitude']
+        min_lat, max_lat, min_lng, max_lng = bounding_box(lat, lng, REPORT_DUPLICATE_RADIUS_M)
+        live = RoadReport.objects.filter(
+            kind=data['kind'], status=RoadReport.Status.ACTIVE, expires_at__gt=timezone.now(),
+            latitude__gte=min_lat, latitude__lte=max_lat,
+            longitude__gte=min_lng, longitude__lte=max_lng,
+        )
+        for existing in live:
+            if haversine_m(lat, lng, existing.latitude, existing.longitude) <= REPORT_DUPLICATE_RADIUS_M:
+                raise ValidationError({
+                    'detail': 'This was already reported here. Confirm the existing report instead.',
+                    'code': 'duplicate_report',
+                    'existing_id': str(existing.pk),
+                })
+        now = timezone.now()
+        serializer.save(created_by=self.request.user, expires_at=now + RoadReport.ttl_for(data['kind']))
+
+    @action(detail=True, methods=['post'])
+    def vote(self, request, pk=None):
+        """Body: {"value": "confirm" | "clear"}. One vote per user, changeable."""
+        report = self.get_object()
+        value = request.data.get('value')
+        if value not in ReportVote.Value.values:
+            raise ValidationError({'value': 'Must be "confirm" or "clear".'})
+        if report.created_by_id == request.user.pk:
+            raise ValidationError({'detail': 'You cannot vote on your own report. Use resolve instead.'})
+        ReportVote.objects.update_or_create(report=report, user=request.user, defaults={'value': value})
+        report.recount_votes()
+        report.refresh_from_db()
+        return Response(RoadReportSerializer(report, context=self._context([report])).data)
+
+    @action(detail=True, methods=['post'])
+    def resolve(self, request, pk=None):
+        """The author (or staff) can mark their own report as cleared."""
+        report = self.get_object()
+        if not (report.created_by_id == request.user.pk or self._is_staff()):
+            return Response({'detail': 'Only the author or a moderator can do that.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        report.status = RoadReport.Status.RESOLVED
+        report.save(update_fields=['status'])
+        return Response(RoadReportSerializer(report, context=self._context([report])).data)
+
+    @action(detail=True, methods=['post'])
+    def hide(self, request, pk=None):
+        report = self.get_object()
+        report.status = RoadReport.Status.HIDDEN
+        report.save(update_fields=['status'])
+        return Response(RoadReportSerializer(report, context=self._context([report])).data)

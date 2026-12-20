@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Place, Review
+from .models import Category, Place, Review, RoadReport
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -72,3 +72,43 @@ class ReviewSerializer(serializers.ModelSerializer):
     def get_is_mine(self, obj):
         request = self.context.get('request')
         return bool(request and request.user.is_authenticated and obj.user_id == request.user.pk)
+
+
+class RoadReportSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source='get_kind_display', read_only=True)
+    distance_m = serializers.SerializerMethodField()
+    my_vote = serializers.SerializerMethodField()
+    is_mine = serializers.SerializerMethodField()
+    submitted_by = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RoadReport
+        fields = [
+            'id', 'kind', 'kind_label', 'note', 'latitude', 'longitude', 'status',
+            'confirm_count', 'clear_count', 'distance_m', 'my_vote', 'is_mine', 'submitted_by',
+            'created_at', 'expires_at',
+        ]
+        read_only_fields = [
+            'id', 'status', 'confirm_count', 'clear_count', 'created_at', 'expires_at',
+        ]
+
+    def get_distance_m(self, obj):
+        d = getattr(obj, 'distance_m', None)
+        return None if d is None else round(d)
+
+    def get_my_vote(self, obj):
+        return (self.context.get('my_votes') or {}).get(obj.pk)
+
+    def get_is_mine(self, obj):
+        user = getattr(self.context.get('request'), 'user', None)
+        return bool(user and user.is_authenticated and obj.created_by_id == user.pk)
+
+    def get_submitted_by(self, obj):
+        """Moderators only; everyone else gets null."""
+        user = getattr(self.context.get('request'), 'user', None)
+        if not (user and user.is_authenticated and (user.is_staff or user.is_superuser)):
+            return None
+        return obj.created_by.get_username() if obj.created_by_id else None
+
+    def validate_note(self, value):
+        return value.strip()
