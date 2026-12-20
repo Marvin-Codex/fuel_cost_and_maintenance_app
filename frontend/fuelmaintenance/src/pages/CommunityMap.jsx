@@ -4,7 +4,13 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   MapApiError,
+  REPORT_KINDS,
   createPlace,
+  createReport,
+  hideReport,
+  nearbyReports,
+  resolveReport,
+  voteReport,
   deleteReview,
   listCategories,
   listReviews,
@@ -39,6 +45,28 @@ function pinIcon(color, { selected = false, pending = false } = {}) {
     }))
   }
   return iconCache.get(key)
+}
+
+const reportIconCache = new Map()
+function reportIcon(color, selected) {
+  const key = `${color}|${selected}`
+  if (!reportIconCache.has(key)) {
+    const size = selected ? 34 : 26
+    const html = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 20H2z" fill="${color}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><rect x="11" y="8.5" width="2" height="6" rx="1" fill="#fff"/><circle cx="12" cy="17" r="1.2" fill="#fff"/></svg>`
+    reportIconCache.set(key, L.divIcon({ className: 'cm-pin', html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }))
+  }
+  return reportIconCache.get(key)
+}
+
+function kindInfo(kind) {
+  return REPORT_KINDS.find((k) => k.value === kind) ?? { value: kind, label: kind, color: '#d97706' }
+}
+
+function timeLeft(iso) {
+  const mins = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60000))
+  if (mins < 60) return `${mins} min`
+  const hours = Math.round(mins / 60)
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`
 }
 
 const draftIcon = L.divIcon({
@@ -234,6 +262,104 @@ function PlaceDetails({ place, onClose, onChanged }) {
   )
 }
 
+/* ── road reports ────────────────────────────────────────────── */
+function ReportDetails({ report, isModerator, signedIn, onClose, onChanged }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const info = kindInfo(report.kind)
+
+  async function run(action) {
+    setBusy(true); setError(null)
+    try {
+      await action()
+      onChanged()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <aside className="cm-details" aria-label={`Details for ${info.label} report`}>
+      <header>
+        <div>
+          <span className="cm-chip" style={{ '--chip': info.color }}>{info.label}</span>
+          <h3>{info.label}</h3>
+          <p className="cm-muted">
+            {report.distance_m !== null && `${formatDistance(report.distance_m)} away · `}
+            expires in about {timeLeft(report.expires_at)}
+          </p>
+        </div>
+        <button type="button" className="cm-close" onClick={onClose} aria-label="Close details">×</button>
+      </header>
+      {report.note && <p className="cm-line">{report.note}</p>}
+      <p className="cm-muted">{report.confirm_count} confirmed · {report.clear_count} say it is cleared</p>
+      {isModerator && report.submitted_by && <p className="cm-muted">Reported by {report.submitted_by}</p>}
+      {signedIn && !report.is_mine && (
+        <div className="cm-row">
+          <button type="button" disabled={busy || report.my_vote === 'confirm'} onClick={() => run(() => voteReport(report.id, 'confirm'))}>Still there</button>
+          <button type="button" className="ghost" disabled={busy || report.my_vote === 'clear'} onClick={() => run(() => voteReport(report.id, 'clear'))}>It is cleared</button>
+        </div>
+      )}
+      {signedIn && report.is_mine && (
+        <div className="cm-row">
+          <button type="button" className="ghost" disabled={busy} onClick={() => run(() => resolveReport(report.id))}>Mark as cleared</button>
+        </div>
+      )}
+      {!signedIn && <p className="cm-muted">Sign in to confirm or clear reports.</p>}
+      {isModerator && (
+        <div className="cm-row">
+          <button type="button" className="ghost" disabled={busy} onClick={() => run(() => hideReport(report.id))}>Hide report</button>
+        </div>
+      )}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </aside>
+  )
+}
+
+function AddReportForm({ point, onCancel, onCreated }) {
+  const [kind, setKind] = useState('accident')
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function submit(event) {
+    event.preventDefault()
+    setSaving(true); setError(null)
+    try {
+      onCreated(await createReport({ kind, note: note.trim(), latitude: point.lat, longitude: point.lng }))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <aside className="cm-details" aria-label="Report a road condition">
+      <header>
+        <div><h3>Report a road condition</h3><p className="cm-muted">{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p></div>
+        <button type="button" className="cm-close" onClick={onCancel} aria-label="Cancel">×</button>
+      </header>
+      <form className="cm-form" onSubmit={submit}>
+        <label>What is it?
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            {REPORT_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+        </label>
+        <label>Note (optional)<textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} rows={2} /></label>
+        <p className="cm-muted">Reports disappear on their own after a while unless others confirm them.</p>
+        <div className="cm-row">
+          <button type="submit" disabled={saving}>{saving ? 'Posting…' : 'Post report'}</button>
+          <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
+        </div>
+        {error && <p className="cm-error" role="alert">{error}</p>}
+      </form>
+    </aside>
+  )
+}
+
 /* ── add place ───────────────────────────────────────────────── */
 function AddPlaceForm({ categories, point, onCancel, onCreated }) {
   const [form, setForm] = useState({ category: categories[0]?.slug ?? '', name: '', description: '', phone: '', address_text: '' })
@@ -282,7 +408,11 @@ function AddPlaceForm({ categories, point, onCancel, onCreated }) {
 }
 
 /* ── page ────────────────────────────────────────────────────── */
-export default function CommunityMap({ onBack }) {
+export default function CommunityMap({ onBack, isModerator = false, signedIn = true }) {
+  const [reports, setReports] = useState([])
+  const [reporting, setReporting] = useState(false)
+  const [reportDraft, setReportDraft] = useState(null)
+  const [selectedReportId, setSelectedReportId] = useState(null)
   const [categories, setCategories] = useState([])
   const [selectedSlugs, setSelectedSlugs] = useState([])
   const [query, setQuery] = useState('')
@@ -331,12 +461,16 @@ export default function CommunityMap({ onBack }) {
     const timer = setTimeout(async () => {
       setLoading(true)
       try {
-        const data = await nearbyPlaces(
-          { ...viewport, category: categoryKey || undefined, q: debouncedQuery || undefined },
-          controller.signal,
-        )
+        const [data, reportData] = await Promise.all([
+          nearbyPlaces(
+            { ...viewport, category: categoryKey || undefined, q: debouncedQuery || undefined },
+            controller.signal,
+          ),
+          nearbyReports(viewport, controller.signal),
+        ])
         lastFetch.current = { ...viewport, key }
         setPlaces(data.results)
+        setReports(reportData.results)
         setError(null)
       } catch (err) {
         if (err.name === 'AbortError') return
@@ -353,6 +487,7 @@ export default function CommunityMap({ onBack }) {
     return () => { clearTimeout(timer); controller.abort() }
   }, [viewport, categoryKey, debouncedQuery, reloadKey, pausedUntil])
 
+  const selectedReport = useMemo(() => reports.find((r) => r.id === selectedReportId) ?? null, [reports, selectedReportId])
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId])
 
   function toggleCategory(slug) {
@@ -368,8 +503,16 @@ export default function CommunityMap({ onBack }) {
     )
   }
 
-  function startAdding() { setAdding(true); setDraft(null); setSelectedId(null) }
+  function startAdding() { setReporting(false); setReportDraft(null); setAdding(true); setDraft(null); setSelectedId(null); setSelectedReportId(null) }
   function stopAdding() { setAdding(false); setDraft(null) }
+  function startReporting() { stopAdding(); setReporting(true); setReportDraft(null); setSelectedId(null); setSelectedReportId(null) }
+  function stopReporting() { setReporting(false); setReportDraft(null) }
+  function reloadNow() { lastFetch.current = null; setReloadKey((k) => k + 1) }
+  function handleReported() {
+    stopReporting()
+    setFlash('Report posted. Thank you!')
+    reloadNow()
+  }
 
   function handleCreated(created) {
     stopAdding()
@@ -389,6 +532,7 @@ export default function CommunityMap({ onBack }) {
         </div>
         <div className="cm-head-actions">
           <button type="button" className="ghost" onClick={locateMe}>My location</button>
+          <button type="button" className="ghost" onClick={reporting ? stopReporting : startReporting}>{reporting ? 'Cancel' : 'Report road issue'}</button>
           <button type="button" onClick={adding ? stopAdding : startAdding}>{adding ? 'Cancel' : 'Add a place'}</button>
         </div>
       </header>
@@ -411,29 +555,44 @@ export default function CommunityMap({ onBack }) {
 
       {error && <p className="cm-error" role="alert">{error}</p>}
       {flash && <p className="cm-notice" role="status" onAnimationEnd={() => setFlash(null)}>{flash}</p>}
+      {reporting && !reportDraft && <p className="cm-notice" role="status">Tap the map where the problem is.</p>}
       {adding && !draft && <p className="cm-notice" role="status">Tap the map where the place is.</p>}
 
       <div className="cm-layout">
-        <div className={`cm-map${adding ? ' picking' : ''}`}>
+        <div className={`cm-map${adding || reporting ? ' picking' : ''}`}>
           <MapContainer center={DEFAULT_CENTER} zoom={DEFAULT_ZOOM} minZoom={3} maxZoom={19} style={{ height: '100%', width: '100%' }}>
             <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="/osm-tiles/{z}/{x}/{y}.png" />
-            <ViewportWatcher onViewport={setViewport} picking={adding} onPick={(lat, lng) => setDraft({ lat, lng })} />
+            <ViewportWatcher onViewport={setViewport} picking={adding || reporting} onPick={(lat, lng) => (reporting ? setReportDraft({ lat, lng }) : setDraft({ lat, lng }))} />
             <FlyTo target={flyTarget} />
             {places.map((place) => (
               <Marker
                 key={place.id}
                 position={[place.latitude, place.longitude]}
                 icon={pinIcon(safeColor(place.category_color), { selected: place.id === selectedId, pending: place.status !== 'approved' })}
-                eventHandlers={{ click: () => { if (!adding) setSelectedId(place.id) } }}
+                eventHandlers={{ click: () => { if (!adding && !reporting) { setSelectedId(place.id); setSelectedReportId(null) } } }}
                 title={place.name}
               />
             ))}
+            {reports.map((report) => (
+              <Marker
+                key={report.id}
+                position={[report.latitude, report.longitude]}
+                icon={reportIcon(kindInfo(report.kind).color, report.id === selectedReportId)}
+                eventHandlers={{ click: () => { if (!adding && !reporting) { setSelectedReportId(report.id); setSelectedId(null) } } }}
+                title={kindInfo(report.kind).label}
+              />
+            ))}
+            {reportDraft && <Marker position={[reportDraft.lat, reportDraft.lng]} icon={draftIcon} />}
             {draft && <Marker position={[draft.lat, draft.lng]} icon={draftIcon} />}
           </MapContainer>
           {loading && <span className="cm-loading" role="status">Updating…</span>}
         </div>
 
-        {adding && draft ? (
+        {reporting && reportDraft ? (
+          <AddReportForm point={reportDraft} onCancel={stopReporting} onCreated={handleReported} />
+        ) : selectedReport && !adding && !reporting ? (
+          <ReportDetails key={selectedReport.id} report={selectedReport} isModerator={isModerator} signedIn={signedIn} onClose={() => setSelectedReportId(null)} onChanged={() => { setSelectedReportId(null); reloadNow() }} />
+        ) : adding && draft ? (
           <AddPlaceForm categories={categories} point={draft} onCancel={stopAdding} onCreated={handleCreated} />
         ) : selected && !adding ? (
           <PlaceDetails key={selected.id} place={selected} onClose={() => setSelectedId(null)} onChanged={() => { lastFetch.current = null; setReloadKey((k) => k + 1) }} />

@@ -74,3 +74,23 @@ export const deleteReview = (id) => request(`/places/${id}/reviews/`, { method: 
 export const listPendingPlaces = (signal) => request('/places/', { params: { status: 'pending' }, signal })
 export const approvePlace = (id) => request(`/places/${id}/approve/`, { method: 'POST' })
 export const hidePlace = (id) => request(`/places/${id}/hide/`, { method: 'POST' })
+
+// Road reports: short-lived conditions (accident, police, flood...). Public read, signed-in write.
+export const REPORT_KINDS = [
+  { value: 'accident', label: 'Accident', color: '#dc2626' },
+  { value: 'police', label: 'Police checkpoint', color: '#2563eb' },
+  { value: 'roadblock', label: 'Road closed', color: '#7c3aed' },
+  { value: 'traffic', label: 'Heavy traffic', color: '#ea580c' },
+  { value: 'pothole', label: 'Pothole / bad road', color: '#a16207' },
+  { value: 'flood', label: 'Flooding', color: '#0891b2' },
+  { value: 'breakdown', label: 'Broken-down vehicle', color: '#64748b' },
+  { value: 'hazard', label: 'Other hazard', color: '#d97706' },
+]
+
+export const nearbyReports = ({ lat, lng, radius, limit = 100 }, signal) =>
+  request('/road-reports/', { params: { lat, lng, radius: Math.round(radius), limit }, signal })
+export const createReport = (payload) => request('/road-reports/', { method: 'POST', body: payload })
+export const voteReport = (id, value) => request(`/road-reports/${id}/vote/`, { method: 'POST', body: { value } })
+export const resolveReport = (id) => request(`/road-reports/${id}/resolve/`, { method: 'POST' })
+// Staff only (server-enforced).
+export const hideReport = (id) => request(`/road-reports/${id}/hide/`, { method: 'POST' })

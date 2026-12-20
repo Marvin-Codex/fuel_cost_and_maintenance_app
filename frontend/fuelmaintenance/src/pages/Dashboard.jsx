@@ -839,7 +839,7 @@ function DashboardContent() {
         ) : visibleTab === 'trips' ? (
           <Trips onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'map' ? (
-          <CommunityMap onBack={() => setActiveTab('overview')} />
+          <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'map-moderation' && isModerator ? (
           <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'system' ? (
