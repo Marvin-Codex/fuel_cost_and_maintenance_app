@@ -20,7 +20,7 @@
   width: 100%; padding: 9px 11px; border: 1px solid var(--fm-line-strong, #b9c7da); border-radius: var(--fm-radius-md, 9px);
   background: var(--fm-surface, #fff); color: var(--fm-ink, #0e1b2e); font: inherit; font-size: 13px;
 }
-.cm-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.cm-chips { --chip: #0f766e; display: flex; gap: 6px; flex-wrap: wrap; }
 .cm-view .cm-chips button.on { background: var(--chip); border-color: var(--chip); color: #fff; }
 .cm-view .cm-chips button:not(.on) { background: transparent; color: var(--fm-ink, #0e1b2e); border-color: var(--chip); }
 
