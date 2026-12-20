@@ -145,11 +145,18 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
           query: _query,
           specializations: _selectedSpecs.toList(),
         ),
-        _map.reportsNearby(
-          lat: center.latitude,
-          lng: center.longitude,
-          radiusM: _radiusM,
-        ),
+        // Road reports are secondary: if they fail the places must still load. Rate limits
+        // still propagate so the back-off applies.
+        _map
+            .reportsNearby(
+              lat: center.latitude,
+              lng: center.longitude,
+              radiusM: _radiusM,
+            )
+            .catchError((Object e) {
+          if (e is MapApiException && e.isRateLimited) throw e;
+          return <RoadReport>[];
+        }),
       ]);
       final places = results[0] as List<MapPlace>;
       final reports = results[1] as List<RoadReport>;

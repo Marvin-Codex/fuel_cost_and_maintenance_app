@@ -659,11 +659,16 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
             { ...viewport, category: categoryKey || undefined, specialization: specKey || undefined, q: debouncedQuery || undefined },
             controller.signal,
           ),
-          nearbyReports(viewport, controller.signal),
+          // Road reports are secondary: if they fail the places must still load. Aborts and
+          // rate limits still propagate so the normal cancel / back-off handling applies.
+          nearbyReports(viewport, controller.signal).catch((err) => {
+            if (err.name === 'AbortError' || err.status === 429) throw err
+            return { results: [] }
+          }),
         ])
         lastFetch.current = { ...viewport, key }
         setPlaces(data.results)
-        setReports(reportData.results)
+        setReports(reportData?.results ?? [])
         setError(null)
       } catch (err) {
         if (err.name === 'AbortError') return

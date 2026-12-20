@@ -59,8 +59,13 @@ async function request(path, { method = 'GET', body, signal, params } = {}) {
 
 export const listCategories = (signal) => request('/place-categories/', { signal })
 
-export const nearbyPlaces = ({ lat, lng, radius, category, q, specialization, limit = 100 }, signal) =>
-  request('/places/', { params: { lat, lng, radius: Math.round(radius), category, q, specialization, limit }, signal })
+// Older servers do not send specializations / fuel_prices; default them so the UI never crashes.
+const withPlaceDefaults = (place) => ({ specializations: [], fuel_prices: [], ...place })
+
+export const nearbyPlaces = async ({ lat, lng, radius, category, q, specialization, limit = 100 }, signal) => {
+  const data = await request('/places/', { params: { lat, lng, radius: Math.round(radius), category, q, specialization, limit }, signal })
+  return { ...data, results: data.results.map(withPlaceDefaults) }
+}
 
 export const myPlaces = (signal) => request('/places/', { params: { mine: 'true' }, signal })
 export const getPlace = (id, signal) => request(`/places/${id}/`, { signal })
