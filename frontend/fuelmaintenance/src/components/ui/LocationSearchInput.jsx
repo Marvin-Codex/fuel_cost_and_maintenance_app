@@ -1,5 +1,5 @@
-/** Text input with place-search suggestions (OSM Nominatim via the
- *  same-origin /osm-geocode proxy).
+/** Text input with place-search suggestions: community places (garages, fuel stations…)
+ *  first, then OpenStreetMap, both through the backend's /place-search/ endpoint.
  *
  *  - Emits synthetic events ({ target: { name, value } }) on typing so it
  *    works with existing `updateForm`-style handlers unchanged.
@@ -12,49 +12,10 @@
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { searchPlaces } from '../../api/map'
 import './LocationSearchInput.css'
 
 /** Nominatim caps usable results — five reads as a shortlist, not a feed. */
-const MAX_RESULTS = 5
-
-/** Friendly labels for the place types Nominatim returns. */
-const KIND_LABELS = {
-  city: 'City',
-  town: 'Town',
-  village: 'Village',
-  hamlet: 'Village',
-  suburb: 'Area',
-  borough: 'Area',
-  ward: 'Area',
-  neighbourhood: 'Area',
-  locality: 'Area',
-  county: 'District',
-  state: 'Region',
-  country: 'Country',
-  road: 'Road',
-  residential: 'Street',
-  motorway: 'Highway',
-  trunk: 'Highway',
-  footway: 'Path',
-  path: 'Path',
-  pedestrian: 'Path',
-  track: 'Track',
-  house: 'Building',
-  building: 'Building',
-  shop: 'Shop',
-  amenity: 'Place',
-  tourism: 'Place',
-  office: 'Place',
-  park: 'Place',
-}
-
-/** Human label for a suggestion's place type (falls back to the category). */
-function kindLabel(item) {
-  const type = String(item.type || '').toLowerCase()
-  if (KIND_LABELS[type]) return KIND_LABELS[type]
-  const category = String(item.category || '').toLowerCase()
-  return KIND_LABELS[category] || ''
-}
 
 /** Wrap the part of `text` that matches the query in a <mark>. */
 function highlightMatch(text, query) {
@@ -101,37 +62,19 @@ export default function LocationSearchInput({
     }
     setBusy(true)
     setActiveIndex(-1)
+    const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/osm-geocode/search?format=jsonv2&limit=${MAX_RESULTS}&q=${encodeURIComponent(query)}`)
-        if (!res.ok) {
-          setItems([])
-          return
-        }
-        const data = await res.json()
-        const found = data.map((d) => {
-          const parts = String(d.display_name || '').split(',').map((part) => part.trim()).filter(Boolean)
-          const primary = String(d.name || parts[0] || '').trim()
-          // Nominatim repeats the primary name as the first display segment
-          // (e.g. "Kampala, Kampala, Uganda") — drop that duplicate.
-          const rest = parts[0] === primary ? parts.slice(1) : parts
-          return {
-            label: d.display_name,
-            primary: primary || parts[0] || '',
-            secondary: rest.join(' · '),
-            kind: kindLabel(d),
-            lat: Number(d.lat),
-            lng: Number(d.lon),
-          }
-        }).filter((item) => item.primary)
-        setItems(found.slice(0, MAX_RESULTS))
-      } catch {
-        setItems([])
+        const data = await searchPlaces(query, controller.signal)
+        const found = (data?.results ?? []).filter((r) => r.primary && Number.isFinite(r.lat) && Number.isFinite(r.lng))
+        setItems(found)
+      } catch (error) {
+        if (error?.name !== 'AbortError') setItems([])
       } finally {
-        setBusy(false)
+        if (!controller.signal.aborted) setBusy(false)
       }
     }, 400)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer); controller.abort() }
   }, [value])
 
   // Close the dropdown when clicking outside the input or the portal panel.
@@ -187,7 +130,8 @@ export default function LocationSearchInput({
 
   function choose(item) {
     // Short label: first two segments (street, area) keep the field readable.
-    const shortLabel = item.label.split(',').slice(0, 2).join(',').trim()
+    const area = item.secondary.split(' · ')[0]
+    const shortLabel = (item.source === 'community' || !area ? item.primary : `${item.primary}, ${area}`).trim()
     lastChosenRef.current = shortLabel
     emit(shortLabel)
     setItems([])
@@ -251,7 +195,7 @@ export default function LocationSearchInput({
         >
           {items.map((item, index) => (
             <li
-              key={`${item.lat}-${item.lng}-${index}`}
+              key={`${item.source}-${item.id}-${index}`}
               role="option"
               id={`${listId}-${index}`}
               aria-selected={index === activeIndex}
@@ -263,7 +207,7 @@ export default function LocationSearchInput({
               <span className="loc-search-name">
                 {highlightMatch(item.primary, value)}
               </span>
-              {item.kind && <span className="loc-search-kind">{item.kind}</span>}
+              {item.kind && <span className={`loc-search-kind${item.source === 'community' ? ' loc-search-kind--community' : ''}`}>{item.kind}</span>}
               {item.secondary && (
                 <span className="loc-search-context">{highlightMatch(item.secondary, value)}</span>
               )}

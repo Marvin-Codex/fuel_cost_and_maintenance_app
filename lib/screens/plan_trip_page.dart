@@ -4,7 +4,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/app_theme.dart';
+import '../features/map/map_api.dart';
 import '../services/api_service.dart';
+import '../widgets/place_search_field.dart';
 import '../widgets/pull_to_refresh.dart';
 
 class PlanTripPage extends StatefulWidget {
@@ -32,6 +34,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
   LatLng? _origin;
   LatLng? _destination;
   final MapController _mapController = MapController();
+  late final MapApi _places = MapApi(widget.api);
 
   @override
   void dispose() {
@@ -121,7 +124,8 @@ class _PlanTripPageState extends State<PlanTripPage> {
     final origin = _parse(_originController.text) ?? _origin;
     final destination = _parse(_destinationController.text) ?? _destination;
     if (origin == null || destination == null) {
-      setState(() => _error = 'Enter coordinates as "lat, lon".');
+      setState(() => _error =
+          'Pick a place from the suggestions, tap the map, or enter "lat, lon".');
       return;
     }
     setState(() {
@@ -226,55 +230,67 @@ class _PlanTripPageState extends State<PlanTripPage> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SectionHeader('Endpoints'),
-        TextField(
+        PlaceSearchField(
+          api: _places,
           controller: _originController,
-          onChanged: (value) => setState(() {
+          labelText: 'Origin',
+          hintText: 'Search a place, tap the map or use GPS',
+          prefixIcon: const Icon(Icons.trip_origin, color: AppColors.ok),
+          onTextChanged: (value) => setState(() {
             _origin = _parse(value);
             _routes = const [];
           }),
-          decoration: InputDecoration(
-            labelText: 'Origin (lat, lon)',
-            hintText: 'Tap map or use GPS',
-            prefixIcon: const Icon(Icons.trip_origin, color: AppColors.ok),
-            suffixIcon: IconButton(
-              tooltip: 'Use current location as origin',
-              onPressed: _locatingOrigin
-                  ? null
-                  : () => _useCurrentLocation(origin: true),
-              icon: _locatingOrigin
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-            ),
+          onPicked: (point, _) {
+            setState(() {
+              _origin = point;
+              _routes = const [];
+            });
+            _mapController.move(point, 14);
+          },
+          suffixIcon: IconButton(
+            tooltip: 'Use current location as origin',
+            onPressed: _locatingOrigin
+                ? null
+                : () => _useCurrentLocation(origin: true),
+            icon: _locatingOrigin
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
           ),
         ),
         const SizedBox(height: 12),
-        TextField(
+        PlaceSearchField(
+          api: _places,
           controller: _destinationController,
-          onChanged: (value) => setState(() {
+          labelText: 'Destination',
+          hintText: 'Search a place, tap the map or use GPS',
+          prefixIcon: const Icon(Icons.flag_rounded, color: AppColors.danger),
+          onTextChanged: (value) => setState(() {
             _destination = _parse(value);
             _routes = const [];
           }),
-          decoration: InputDecoration(
-            labelText: 'Destination (lat, lon)',
-            hintText: 'Tap map or use GPS',
-            prefixIcon: const Icon(Icons.flag_rounded, color: AppColors.danger),
-            suffixIcon: IconButton(
-              tooltip: 'Use current location as destination',
-              onPressed: _locatingDestination
-                  ? null
-                  : () => _useCurrentLocation(origin: false),
-              icon: _locatingDestination
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location),
-            ),
+          onPicked: (point, _) {
+            setState(() {
+              _destination = point;
+              _routes = const [];
+            });
+            _mapController.move(point, 14);
+          },
+          suffixIcon: IconButton(
+            tooltip: 'Use current location as destination',
+            onPressed: _locatingDestination
+                ? null
+                : () => _useCurrentLocation(origin: false),
+            icon: _locatingDestination
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
           ),
         ),
         const SizedBox(height: 12),

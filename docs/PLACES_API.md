@@ -21,3 +21,14 @@ Throttles (settings `DEFAULT_THROTTLE_RATES`): `places_read` 120/min, `places_wr
 
 Setup: `python manage.py migrate && python manage.py seed_places [--demo]`.
 Tests: `python manage.py test places`.
+
+## Place search (trip planning)
+
+`GET /api/v1/place-search/?q=<text>` — public, throttled with `places_read`.
+
+Returns `{results: [{source, id, primary, secondary, kind, lat, lng}]}` (max 8): approved community
+places whose name or address matches (names starting with the query first), followed by
+OpenStreetMap/Nominatim results biased to Uganda and its neighbours. Needs 2+ characters
+(OSM results from 3+). OSM answers are cached (`NOMINATIM_CACHE_TTL`, default 1 day); if OSM is
+unreachable only community results are returned. Env: `NOMINATIM_URL`, `NOMINATIM_USER_AGENT`,
+`NOMINATIM_TIMEOUT`.

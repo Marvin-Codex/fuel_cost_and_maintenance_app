@@ -106,3 +106,4 @@
   color: var(--fm-ink-soft, #c4cede);
   background: transparent;
 }
+.loc-search-kind--community { background: #0f766e; color: #fff; }

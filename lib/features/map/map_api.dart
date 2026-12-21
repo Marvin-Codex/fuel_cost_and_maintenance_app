@@ -99,6 +99,16 @@ class MapApi {
     }
   }
 
+  /// Trip-planning search: community places first, then OpenStreetMap (server-side).
+  Future<List<PlaceHit>> searchPlaces(String query) async {
+    final data = await _call('GET', '/api/v1/place-search/', query: {'q': query});
+    return ((data as Map<String, dynamic>)['results'] as List)
+        .whereType<Map<String, dynamic>>()
+        .map(PlaceHit.tryParse)
+        .whereType<PlaceHit>()
+        .toList();
+  }
+
   Future<List<Specialization>> specializations() async {
     final raw = await _cachedList('specializations', '/api/v1/place-specializations/');
     return raw.map(Specialization.fromJson).toList();

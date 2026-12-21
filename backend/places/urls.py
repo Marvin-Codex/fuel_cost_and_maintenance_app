@@ -1,5 +1,8 @@
 from rest_framework.routers import DefaultRouter
 
+from django.urls import path
+
+from .search import PlaceSearchView
 from .views import (
     AuditLogViewSet, CategoryViewSet, FlagViewSet, PlaceEditViewSet, PlaceViewSet,
     RoadReportViewSet, SpecializationViewSet,
@@ -16,4 +19,4 @@ router.register('place-specializations', SpecializationViewSet, basename='place-
 router.register('place-edits', PlaceEditViewSet, basename='place-edit')
 router.register('places', PlaceViewSet, basename='place')
 
-urlpatterns = router.urls
+urlpatterns = [path('place-search/', PlaceSearchView.as_view(), name='place-search')] + router.urls
