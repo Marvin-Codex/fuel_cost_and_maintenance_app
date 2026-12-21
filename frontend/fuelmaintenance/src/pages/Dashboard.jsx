@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
+import { PLATFORM_ROLE_LABEL, platformNavItems, platformRoute } from '../components/platformNav'
 import DashboardHeader from '../components/DashboardHeader'
 import { useNavigate } from 'react-router-dom'
 import * as auth from '../api/auth'
@@ -19,7 +20,9 @@ import {
 import { useAccess } from '../hooks/useAccess'
 import { TAB_PERMISSIONS } from '../utils/permissions'
 import { useSyncStatus } from '../hooks/useSyncStatus'
+import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
+import MapModeration from './MapModeration'
 import Services from './Services'
 import System from './System'
 import Telemetry from './Telemetry'
@@ -104,7 +107,7 @@ export default function Dashboard() {
 
 function DashboardContent() {
   const navigate = useNavigate()
-  const { state: accessState, error: accessError, refresh, workspaces: workspaceOptions, active, access, switchWorkspace, roleLabel } = useAccess()
+  const { state: accessState, error: accessError, refresh, workspaces: workspaceOptions, active, access, switchWorkspace, roleLabel, isModerator } = useAccess()
   
   // Fetch and manage vehicles for this workspace
   const [vehicles, setVehicles] = useState([])
@@ -167,7 +170,6 @@ function DashboardContent() {
       return false
     }
   })
-  const [superAdminSection, setSuperAdminSection] = useState('sa-overview')
 
   useEffect(() => {
     try {
@@ -502,6 +504,13 @@ function DashboardContent() {
     { id: 'fuel', label: 'FUEL', allowed: access.tabs.fuel, icon: <Icon><path d="M6 4v16M18 4v16M6 7h8M6 12h12M6 17h8" /><path d="M18 9l2 2v5" /></Icon> },
     { id: 'services', label: 'SERVICE', allowed: access.tabs.services, icon: <Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6" /></Icon> },
     { id: 'trips', label: 'TRIPS', allowed: access.tabs.trips, icon: <Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /></Icon> },
+    // Community map: open to every signed-in user (global community data, not workspace data).
+    { id: 'map', label: 'MAP', allowed: true, icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
+    // Moderation queue: staff/superuser only. Built conditionally so the item is never even
+    // in the list for anyone else (the API still enforces it).
+    ...(isModerator
+      ? [{ id: 'map-moderation', label: 'MAP REVIEW', allowed: true, icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /><path d="m9 12 2 2 4-4" /></Icon> }]
+      : []),
     { id: 'system', label: 'SYSTEM', allowed: access.tabs.system, icon: <Icon><path d="M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M11 16v4" /></Icon> },
   ]
 
@@ -509,7 +518,12 @@ function DashboardContent() {
   // it (rather than correcting in an effect) means the redirect happens in the
   // same render as the snapshot arriving.
   const permittedTab = Object.entries(access.tabs).find(([, allowed]) => allowed)?.[0] ?? 'overview'
-  const visibleTab = activeTab === 'overview' || access.tabs[activeTab] ? activeTab : permittedTab
+  // Tabs outside TAB_PERMISSIONS: the map is open to all; moderation needs the staff flag.
+  // A remembered 'map-moderation' tab from a previous (staff) session falls back here.
+  const visibleTab =
+    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator)
+      ? activeTab
+      : permittedTab
 
   function signOut() {
     auth.logout()
@@ -540,31 +554,10 @@ function DashboardContent() {
   // such as `members.manage` belong to an organization owner, not the platform.
   const isSuperAdmin = isPlatformSuperUser
 
-  const superAdminNavItems = [
-    { id: 'sa-overview', label: 'OVERVIEW', allowed: true, icon: <Icon><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></Icon> },
-    { id: 'sa-workspaces', label: 'WORKSPACES', allowed: true, icon: <Icon><path d="M3 21h18M6 21V3h12v18M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01" /></Icon> },
-    { id: 'sa-plans', label: 'PLANS', allowed: true, icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></Icon> },
-    { id: 'sa-users', label: 'USERS', allowed: true, icon: <Icon><circle cx="9" cy="8" r="3" /><path d="M3 20c.5-3.4 2.5-5 6-5s5.5 1.6 6 5M16 5c2.5.5 3.5 2 3.5 4M17 15c2.5.5 3.5 2 4 5" /></Icon> },
-    { id: 'sa-memberships', label: 'MEMBERSHIPS', allowed: true, icon: <Icon><path d="M4 5h16v14H4zM8 9h8M8 13h5" /></Icon> },
-    { id: 'sa-roles', label: 'ROLES', allowed: true, icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /></Icon> },
-    { id: 'sa-vehicle-presets', label: 'VEHICLE PRESETS', allowed: true, icon: <Icon><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon> },
-  ]
-
+  // Every platform section is its own URL, so back/forward and bookmarks work and the
+  // sidebar is identical on the overview and on the management pages.
   const handleSuperAdminNav = (id) => {
-    const route = ({
-      'sa-workspaces': '/super-admin/workspaces',
-      'sa-plans': '/super-admin/plans',
-      'sa-users': '/super-admin/users',
-      'sa-memberships': '/super-admin/memberships',
-      'sa-roles': '/super-admin/roles',
-      'sa-vehicle-presets': '/super-admin/vehicle-presets',
-    })[id]
-    if (route) {
-      navigate(route)
-      return
-    }
-    setSuperAdminSection(id)
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (id !== 'sa-overview') navigate(platformRoute(id))
   }
 
   if (isSuperAdmin) {
@@ -575,21 +568,21 @@ function DashboardContent() {
           syncState={syncState}
           pending={pending}
           profileName={organization?.name ?? 'Platform Admin'}
-          roleLabel={roleLabel}
-          profilePath="/super-admin"
+          roleLabel={PLATFORM_ROLE_LABEL}
+          profilePath="/dashboard"
           onSignOut={signOut}
         />
 
         <Sidebar
-          items={superAdminNavItems}
-          activeTab={superAdminSection}
+          items={platformNavItems}
+          activeTab="sa-overview"
           onTabChange={handleSuperAdminNav}
           collapsed={sidebarCollapsed}
           onCollapsedChange={setSidebarCollapsed}
           title="PLATFORM"
           subtitle="Super Admin"
           ariaLabel="Platform sections"
-          footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>{roleLabel}</strong></div>}
+          footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>SUPER ADMIN</strong></div>}
         />
 
         <section className="dashboard-content super-admin-content">
@@ -684,6 +677,41 @@ function DashboardContent() {
             <p className="eyebrow">CHECKING ACCESS</p>
             <h1>Checking your permissions…</h1>
           </div>
+        </section>
+      </main>
+    )
+  }
+
+  // Staff with no workspace rights (or a plan that grants no tabs) still need the community
+  // map and its moderation tools. Without this they would land on "Access restricted" with no
+  // sidebar at all. Only the two community pages are offered; every workspace tab stays hidden.
+  if (isModerator && accessState === 'ready' && !access.canAny(Object.values(TAB_PERMISSIONS).flat())) {
+    const modTab = activeTab === 'map-moderation' ? 'map-moderation' : 'map'
+    return (
+      <main className={`dashboard-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+        <DashboardHeader
+          subtitle="MODERATION"
+          syncState={syncState}
+          pending={pending}
+          profileName={organization?.name ?? 'Moderator'}
+          roleLabel={roleLabel}
+          profilePath="/dashboard"
+          onSignOut={signOut}
+        />
+        <Sidebar
+          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'map-moderation')}
+          activeTab={modTab}
+          onTabChange={setActiveTab}
+          collapsed={sidebarCollapsed}
+          onCollapsedChange={setSidebarCollapsed}
+          title="SECTIONS"
+          subtitle={roleLabel}
+          ariaLabel="Community sections"
+        />
+        <section className="dashboard-content">
+          {modTab === 'map-moderation'
+            ? <MapModeration isModerator onBack={() => setActiveTab('map')} />
+            : <CommunityMap isModerator onBack={() => setActiveTab('map')} />}
         </section>
       </main>
     )
@@ -824,6 +852,10 @@ function DashboardContent() {
           <Services onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'trips' ? (
           <Trips onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
+        ) : visibleTab === 'map' ? (
+          <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'map-moderation' && isModerator ? (
+          <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'system' ? (
           <System key={selectedVehicle ? String(selectedVehicle.id) : 'system'} onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} vehicles={vehicles} access={access} onVehiclesChanged={loadVehicles} />
         ) : (

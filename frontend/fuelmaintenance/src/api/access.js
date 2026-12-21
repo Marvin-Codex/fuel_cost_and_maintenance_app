@@ -35,7 +35,14 @@ export function setActiveWorkspaceId(id) {
 export function getCachedSnapshot() {
   try {
     const raw = localStorage.getItem(SNAPSHOT_KEY)
-    return raw ? JSON.parse(raw) : null
+    if (!raw) return null
+    const cached = JSON.parse(raw)
+    // A snapshot only counts for the account that downloaded it. Without this, signing in as a
+    // different user on the same browser would briefly show the previous user's rights
+    // (staff/moderation links, superuser console) until the fresh download arrived.
+    const owner = auth.getStoredUser()?.id
+    if (!cached?.user_id || !owner || String(cached.user_id) !== String(owner)) return null
+    return cached
   } catch {
     return null
   }
@@ -83,11 +90,17 @@ export async function fetchAccessSnapshot() {
   if (!response.ok) throw new Error('Unable to load your access rights.')
   const body = await response.json()
   const workspaces = Array.isArray(body) ? body : body.workspaces ?? []
-  cacheSnapshot({ workspaces, is_superuser: Boolean(body.is_superuser) })
+  cacheSnapshot({
+    workspaces,
+    is_superuser: Boolean(body.is_superuser),
+    is_staff: Boolean(body.is_staff),
+    user_id: body.user_id ?? null,
+  })
   return {
     workspaces,
     activeWorkspace: body.active_workspace ?? null,
     isSuperuser: Boolean(body.is_superuser),
+    isStaff: Boolean(body.is_staff),
   }
 }
 

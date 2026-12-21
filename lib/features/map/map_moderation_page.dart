@@ -1,0 +1,639 @@
+import 'package:flutter/material.dart';
+
+import '../../services/api_service.dart';
+import 'map_api.dart';
+import 'map_models.dart';
+
+/// Staff-only queue of places waiting for review.
+///
+/// Defence in depth: the More menu only lists this screen for moderators, DashboardPage only
+/// builds it for them, this widget renders nothing without [isModerator], and the API itself
+/// answers 403 to anyone who is not staff. The API is the only check that actually counts.
+class MapModerationPage extends StatefulWidget {
+  const MapModerationPage({
+    super.key,
+    required this.api,
+    required this.isModerator,
+  });
+
+  final ApiService api;
+  final bool isModerator;
+
+  @override
+  State<MapModerationPage> createState() => _MapModerationPageState();
+}
+
+class _MapModerationPageState extends State<MapModerationPage> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    // Never build any moderation UI (or call its endpoints) for non-moderators.
+    if (!widget.isModerator) return const SizedBox.shrink();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Places')),
+              ButtonSegment(value: 1, label: Text('Edits')),
+              ButtonSegment(value: 2, label: Text('Flags')),
+              ButtonSegment(value: 3, label: Text('Activity')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
+        Expanded(
+          child: switch (_tab) {
+            0 => _PlacesQueue(key: const ValueKey('places'), api: widget.api),
+            1 => _EditsQueue(key: const ValueKey('edits'), api: widget.api),
+            2 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
+            _ => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _PlacesQueue extends StatefulWidget {
+  const _PlacesQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_PlacesQueue> createState() => _PlacesQueueState();
+}
+
+class _PlacesQueueState extends State<_PlacesQueue> {
+  late final MapApi _map = MapApi(widget.api);
+  List<MapPlace> _items = const [];
+  bool _loading = true;
+  String? _error;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await _map.pending();
+      if (!mounted) return;
+      setState(() => _items = items);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(MapPlace place, {required bool approve}) async {
+    setState(() {
+      _busyId = place.id;
+      _error = null;
+    });
+    try {
+      if (approve) {
+        await _map.approve(place.id);
+      } else {
+        await _map.hide(place.id);
+      }
+      if (!mounted) return;
+      setState(() => _items = _items.where((p) => p.id != place.id).toList());
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  String _when(DateTime? value) {
+    if (value == null) return '';
+    final t = value.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Places to review', style: textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text('Pull down to refresh.',
+              style: TextStyle(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(_error!, style: TextStyle(color: scheme.onErrorContainer)),
+            ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text('Nothing is waiting.',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              ),
+            )
+          else
+            for (final place in _items)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: place.color,
+                            child: Icon(place.icon, color: Colors.white),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(place.name, style: textTheme.titleMedium),
+                                Text(
+                                  '${place.categoryName} · by ${place.submittedBy ?? 'unknown'} · ${_when(place.createdAt)}',
+                                  style: textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (place.addressText.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(place.addressText),
+                      ],
+                      if (place.description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(place.description),
+                      ],
+                      if (place.phone.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(place.phone),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '${place.point.latitude.toStringAsFixed(5)}, ${place.point.longitude.toStringAsFixed(5)}',
+                        style: textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          FilledButton(
+                            onPressed: _busyId == place.id
+                                ? null
+                                : () => _decide(place, approve: true),
+                            child: const Text('Approve'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busyId == place.id
+                                ? null
+                                : () => _decide(place, approve: false),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: scheme.error,
+                            ),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _FlagsQueue extends StatefulWidget {
+  const _FlagsQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_FlagsQueue> createState() => _FlagsQueueState();
+}
+
+class _FlagsQueueState extends State<_FlagsQueue> {
+  late final MapApi _map = MapApi(widget.api);
+  List<ModFlag> _items = const [];
+  bool _loading = true;
+  String? _error;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await _map.openFlags();
+      if (mounted) setState(() => _items = items);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(ModFlag flag, String action) async {
+    setState(() {
+      _busyId = flag.id;
+      _error = null;
+    });
+    try {
+      await _map.resolveFlag(flag.id, action);
+      if (!mounted) return;
+      // One decision closes every open flag on the same item.
+      setState(() => _items = _items
+          .where((f) => !(f.targetType == flag.targetType && f.targetId == flag.targetId))
+          .toList());
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Flagged content', style: textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: scheme.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(_error!, style: TextStyle(color: scheme.onErrorContainer)),
+            ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text('No open flags.',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              ),
+            )
+          else
+            for (final flag in _items)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        flag.targetExists ? flag.targetLabel : 'Content no longer exists',
+                        style: textTheme.titleMedium,
+                      ),
+                      Text(
+                        '${flag.targetType.replaceAll('_', ' ')} · ${flag.reasonLabel} · by ${flag.reportedBy}${flag.flagCount > 1 ? ' · ${flag.flagCount} flags' : ''}',
+                        style: textTheme.bodySmall,
+                      ),
+                      if (flag.note.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text('"${flag.note}"'),
+                      ],
+                      if (flag.targetText.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(flag.targetText),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          FilledButton(
+                            onPressed: _busyId == flag.id ? null : () => _decide(flag, 'hide'),
+                            style: FilledButton.styleFrom(backgroundColor: scheme.error),
+                            child: const Text('Hide content'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busyId == flag.id ? null : () => _decide(flag, 'dismiss'),
+                            child: const Text('Dismiss'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+const _actionLabels = {
+  'place.edit_accept': 'Accepted place edit',
+  'place.edit_reject': 'Rejected place edit',
+  'place.approve': 'Approved place',
+  'place.hide': 'Hid place',
+  'review.hide': 'Hid review',
+  'road_report.hide': 'Hid road report',
+  'road_report.autohide': 'Road report auto-hidden',
+  'flag.actioned': 'Closed flags (content hidden)',
+  'flag.dismissed': 'Dismissed flags',
+};
+
+class _ActivityLog extends StatefulWidget {
+  const _ActivityLog({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_ActivityLog> createState() => _ActivityLogState();
+}
+
+class _ActivityLogState extends State<_ActivityLog> {
+  late final MapApi _map = MapApi(widget.api);
+  List<AuditEntry> _items = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await _map.auditLog();
+      if (mounted) setState(() => _items = items);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _when(DateTime? value) {
+    if (value == null) return '';
+    final t = value.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Moderator activity',
+              style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Text(_error!, style: TextStyle(color: scheme.error)),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty && _error == null)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text('No moderator activity yet.',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              ),
+            )
+          else
+            for (final e in _items)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_actionLabels[e.action] ?? e.action),
+                subtitle: Text('${e.targetLabel} · by ${e.actorName} · ${_when(e.createdAt)}'),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+
+const _fieldLabels = {
+  'name': 'Name',
+  'description': 'Description',
+  'address_text': 'Address',
+  'phone': 'Phone',
+  'whatsapp': 'WhatsApp',
+  'email': 'Email',
+  'hours': 'Hours',
+  'specializations': 'Specialties',
+  'latitude': 'Latitude',
+  'longitude': 'Longitude',
+};
+
+String _show(Object? v) {
+  if (v == null || v == '') return '(empty)';
+  if (v is List) return v.isEmpty ? '(none)' : v.join(', ');
+  return v.toString();
+}
+
+class _EditsQueue extends StatefulWidget {
+  const _EditsQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_EditsQueue> createState() => _EditsQueueState();
+}
+
+class _EditsQueueState extends State<_EditsQueue> {
+  late final MapApi _map = MapApi(widget.api);
+  List<ModEdit> _items = const [];
+  bool _loading = true;
+  String? _error;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await _map.pendingEdits();
+      if (mounted) setState(() => _items = items);
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(ModEdit edit, {required bool accept}) async {
+    setState(() {
+      _busyId = edit.id;
+      _error = null;
+    });
+    try {
+      if (accept) {
+        await _map.acceptEdit(edit.id);
+      } else {
+        await _map.rejectEdit(edit.id);
+      }
+      if (mounted) setState(() => _items = _items.where((e) => e.id != edit.id).toList());
+    } on MapApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Suggested edits', style: textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(_error!, style: TextStyle(color: scheme.error)),
+            ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty && _error == null)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text('No pending suggestions.',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              ),
+            )
+          else
+            for (final edit in _items)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(edit.placeName, style: textTheme.titleMedium),
+                      Text('suggested by ${edit.proposedBy}', style: textTheme.bodySmall),
+                      if (edit.note.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text('"${edit.note}"'),
+                      ],
+                      const SizedBox(height: 8),
+                      for (final key in edit.changes.keys)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_fieldLabels[key] ?? key,
+                                  style: textTheme.labelLarge),
+                              Text(
+                                _show(edit.current[key]),
+                                style: TextStyle(
+                                  decoration: TextDecoration.lineThrough,
+                                  color: scheme.error,
+                                ),
+                              ),
+                              Text(
+                                _show(edit.changes[key]),
+                                style: const TextStyle(color: Color(0xFF15803D)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          FilledButton(
+                            onPressed: _busyId == edit.id ? null : () => _decide(edit, accept: true),
+                            child: const Text('Accept'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busyId == edit.id ? null : () => _decide(edit, accept: false),
+                            style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}

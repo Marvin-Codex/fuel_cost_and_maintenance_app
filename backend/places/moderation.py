@@ -1,0 +1,110 @@
+"""Moderation helpers: resolve a flag's target, hide it, and write the audit log."""
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from .models import AuditLog, Flag, Place, Review, RoadReport
+
+# A road report hidden automatically once this many different people flag it. Reports are
+# time-sensitive, so waiting for a moderator would leave a bad one visible for its whole life.
+AUTOHIDE_REPORT_FLAGS = getattr(settings, 'ROAD_REPORT_AUTOHIDE_FLAGS', 3)
+
+_MODELS = {
+    Flag.TargetType.PLACE: Place,
+    Flag.TargetType.REVIEW: Review,
+    Flag.TargetType.ROAD_REPORT: RoadReport,
+}
+
+
+def record(actor, action, target_type, target_id, label='', **detail):
+    AuditLog.objects.create(
+        actor=actor if getattr(actor, 'is_authenticated', False) else None,
+        actor_name=actor.get_username() if getattr(actor, 'is_authenticated', False) else 'system',
+        action=action, target_type=target_type, target_id=target_id,
+        target_label=(label or '')[:200], detail=detail,
+    )
+
+
+def get_target(target_type, target_id):
+    model = _MODELS.get(target_type)
+    return model.objects.filter(pk=target_id).first() if model else None
+
+
+def label_for(target):
+    if isinstance(target, Place):
+        return target.name
+    if isinstance(target, Review):
+        return f'{target.rating}★ review of {target.place.name}'
+    if isinstance(target, RoadReport):
+        return target.get_kind_display()
+    return ''
+
+
+def is_visible_to_public(target):
+    if isinstance(target, Place):
+        return target.status == Place.Status.APPROVED
+    if isinstance(target, Review):
+        return target.status == Review.Status.PUBLISHED and target.place.status == Place.Status.APPROVED
+    if isinstance(target, RoadReport):
+        return target.status == RoadReport.Status.ACTIVE and target.expires_at > timezone.now()
+    return False
+
+
+def author_id(target):
+    if isinstance(target, Review):
+        return target.user_id
+    return getattr(target, 'created_by_id', None)
+
+
+def hide_target(target):
+    if isinstance(target, Place):
+        target.status = Place.Status.HIDDEN
+        target.save(update_fields=['status', 'updated_at'])
+    elif isinstance(target, Review):
+        target.status = Review.Status.HIDDEN
+        target.save(update_fields=['status', 'updated_at'])  # signal refreshes the place rating
+    elif isinstance(target, RoadReport):
+        target.status = RoadReport.Status.HIDDEN
+        target.save(update_fields=['status'])
+
+
+@transaction.atomic
+def resolve_flags(moderator, target_type, target_id, *, hide):
+    """Close every open flag on one item. If hide, also hide the item. Returns flags closed."""
+    target = get_target(target_type, target_id)
+    flags = Flag.objects.select_for_update().filter(
+        target_type=target_type, target_id=target_id, status=Flag.Status.OPEN,
+    )
+    count = flags.count()
+    if target is not None and hide:
+        hide_target(target)
+        record(moderator, f'{target_type}.hide', target_type, target_id, label_for(target), via='flag', flags=count)
+    status = Flag.Status.ACTIONED if hide else Flag.Status.DISMISSED
+    flags.update(status=status, resolved_by=moderator, resolved_at=timezone.now())
+    record(moderator, 'flag.actioned' if hide else 'flag.dismissed', target_type, target_id,
+           label_for(target) if target else '', flags=count)
+    return count
+
+
+def maybe_autohide(target_type, target_id):
+    """Auto-hide a road report that enough different users have flagged."""
+    if target_type != Flag.TargetType.ROAD_REPORT:
+        return
+    n = Flag.objects.filter(target_type=target_type, target_id=target_id, status=Flag.Status.OPEN).count()
+    if n < AUTOHIDE_REPORT_FLAGS:
+        return
+    report = RoadReport.objects.filter(pk=target_id, status=RoadReport.Status.ACTIVE).first()
+    if report:
+        hide_target(report)
+        record(None, 'road_report.autohide', target_type, target_id, label_for(report), flags=n)
+
+
+def snapshot_fields(place, fields):
+    """Current values of the given editable fields, in the same shape proposals use."""
+    out = {}
+    for f in fields:
+        if f == 'specializations':
+            out[f] = sorted(place.specializations.values_list('slug', flat=True))
+        else:
+            out[f] = getattr(place, f)
+    return out

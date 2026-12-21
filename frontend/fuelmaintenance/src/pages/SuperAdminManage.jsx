@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import * as auth from '../api/auth'
 import { createAdmin, bulkImportVehiclePresets, deactivateAdmin, fetchAdminReference, listAdmin, updateAdmin } from '../api/access'
 import Sidebar from '../components/Sidebar'
+import { PLATFORM_ROLE_LABEL, platformNavIdForResource, platformNavItems, platformRoute } from '../components/platformNav'
+import CommunityMap from './CommunityMap'
+import MapModeration from './MapModeration'
 import DashboardHeader from '../components/DashboardHeader'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import './Dashboard.css'
@@ -538,6 +541,7 @@ function rowDetail(resource, row) {
 export default function SuperAdminManage() {
   const { resource = 'workspaces' } = useParams()
   const navigate = useNavigate()
+  const isMapView = resource === 'map' || resource === 'map-review'
   const section = SECTIONS[resource] ?? SECTIONS.workspaces
   const { state: syncState, pending } = useSyncStatus()
   const user = auth.getStoredUser()
@@ -555,8 +559,9 @@ export default function SuperAdminManage() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!SECTIONS[resource]) { navigate('/super-admin/workspaces', { replace: true }); return undefined }
+    if (!SECTIONS[resource] && !isMapView) { navigate('/super-admin/workspaces', { replace: true }); return undefined }
     if (!auth.getStoredUser()?.is_superuser) { navigate('/dashboard', { replace: true }); return undefined }
+    if (isMapView) { setLoading(false); return undefined } // the map pages load their own data
     let mounted = true
     setLoading(true)
     listAdmin(apiPath(resource), { page, search: search || undefined }).then((data) => {
@@ -573,7 +578,7 @@ export default function SuperAdminManage() {
       if (mounted) setLoading(false)
     })
     return () => { mounted = false }
-  }, [navigate, resource, page, search])
+  }, [navigate, resource, page, search, isMapView])
   /* Reference data for the pickers (plans, users, workspaces, roles, catalog). */
   useEffect(() => {
     let mounted = true
@@ -604,37 +609,43 @@ export default function SuperAdminManage() {
   function openEdit(row) { setEditingId(row.id); setForm(formFromRow(resource, row)); setEditorOpen(true) }
   function closeEditor() { setEditorOpen(false); setEditingId(null); setForm({}) }
   function signOut() { auth.logout(); navigate('/login') }
-  const superAdminNavItems = [
-    { id: 'sa-overview', label: 'OVERVIEW', icon: <Icon><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></Icon> },
-    { id: 'sa-workspaces', label: 'WORKSPACES', icon: <Icon><path d="M3 21h18M6 21V3h12v18M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01" /></Icon> },
-    { id: 'sa-plans', label: 'PLANS', icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></Icon> },
-    { id: 'sa-users', label: 'USERS', icon: <Icon><circle cx="9" cy="8" r="3" /><path d="M3 20c.5-3.4 2.5-5 6-5s5.5 1.6 6 5M16 5c2.5.5 3.5 2 3.5 4M17 15c2.5.5 3.5 2 4 5" /></Icon> },
-    { id: 'sa-memberships', label: 'MEMBERSHIPS', icon: <Icon><path d="M4 5h16v14H4zM8 9h8M8 13h5" /></Icon> },
-    { id: 'sa-roles', label: 'ROLES', icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /></Icon> },
-    { id: 'sa-vehicle-presets', label: 'VEHICLE PRESETS', icon: <Icon><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon> },
-  ]
-  const activeNav = resource === 'workspaces' ? 'sa-workspaces' : `sa-${resource}`
+  const activeNav = platformNavIdForResource(resource)
   function handleNav(id) {
-    if (id === 'sa-overview') navigate('/super-admin')
-    else navigate(`/super-admin/${id.replace('sa-', '')}`)
+    navigate(platformRoute(id))
     setPage(1)
     setSearch('')
   }
 
-  return (
+  const shell = (children, subtitle = 'SUPER ADMIN') => (
     <main className={`dashboard-shell super-admin-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <DashboardHeader
-        subtitle="SUPER ADMIN"
+        subtitle={subtitle}
         syncState={syncState}
         pending={pending}
         profileName={user?.username ?? 'Platform Admin'}
-        roleLabel="Super Admin"
-        profilePath="/super-admin"
+        roleLabel={PLATFORM_ROLE_LABEL}
+        profilePath="/dashboard"
         onSignOut={signOut}
       />
-      <Sidebar items={superAdminNavItems} activeTab={activeNav} onTabChange={handleNav} collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} title="PLATFORM" subtitle="Super Admin" ariaLabel="Platform sections" footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>SUPER ADMIN</strong></div>} />
+      <Sidebar items={platformNavItems} activeTab={activeNav} onTabChange={handleNav} collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} title="PLATFORM" subtitle="Super Admin" ariaLabel="Platform sections" footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>SUPER ADMIN</strong></div>} />
+      {children}
+    </main>
+  )
+
+  if (isMapView) {
+    return shell(
+      <section className="dashboard-content super-admin-content">
+        {resource === 'map'
+          ? <CommunityMap isModerator />
+          : <MapModeration isModerator />}
+      </section>,
+    )
+  }
+
+  return shell(
+    <>
       <section className="dashboard-content super-admin-content super-admin-page-content">
-        <Link className="super-admin-back-link" to="/super-admin">← Platform overview</Link>
+        <Link className="super-admin-back-link" to="/dashboard">← Platform overview</Link>
         <div className="super-admin-hero"><div><p className="eyebrow">SUPER ADMIN / {resource.toUpperCase()}</p><h1>{section.title}</h1><p className="super-admin-section-description">{section.description}</p></div><span className="live-pill"><i /> PROTECTED</span></div>
         {error && <div className="dashboard-notice" role="alert">{error}</div>}
         <section className="panel super-admin-panel super-admin-manager">
@@ -705,6 +716,6 @@ export default function SuperAdminManage() {
           <div className="super-admin-dialog-actions"><button type="button" onClick={() => setDeleteId(null)}>Cancel</button><button className="danger-button" type="button" disabled={loading} onClick={() => deactivate(deleteId)}>Delete</button></div>
         </section>
       </div>}
-    </main>
+    </>,
   )
 }

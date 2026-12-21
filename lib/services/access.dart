@@ -113,6 +113,7 @@ class Access {
     required this.planName,
     required this.permissions,
     required this.isSuperuser,
+    this.isStaff = false,
     this.vehicleScope = 'all',
     this.assignedVehicleIds = const [],
   });
@@ -125,6 +126,7 @@ class Access {
         planName = null,
         permissions = const {},
         isSuperuser = false,
+        isStaff = false,
         vehicleScope = 'none',
         assignedVehicleIds = const [];
 
@@ -145,6 +147,7 @@ class Access {
           'trips.add',
         },
         isSuperuser = false,
+        isStaff = false,
         vehicleScope = 'all',
         assignedVehicleIds = const [];
 
@@ -156,6 +159,12 @@ class Access {
   /// A Django superuser ignores the plan ceiling and workspace membership — the
   /// same rule the backend applies.
   final bool isSuperuser;
+
+  /// Django staff flag. Together with `isSuperuser` it decides who sees the community
+  /// map moderation screen. A UI hint only: the API refuses staff-only calls (403)
+  /// for everyone else.
+  final bool isStaff;
+  bool get isMapModerator => isSuperuser || isStaff;
 
   /// 'all' (every vehicle in the workspace), 'assigned' (only the vehicles this
   /// user was given) or 'none' (nothing yet).
@@ -192,6 +201,7 @@ class Access {
       planName: _string(entry, 'plan', 'name'),
       permissions: codes.toSet(),
       isSuperuser: entry['is_superuser'] == true,
+      isStaff: entry['is_staff'] == true,
       vehicleScope: entry['vehicle_scope'] as String? ?? 'all',
       assignedVehicleIds:
           (entry['assigned_vehicle_ids'] as List?)?.cast<String>() ?? const [],

@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'features/map/map_moderation_page.dart';
+import 'features/map/map_page.dart';
+import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
 import 'models/vehicle.dart';
@@ -109,6 +112,7 @@ class _DashboardPageState extends State<DashboardPage> {
   };
 
   final AppDatabase _appDatabase = AppDatabase();
+  late final MapCache _mapCache = MapCache(_appDatabase);
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
   late final LocalTripStore _tripStore = LocalTripStore(_appDatabase);
@@ -197,12 +201,20 @@ class _DashboardPageState extends State<DashboardPage> {
       final token = await _api.getToken();
       final snapshot = await _api.getCachedAccessSnapshot();
       final cachedUser = await _api.getCachedUserProfile();
-      if (snapshot != null) applyAccessSnapshot(snapshot);
+      // A cached snapshot only counts if it belongs to the cached signed-in user; one from
+      // another account (or an old one without user_id) must never grant staff UI.
+      final snapshotUser = snapshot?['user_id']?.toString();
+      final cachedUserId = cachedUser?['id']?.toString();
+      final snapshotUsable = snapshot != null &&
+          snapshotUser != null &&
+          snapshotUser.isNotEmpty &&
+          snapshotUser == cachedUserId;
+      if (snapshotUsable) applyAccessSnapshot(snapshot);
       if (mounted) {
         setState(() {
           _hasSession = token != null && token.isNotEmpty;
           _userName = _hasSession ? _displayName(cachedUser) : null;
-          if (!_hasSession && snapshot == null) {
+          if (!_hasSession && !snapshotUsable) {
             _access = const Access.offlineLocal();
           }
         });
@@ -394,6 +406,8 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  bool get _canModerateMap => _hasSession && _access.isMapModerator;
+
   void _showMoreDestinations() {
     HapticFeedback.lightImpact();
     setState(() => _moreSheetOpen = true);
@@ -449,6 +463,30 @@ class _DashboardPageState extends State<DashboardPage> {
                   setState(() => _selectedIndex = 6);
                 },
               ),
+              _MoreSheetTile(
+                icon: Icons.map_rounded,
+                title: 'Community map',
+                subtitle: 'Fuel stations, garages & places near you',
+                selected: _selectedIndex == 7,
+                scheme: scheme,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  setState(() => _selectedIndex = 7);
+                },
+              ),
+              // Staff only: never even listed for regular users.
+              if (_canModerateMap)
+                _MoreSheetTile(
+                  icon: Icons.fact_check_rounded,
+                  title: 'Map review',
+                  subtitle: 'Approve or reject submitted places',
+                  selected: _selectedIndex == 8,
+                  scheme: scheme,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _selectedIndex = 8);
+                  },
+                ),
             ],
           ),
         ),
@@ -543,7 +581,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _buildCenterMoreDestination() {
     final isMoreRoute =
-        _selectedIndex == 3 || _selectedIndex == 5 || _selectedIndex == 6;
+        const {3, 5, 6, 7, 8}.contains(_selectedIndex);
     final active = _moreSheetOpen || isMoreRoute;
     final scheme = Theme.of(context).colorScheme;
 
@@ -642,6 +680,7 @@ class _DashboardPageState extends State<DashboardPage> {
     if (activeEntry.isNotEmpty) {
       final entry = Map<String, dynamic>.from(activeEntry);
       entry['is_superuser'] = snapshot['is_superuser'] == true;
+      entry['is_staff'] = snapshot['is_staff'] == true;
       setState(() => _access = Access.fromSnapshot(entry));
     }
   }
@@ -1694,7 +1733,18 @@ class _DashboardPageState extends State<DashboardPage> {
             .firstOrNull,
         access: _access,
       ),
+      CommunityMapPage(
+          api: _api,
+          signedIn: _hasSession,
+          isModerator: _canModerateMap,
+          cache: _mapCache),
+      _canModerateMap
+          ? MapModerationPage(api: _api, isModerator: true)
+          : const SizedBox.shrink(),
     ];
+    // A staff-only page index is never shown to a non-moderator (e.g. after sign-out).
+    final safeIndex =
+        (_selectedIndex == 8 && !_canModerateMap) ? 0 : _selectedIndex;
 
     final scheme = Theme.of(context).colorScheme;
 
@@ -1751,8 +1801,8 @@ class _DashboardPageState extends State<DashboardPage> {
           duration: const Duration(milliseconds: 220),
           switchInCurve: Curves.easeOutCubic,
           child: KeyedSubtree(
-            key: ValueKey(_selectedIndex),
-            child: pages[_selectedIndex],
+            key: ValueKey(safeIndex),
+            child: pages[safeIndex],
           ),
         ),
       ),

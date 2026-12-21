@@ -115,18 +115,34 @@ class VehicleAPITests(APITestCase):
         self.assertIn('license_plate', response.data)
 
     def test_status_and_legacy_active_flag_stay_consistent(self):
+        """Status changes only go through deactivate/reactivate, and both fields move together."""
         vehicle = self._vehicle_in(
             self._personal_ws(self.owner), self.owner,
             name='Mine', license_plate='STATUS1',
         )
 
-        response = self.client.patch(
+        # PATCH may not flip the status (the serializer points callers at the actions).
+        refused = self.client.patch(
             self._detail_url(vehicle.id), {'status': 'inactive'}, format='json'
         )
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        vehicle.refresh_from_db()
+        self.assertTrue(vehicle.is_active)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertFalse(response.data['is_active'])
-        self.assertEqual(response.data['status'], 'inactive')
+        deactivated = self.client.post(
+            reverse('vehicles:vehicle-deactivate', args=[vehicle.id])
+        )
+        self.assertEqual(deactivated.status_code, status.HTTP_200_OK, deactivated.data)
+        self.assertFalse(deactivated.data['is_active'])
+        self.assertEqual(deactivated.data['status'], 'inactive')
+
+        reactivated = self.client.post(
+            reverse('vehicles:vehicle-reactivate', args=[vehicle.id])
+        )
+        self.assertEqual(reactivated.status_code, status.HTTP_200_OK, reactivated.data)
+        self.assertTrue(reactivated.data['is_active'])
+        self.assertEqual(reactivated.data['status'], 'active')
+
     def test_ownership_scoped_list_and_retrieve(self):
         mine = self._vehicle_in(
             self._personal_ws(self.owner), self.owner, name='Mine', license_plate='AAA1'

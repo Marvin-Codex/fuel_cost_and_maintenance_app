@@ -117,6 +117,33 @@ class ApiService {
     return response;
   }
 
+  /// Generic authenticated call for features that have their own client (e.g. the
+  /// community map). Same headers and 401 -> refresh -> retry as every other call.
+  Future<http.Response> request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+  }) {
+    final uri = _uri(path, query);
+    final encoded = body == null ? null : jsonEncode(body);
+    return _send(
+      (headers) {
+        switch (method) {
+          case 'POST':
+            return http.post(uri, headers: headers, body: encoded);
+          case 'PATCH':
+            return http.patch(uri, headers: headers, body: encoded);
+          case 'DELETE':
+            return http.delete(uri, headers: headers);
+          default:
+            return http.get(uri, headers: headers);
+        }
+      },
+      json: encoded != null,
+    );
+  }
+
   Future<bool> _refreshAccessToken() {
     return _refreshing ??= _performTokenRefresh().whenComplete(() {
       _refreshing = null;
@@ -159,6 +186,10 @@ class ApiService {
     );
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
+      // A new sign-in starts clean: never inherit the previous account's cached
+      // rights (staff / superuser) or profile.
+      await _storage.delete(key: 'access_snapshot');
+      await _storage.delete(key: 'user_profile');
       final access = data['access'] as String?;
       if (access != null) await setToken(access);
       final refresh = data['refresh'] as String?;
