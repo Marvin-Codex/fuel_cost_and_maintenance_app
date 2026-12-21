@@ -42,6 +42,7 @@ const footer = (page) => page.$eval('.sidebar-footer-copy', (e) => e.innerText.r
   check(true, 'MAP renders at /super-admin/map')
   await page.click('nav.sidebar-nav button[title="USERS"]'); await page.waitForURL('**/super-admin/users')
   await page.click('nav.sidebar-nav button[title="OVERVIEW"]'); await page.waitForURL('**/dashboard')
+  await page.waitForSelector('.super-admin-content:has-text("Platform control center")', { timeout: 5000 }).catch(() => {})
   check((await page.innerText('.super-admin-content')).includes('Platform control center'), 'OVERVIEW from a management page returns to the real overview (/dashboard)')
   await page.goto(BASE + '/super-admin/workspaces'); await page.waitForSelector('.super-admin-back-link')
   await page.click('.super-admin-back-link'); await page.waitForURL('**/dashboard')

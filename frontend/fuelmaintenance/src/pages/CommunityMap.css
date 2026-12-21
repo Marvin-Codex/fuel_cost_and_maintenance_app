@@ -107,3 +107,5 @@
 .cm-me { display: block; width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(37, 99, 235, .45), 0 1px 4px rgba(0, 0, 0, .35); animation: cm-me-pulse 2s ease-out infinite; }
 @keyframes cm-me-pulse { 70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0), 0 1px 4px rgba(0, 0, 0, .35); } 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 1px 4px rgba(0, 0, 0, .35); } }
 @media (prefers-reduced-motion: reduce) { .cm-me { animation: none; } }
+
+.cm-list h3.cm-sub { margin-top: 14px; }

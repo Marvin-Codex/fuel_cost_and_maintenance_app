@@ -744,6 +744,16 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
       .map((p) => ({ place: p, meters: origin.distanceTo([p.latitude, p.longitude]) }))
       .sort((a, b) => a.meters - b.meters)
   }, [places, viewport, userPos])
+  // Road reports in the frame, same ordering rule as places.
+  const reportsInView = useMemo(() => {
+    const from = userPos ?? viewport
+    const origin = from ? L.latLng(from.lat, from.lng) : null
+    const b = viewport?.bounds
+    return reports
+      .filter((r) => !b || (r.latitude >= b.south && r.latitude <= b.north && r.longitude >= b.west && r.longitude <= b.east))
+      .map((r) => ({ report: r, meters: origin ? origin.distanceTo([r.latitude, r.longitude]) : (r.distance_m ?? 0) }))
+      .sort((x, y) => x.meters - y.meters)
+  }, [reports, viewport, userPos])
   const selected = useMemo(() => places.find((p) => p.id === selectedId) ?? null, [places, selectedId])
 
   function toggleCategory(slug) {
@@ -890,6 +900,28 @@ export default function CommunityMap({ onBack, isModerator = false, signedIn = t
                   </li>
                 ))}
               </ul>
+            )}
+            {reportsInView.length > 0 && (
+              <>
+                <h3 className="cm-sub">Road reports <span>{reportsInView.length}</span></h3>
+                <ul aria-label="Road reports in view">
+                  {reportsInView.map(({ report, meters }) => {
+                    const info = kindInfo(report.kind)
+                    return (
+                      <li key={report.id}>
+                        <button type="button" onClick={() => { setSelectedReportId(report.id); setSelectedId(null); setFlyTarget({ lat: report.latitude, lng: report.longitude, at: Date.now() }) }}>
+                          <span className="cm-dot" style={{ background: safeColor(info.color) }} aria-hidden="true" />
+                          <span className="cm-li-main">
+                            <strong>{info.label}</strong>
+                            {report.note && <small>{report.note}</small>}
+                          </span>
+                          <span className="cm-li-side"><small>{formatDistance(meters)}</small></span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
             )}
           </aside>
         )}

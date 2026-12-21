@@ -345,6 +345,24 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     return rows;
   }
 
+  /// Road reports inside the frame, nearest first (same rule as [_inView]).
+  List<({RoadReport report, double meters})> get _reportsInView {
+    final bounds = _bounds;
+    final origin = _user ?? _center;
+    final rows = [
+      for (final r in _reports)
+        if (bounds == null || bounds.contains(r.point))
+          (
+            report: r,
+            meters: origin == null
+                ? (r.distanceM ?? 0).toDouble()
+                : const Distance().as(LengthUnit.Meter, origin, r.point),
+          ),
+    ];
+    rows.sort((a, b) => a.meters.compareTo(b.meters));
+    return rows;
+  }
+
   void _startAdding() {
     if (!widget.signedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -451,6 +469,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
 
   void _openList() {
     final rows = _inView; // a snapshot of what is on screen when the list is opened
+    final reportRows = _reportsInView;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -474,7 +493,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                 ),
               ),
               Expanded(
-                child: rows.isEmpty
+                child: rows.isEmpty && reportRows.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
@@ -487,9 +506,37 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                       )
                     : ListView.separated(
                         controller: controller,
-                        itemCount: rows.length,
+                        itemCount: rows.length + (reportRows.isEmpty ? 0 : reportRows.length + 1),
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, i) {
+                          if (i >= rows.length) {
+                            if (i == rows.length) {
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+                                child: Text('Road reports (${reportRows.length})',
+                                    style: Theme.of(context).textTheme.titleMedium),
+                              );
+                            }
+                            final row = reportRows[i - rows.length - 1];
+                            final r = row.report;
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: r.info.color,
+                                child: Icon(r.info.icon, color: Colors.white, size: 20),
+                              ),
+                              title: Text(r.info.label),
+                              subtitle: r.note.isEmpty
+                                  ? null
+                                  : Text(r.note, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              trailing: Text(formatDistance(row.meters.round()),
+                                  style: Theme.of(context).textTheme.bodySmall),
+                              onTap: () {
+                                Navigator.pop(sheetContext);
+                                _mapController.move(r.point, 16);
+                                _openReport(r);
+                              },
+                            );
+                          }
                           final place = rows[i].place;
                           return ListTile(
                             leading: CircleAvatar(
