@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -8,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../services/api_service.dart';
 import 'map_api.dart';
+import 'map_cache.dart';
 import 'map_models.dart';
 
 const LatLng _kampala = LatLng(0.3476, 32.5825);
@@ -23,7 +25,8 @@ String formatDistance(int? meters) {
 
 /// Community map: places near you with ratings, reviews and contacts.
 ///
-/// Online-only for now. Reading is public; adding a place or a review needs a signed-in
+/// Works offline: what you have seen is kept on the device, and reports, places, prices,
+/// votes, flags and reviews made without a connection are saved and sent later. Reading is public; adding a place or a review needs a signed-in
 /// account (the server enforces that). Moderation lives in [MapModerationPage] and is only
 /// offered to staff.
 class CommunityMapPage extends StatefulWidget {
@@ -32,8 +35,11 @@ class CommunityMapPage extends StatefulWidget {
     required this.api,
     required this.signedIn,
     this.isModerator = false,
+    this.cache,
   });
 
+  /// Offline storage. Without it the map works online only.
+  final MapCache? cache;
   final ApiService api;
   final bool signedIn;
   final bool isModerator;
@@ -43,7 +49,9 @@ class CommunityMapPage extends StatefulWidget {
 }
 
 class _CommunityMapPageState extends State<CommunityMapPage> {
-  late final MapApi _map = MapApi(widget.api);
+  late final MapApi _map = MapApi(widget.api, cache: widget.cache);
+  Future<void> _cacheReady = Future.value();
+  StreamSubscription<List<ConnectivityResult>>? _connectivity;
   final MapController _mapController = MapController();
   final TextEditingController _searchController = TextEditingController();
 
@@ -79,11 +87,53 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
   @override
   void initState() {
     super.initState();
+    _map.onQueued = (message) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    };
+    _cacheReady = _bindCache();
     _loadCategories();
+    _connectivity = Connectivity().onConnectivityChanged.listen((results) {
+      if (results.any((r) => r != ConnectivityResult.none)) _syncNow();
+    });
+  }
+
+  /// Ties the offline data to the signed-in account (switching accounts wipes it).
+  Future<void> _bindCache() async {
+    final cache = widget.cache;
+    if (cache == null) return;
+    try {
+      final profile = await widget.api.getCachedUserProfile();
+      final id = profile?['id']?.toString();
+      await cache.bindOwner(widget.signedIn && id != null && id.isNotEmpty ? id : 'anon');
+      await _map.refreshPending();
+      if (widget.signedIn) unawaited(_syncNow(quiet: true));
+    } catch (_) {
+      // Offline storage is optional; the online map still works.
+    }
+  }
+
+  /// Sends writes saved while offline, then refreshes the map.
+  Future<void> _syncNow({bool quiet = false}) async {
+    if (!widget.signedIn || !mounted) return;
+    await _cacheReady;
+    if (_map.pendingWrites.value == 0) return;
+    final sent = await _map.flushOutbox();
+    if (!mounted) return;
+    if (sent > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(sent == 1 ? 'Sent 1 saved change.' : 'Sent $sent saved changes.')));
+      _scheduleFetch(force: true);
+    } else if (!quiet && _map.pendingWrites.value > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Still waiting for a connection. Your changes are safe on this phone.')));
+    }
   }
 
   @override
   void dispose() {
+    _connectivity?.cancel();
+    _map.onQueued = null;
     _debounce?.cancel();
     _searchController.dispose();
     _mapController.dispose();
@@ -94,6 +144,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
       '${(_selectedSlugs.toList()..sort()).join(',')}|${(_selectedSpecs.toList()..sort()).join(',')}|$_query';
 
   Future<void> _loadCategories() async {
+    await _cacheReady;
     try {
       final categories = await _map.categories();
       if (!mounted) return;
@@ -138,6 +189,8 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
   Future<void> _fetch({bool force = false}) async {
     final center = _center;
     if (center == null || !mounted || _initialLocating) return;
+    await _cacheReady;
+    if (!mounted) return;
     final key = _filterKey;
     final last = _lastFetch;
     // Fetch more than what is on screen, so small pans never reveal places that were not loaded.
@@ -541,6 +594,55 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
               },
             ),
           ),
+        ValueListenableBuilder<bool>(
+          valueListenable: _map.offline,
+          builder: (context, off, _) => off
+              ? Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.cloud_off, size: 18, color: scheme.onSecondaryContainer),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Offline. Showing places and reports saved on this phone.',
+                        style: TextStyle(color: scheme.onSecondaryContainer),
+                      ),
+                    ),
+                  ]),
+                )
+              : const SizedBox.shrink(),
+        ),
+        ValueListenableBuilder<int>(
+          valueListenable: _map.pendingWrites,
+          builder: (context, n, _) => n > 0
+              ? Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+                  decoration: BoxDecoration(
+                    color: scheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.sync, size: 18, color: scheme.onTertiaryContainer),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        n == 1 ? '1 change waiting to send' : '$n changes waiting to send',
+                        style: TextStyle(color: scheme.onTertiaryContainer),
+                      ),
+                    ),
+                    TextButton(onPressed: _syncNow, child: const Text('Send now')),
+                  ]),
+                )
+              : const SizedBox.shrink(),
+        ),
         if (_error != null)
           Container(
             width: double.infinity,
@@ -904,8 +1006,13 @@ class _PlaceSheetState extends State<_PlaceSheet> {
       _notice = null;
     });
     try {
-      await widget.api.saveReview(widget.place.id, _rating, _text.text.trim());
+      final sent =
+          await widget.api.saveReview(widget.place.id, _rating, _text.text.trim());
       if (!mounted) return;
+      if (!sent) {
+        setState(() => _notice = 'Saved on your phone. It will be sent when you are online.');
+        return;
+      }
       _changed = true;
       _hasMine = true;
       _notice = 'Thanks, your review is saved.';
@@ -1507,13 +1614,14 @@ class _AddReportSheetState extends State<_AddReportSheet> {
       _error = null;
     });
     try {
-      await widget.api.createReport(
+      final sent = await widget.api.createReport(
         kind: _kind,
         note: _note.text.trim(),
         lat: widget.point.latitude,
         lng: widget.point.longitude,
       );
-      if (mounted) Navigator.pop(context, true);
+      // false = saved on the device; the API already told the user, so no "posted" message.
+      if (mounted) Navigator.pop(context, sent);
     } on MapApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {

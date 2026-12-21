@@ -7,6 +7,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'core/app_theme.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
+import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
 import 'models/vehicle.dart';
@@ -111,6 +112,7 @@ class _DashboardPageState extends State<DashboardPage> {
   };
 
   final AppDatabase _appDatabase = AppDatabase();
+  late final MapCache _mapCache = MapCache(_appDatabase);
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
   late final LocalTripStore _tripStore = LocalTripStore(_appDatabase);
@@ -1732,7 +1734,10 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
       ),
       CommunityMapPage(
-          api: _api, signedIn: _hasSession, isModerator: _canModerateMap),
+          api: _api,
+          signedIn: _hasSession,
+          isModerator: _canModerateMap,
+          cache: _mapCache),
       _canModerateMap
           ? MapModerationPage(api: _api, isModerator: true)
           : const SizedBox.shrink(),
