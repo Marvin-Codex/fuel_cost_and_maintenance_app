@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
+import { PLATFORM_ROLE_LABEL, platformNavItems, platformRoute } from '../components/platformNav'
 import DashboardHeader from '../components/DashboardHeader'
 import { useNavigate } from 'react-router-dom'
 import * as auth from '../api/auth'
@@ -169,7 +170,6 @@ function DashboardContent() {
       return false
     }
   })
-  const [superAdminSection, setSuperAdminSection] = useState('sa-overview')
 
   useEffect(() => {
     try {
@@ -554,35 +554,10 @@ function DashboardContent() {
   // such as `members.manage` belong to an organization owner, not the platform.
   const isSuperAdmin = isPlatformSuperUser
 
-  const superAdminNavItems = [
-    { id: 'sa-overview', label: 'OVERVIEW', allowed: true, icon: <Icon><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></Icon> },
-    { id: 'sa-workspaces', label: 'WORKSPACES', allowed: true, icon: <Icon><path d="M3 21h18M6 21V3h12v18M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01" /></Icon> },
-    { id: 'sa-plans', label: 'PLANS', allowed: true, icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></Icon> },
-    { id: 'sa-users', label: 'USERS', allowed: true, icon: <Icon><circle cx="9" cy="8" r="3" /><path d="M3 20c.5-3.4 2.5-5 6-5s5.5 1.6 6 5M16 5c2.5.5 3.5 2 3.5 4M17 15c2.5.5 3.5 2 4 5" /></Icon> },
-    { id: 'sa-memberships', label: 'MEMBERSHIPS', allowed: true, icon: <Icon><path d="M4 5h16v14H4zM8 9h8M8 13h5" /></Icon> },
-    { id: 'sa-roles', label: 'ROLES', allowed: true, icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /></Icon> },
-    { id: 'sa-map', label: 'MAP', allowed: true, icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
-    // Superusers are moderators by definition, so this is always listed here.
-    { id: 'sa-map-moderation', label: 'MAP REVIEW', allowed: true, icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /><path d="m9 12 2 2 4-4" /></Icon> },
-    { id: 'sa-vehicle-presets', label: 'VEHICLE PRESETS', allowed: true, icon: <Icon><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon> },
-  ]
-
+  // Every platform section is its own URL, so back/forward and bookmarks work and the
+  // sidebar is identical on the overview and on the management pages.
   const handleSuperAdminNav = (id) => {
-    const route = ({
-      'sa-workspaces': '/super-admin/workspaces',
-      'sa-plans': '/super-admin/plans',
-      'sa-users': '/super-admin/users',
-      'sa-memberships': '/super-admin/memberships',
-      'sa-roles': '/super-admin/roles',
-      'sa-vehicle-presets': '/super-admin/vehicle-presets',
-    })[id]
-    if (route) {
-      navigate(route)
-      return
-    }
-    setSuperAdminSection(id)
-    if (id === 'sa-map' || id === 'sa-map-moderation') return
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (id !== 'sa-overview') navigate(platformRoute(id))
   }
 
   if (isSuperAdmin) {
@@ -593,30 +568,23 @@ function DashboardContent() {
           syncState={syncState}
           pending={pending}
           profileName={organization?.name ?? 'Platform Admin'}
-          roleLabel={roleLabel}
-          profilePath="/super-admin"
+          roleLabel={PLATFORM_ROLE_LABEL}
+          profilePath="/dashboard"
           onSignOut={signOut}
         />
 
         <Sidebar
-          items={superAdminNavItems}
-          activeTab={superAdminSection}
+          items={platformNavItems}
+          activeTab="sa-overview"
           onTabChange={handleSuperAdminNav}
           collapsed={sidebarCollapsed}
           onCollapsedChange={setSidebarCollapsed}
           title="PLATFORM"
           subtitle="Super Admin"
           ariaLabel="Platform sections"
-          footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>{roleLabel}</strong></div>}
+          footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>SUPER ADMIN</strong></div>}
         />
 
-        {superAdminSection === 'sa-map' || superAdminSection === 'sa-map-moderation' ? (
-          <section className="dashboard-content super-admin-content">
-            {superAdminSection === 'sa-map'
-              ? <CommunityMap isModerator onBack={() => setSuperAdminSection('sa-overview')} />
-              : <MapModeration isModerator onBack={() => setSuperAdminSection('sa-overview')} />}
-          </section>
-        ) : (
         <section className="dashboard-content super-admin-content">
           <div className="super-admin-hero" id="sa-overview">
             <div>
@@ -696,7 +664,6 @@ function DashboardContent() {
             </section>
           </div>
         </section>
-        )}
       </main>
     )
   }
