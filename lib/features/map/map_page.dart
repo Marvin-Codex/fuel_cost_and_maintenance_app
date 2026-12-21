@@ -796,7 +796,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                         ),
                     ],
                   ),
-                  RichAttributionWidget(
+                  const RichAttributionWidget(
                     attributions: [
                       TextSourceAttribution('OpenStreetMap contributors'),
                     ],
