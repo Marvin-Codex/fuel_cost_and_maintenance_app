@@ -300,7 +300,7 @@ class MapApi {
 
   Future<void> _queue(String kind, Map<String, dynamic> payload, String message) async {
     await _cache!.enqueue(kind, payload);
-    pendingWrites.value = await _cache!.outboxCount();
+    pendingWrites.value = await _cache.outboxCount();
     onQueued?.call(message);
   }
 
