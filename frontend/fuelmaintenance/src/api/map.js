@@ -68,6 +68,8 @@ async function request(path, { method = 'GET', body, signal, params } = {}) {
   return data
 }
 
+/** Trip-planning search: community places first, then OpenStreetMap. Public. */
+export const searchPlaces = (q, signal) => request('/place-search/', { params: { q }, signal })
 export const listCategories = (signal) => request('/place-categories/', { signal })
 
 // Older servers do not send specializations / fuel_prices; default them so the UI never crashes.

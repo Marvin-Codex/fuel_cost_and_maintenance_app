@@ -381,3 +381,42 @@ class ModEdit {
         current: (json['current'] as Map?)?.cast<String, dynamic>() ?? const {},
       );
 }
+
+/// One place-search suggestion for trip planning: a community place or an OpenStreetMap hit.
+class PlaceHit {
+  const PlaceHit({
+    required this.source,
+    required this.primary,
+    required this.secondary,
+    required this.kind,
+    required this.point,
+  });
+
+  final String source; // 'community' or 'osm'
+  final String primary;
+  final String secondary;
+  final String kind;
+  final LatLng point;
+
+  bool get isCommunity => source == 'community';
+
+  /// Short text for the field once picked: "Name" or "Name, Area".
+  String get shortLabel {
+    final area = secondary.split(' · ').first.trim();
+    return isCommunity || area.isEmpty ? primary : '$primary, $area';
+  }
+
+  static PlaceHit? tryParse(Map<String, dynamic> json) {
+    final lat = (json['lat'] as num?)?.toDouble();
+    final lng = (json['lng'] as num?)?.toDouble();
+    final primary = (json['primary'] ?? '').toString();
+    if (lat == null || lng == null || primary.isEmpty) return null;
+    return PlaceHit(
+      source: (json['source'] ?? 'osm').toString(),
+      primary: primary,
+      secondary: (json['secondary'] ?? '').toString(),
+      kind: (json['kind'] ?? '').toString(),
+      point: LatLng(lat, lng),
+    );
+  }
+}

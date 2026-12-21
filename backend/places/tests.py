@@ -614,3 +614,91 @@ class PriceSpecEditTests(PlacesTestBase):
         self.garage.refresh_from_db()
         self.assertEqual(self.garage.name, 'Kato Motors')
         self.assertTrue(AuditLog.objects.filter(action='place.edit_reject').exists())
+
+
+class PlaceSearchTests(PlacesTestBase):
+    """Trip-planning search: community places first, then OpenStreetMap."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('places:place-search')
+        self.shell = make_place(self.fuel, 'Shell Ntinda', address_text='Ntinda Rd')
+        self.kato = make_place(self.mechanic, 'Kato Motors', address_text='Shell Lane')
+        self.pending = make_place(self.mechanic, 'Shellac Garage', status=Place.Status.PENDING)
+        self.hidden = make_place(self.mechanic, 'Shell Hidden', status=Place.Status.HIDDEN)
+
+    def search(self, q):
+        return self.client.get(self.url, {'q': q})
+
+    @staticmethod
+    def osm(*items):
+        import io, json
+        from unittest import mock
+        body = io.BytesIO(json.dumps(list(items)).encode())
+        cm = mock.MagicMock()
+        cm.__enter__.return_value = body
+        return mock.patch('places.search.urllib.request.urlopen', return_value=cm)
+
+    def test_public_and_short_queries_return_nothing(self):
+        self.assertEqual(self.search('').data['results'], [])
+        self.assertEqual(self.search('s').data['results'], [])
+
+    def test_name_matches_first_then_address_and_only_approved(self):
+        with self.osm():
+            res = self.search('shell')
+        self.assertEqual(res.status_code, 200)
+        names = [r['primary'] for r in res.data['results']]
+        self.assertEqual(names, ['Shell Ntinda', 'Kato Motors'])  # startswith, then address match
+        self.assertNotIn('Shellac Garage', names)  # pending never appears
+        self.assertNotIn('Shell Hidden', names)
+        first = res.data['results'][0]
+        self.assertEqual(first['source'], 'community')
+        self.assertEqual(first['kind'], self.fuel.name)
+
+    def test_osm_results_follow_community_and_are_shaped(self):
+        item = {'place_id': 9, 'name': 'Entebbe', 'display_name': 'Entebbe, Wakiso, Uganda',
+                'lat': '0.05', 'lon': '32.46', 'type': 'town', 'category': 'place'}
+        with self.osm(item):
+            res = self.search('ntinda')
+        results = res.data['results']
+        self.assertEqual(results[0]['source'], 'community')
+        osm = [r for r in results if r['source'] == 'osm']
+        self.assertEqual(osm[0]['primary'], 'Entebbe')
+        self.assertEqual(osm[0]['secondary'], 'Wakiso · Uganda')
+        self.assertEqual(osm[0]['kind'], 'Town')
+        self.assertEqual((osm[0]['lat'], osm[0]['lng']), (0.05, 32.46))
+
+    def test_osm_duplicate_of_a_community_place_is_dropped(self):
+        dup = {'place_id': 1, 'name': 'Shell Ntinda', 'display_name': 'Shell Ntinda, Kampala',
+               'lat': str(KAMPALA[0]), 'lon': str(KAMPALA[1]), 'type': 'fuel'}
+        with self.osm(dup):
+            res = self.search('shell ntinda')
+        self.assertEqual([r['source'] for r in res.data['results']], ['community'])
+
+    def test_osm_outage_still_returns_community_results_and_is_not_cached(self):
+        import urllib.error
+        from unittest import mock
+        with mock.patch('places.search.urllib.request.urlopen', side_effect=urllib.error.URLError('down')) as m:
+            res = self.search('shell')
+            self.search('shell')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['results'][0]['primary'], 'Shell Ntinda')
+        self.assertEqual(m.call_count, 2)  # failures are retried, not cached
+
+    def test_osm_success_is_cached(self):
+        item = {'place_id': 9, 'name': 'Jinja', 'display_name': 'Jinja, Uganda', 'lat': '0.4', 'lon': '33.2'}
+        with self.osm(item) as m:
+            self.search('jinja')
+            self.search('Jinja')
+        self.assertEqual(m.call_count, 1)
+
+    def test_two_letter_queries_do_not_hit_osm(self):
+        with self.osm() as m:
+            self.search('sh')
+        self.assertEqual(m.call_count, 0)
+
+    def test_bad_osm_rows_are_skipped(self):
+        junk = [{'display_name': 'x', 'lat': 'nope', 'lon': '1'}, {'lat': '1', 'lon': '1'}]
+        with self.osm(*junk):
+            res = self.search('zzzz')
+        self.assertEqual(res.data['results'], [])
