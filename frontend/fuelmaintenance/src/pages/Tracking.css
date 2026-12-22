@@ -1,0 +1,30 @@
+.tk-page { display: flex; flex-direction: column; gap: 12px; }
+.tk-head { display: flex; align-items: center; gap: 12px; }
+.tk-head h2 { margin: 0; }
+.tk-eyebrow { margin: 0; font-size: 11px; letter-spacing: .12em; color: #0ea5c4; }
+.tk-add { margin-left: auto; }
+.tk-back, .tk-add, .tk-actions button, .tk-trail button, .tk-manage button { border: 1px solid #0ea5c4; background: transparent; color: inherit; border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
+.tk-actions button:first-child, .tk-add { background: #0f766e; border-color: #0f766e; color: #fff; }
+.tk-ghost { opacity: .85; }
+.tk-danger { border-color: #dc2626 !important; color: #dc2626 !important; }
+.tk-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 520px; }
+.tk-map { min-height: 520px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(100, 116, 139, .35); }
+.tk-list { border: 1px solid rgba(100, 116, 139, .35); border-radius: 12px; padding: 8px; overflow: auto; max-height: 560px; }
+.tk-list ul { list-style: none; margin: 0; padding: 0; }
+.tk-item { padding: 8px 4px; border-bottom: 1px solid rgba(100, 116, 139, .2); }
+.tk-item-main { display: flex; gap: 10px; align-items: center; width: 100%; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; padding: 0; font: inherit; }
+.tk-item-main:disabled { cursor: default; opacity: .7; }
+.tk-item-text { display: flex; flex-direction: column; }
+.tk-item-text small, .tk-muted { color: #64748b; }
+.tk-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.tk-trail, .tk-manage { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.tk-manage select { flex: 1; min-width: 0; }
+.tk-pin-wrap { background: none; border: 0; }
+.tk-pin { display: block; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.35); }
+.tk-form, .tk-token { display: grid; gap: 10px; padding: 14px; border: 1px solid rgba(100, 116, 139, .35); border-radius: 12px; max-width: 560px; }
+.tk-form label { display: grid; gap: 4px; font-size: 13px; }
+.tk-form input, .tk-form select { padding: 8px; border-radius: 8px; border: 1px solid rgba(100, 116, 139, .5); font: inherit; }
+.tk-token code { display: block; padding: 8px; border-radius: 8px; background: rgba(100, 116, 139, .15); word-break: break-all; }
+.tk-actions { display: flex; gap: 8px; }
+.tk-error { color: #dc2626; margin: 0; }
+@media (max-width: 860px) { .tk-body { grid-template-columns: 1fr; } .tk-map { min-height: 380px; } }
