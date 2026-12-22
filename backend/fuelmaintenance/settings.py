@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'routing',
     'telemetry',
     'places',
+    'trackers',
 ]
 
 MIDDLEWARE = [
@@ -157,6 +158,8 @@ REST_FRAMEWORK = {
         'places_read': os.environ.get('PLACES_READ_RATE', '120/minute'),
         'places_write': os.environ.get('PLACES_WRITE_RATE', '30/hour'),
         'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
+        # One gateway sends for many trackers, so this is high; direct devices share it per IP.
+        'tracker_ingest': os.environ.get('TRACKER_INGEST_RATE', '1200/minute'),
     },
 }
 
@@ -242,3 +245,6 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Shared secret for the tracker TCP gateway (Authorization: Gateway <key>). Empty disables it.
+TRACKER_GATEWAY_KEY = os.environ.get('TRACKER_GATEWAY_KEY', '')
