@@ -14,6 +14,7 @@ from vehicles.odometer import advance_odometer
 
 from .models import Trip, GpsPoint
 from .serializers import TripSerializer, GpsPointSerializer
+from .insights import driving_insights
 from .track import track_stats
 
 
@@ -171,10 +172,12 @@ class TripViewSet(VehicleScopedViewSet):
             }
             for r in rows
         ]
+        stats = track_stats(points)
         return Response({
             'trip': TripSerializer(trip, context=self.get_serializer_context()).data,
             'points': points,
-            'stats': track_stats(points),
+            'stats': stats,
+            'insights': driving_insights(points, stats['distance_km']),
         })
 
     @action(detail=True, methods=['post'], url_path='gps-points/batch')

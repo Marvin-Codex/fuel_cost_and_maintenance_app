@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { getTripTrack } from '../../api/trips'
@@ -41,6 +41,8 @@ function FitAndFollow({ bounds, position, follow }) {
   }, [position, follow, map])
   return null
 }
+
+const EVENT_LABEL = { harsh_braking: 'Harsh braking', harsh_acceleration: 'Harsh acceleration', speeding: 'Speeding', idle: 'Idling' }
 
 function Stat({ label, value, sub }) {
   return <div className="tr-stat"><span>{label}</span><strong>{value}</strong>{sub && <small>{sub}</small>}</div>
@@ -111,6 +113,8 @@ export default function TripReplay({ trip, onClose }) {
   }, [idx, dir])
 
   const stats = data?.stats
+  const insights = data?.insights
+  const events = insights?.events || []
   const first = Math.max(0, Math.floor(scroll / ROW_H) - 2)
   const visible = points.slice(first, first + VIEW_ROWS + 6)
 
@@ -142,12 +146,41 @@ export default function TripReplay({ trip, onClose }) {
             <Stat label="POINTS" value={stats.point_count} />
           </div>
 
+          {insights && (
+            <div className="tr-insights" aria-label="Driving insights">
+              <div className="tr-insight-head">
+                <Stat label="DRIVING SCORE" value={insights.score === null ? '—' : `${insights.score}/100`} />
+                <Stat label="HARSH BRAKING" value={insights.harsh_braking} />
+                <Stat label="HARSH ACCEL." value={insights.harsh_acceleration} />
+                <Stat label="SPEEDING" value={insights.speeding} />
+                <Stat label="IDLING" value={hms(insights.idle_seconds)} sub={`${insights.idle_stops} stop${insights.idle_stops === 1 ? '' : 's'}`} />
+              </div>
+              {events.length > 0 && (
+                <ul className="tr-events">
+                  {events.map((e, i) => (
+                    <li key={i}>
+                      <button type="button" onClick={() => { setDir(0); seek(e.offset_seconds * 1000) }}>
+                        <b>{EVENT_LABEL[e.type] || e.type}</b>
+                        <span>{clock(new Date(e.timestamp).getTime())}</span>
+                        <span>{e.type === 'idle' ? hms(e.duration_seconds) : e.type === 'speeding' ? `${e.speed_kmh} km/h` : `${Math.abs(e.value).toFixed(1)} m/s²`}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           <div className="tr-map">
             <MapContainer center={path[0]} zoom={14} minZoom={3} maxZoom={19} style={{ height: '100%', width: '100%' }}>
               <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="/osm-tiles/{z}/{x}/{y}.png" />
               <FitAndFollow bounds={path} position={here} follow={follow && dir !== 0} />
               <Polyline positions={path} pathOptions={{ color: '#94a3b8', weight: 5, opacity: 0.7 }} />
               <Polyline positions={walked} pathOptions={{ color: '#0ea5c4', weight: 5 }} />
+              {events.filter((e) => e.type !== 'idle').map((e, i) => (
+                <CircleMarker key={i} center={[e.latitude, e.longitude]} radius={6}
+                  pathOptions={{ color: e.type === 'speeding' ? '#dc2626' : e.type === 'harsh_braking' ? '#ea580c' : '#ca8a04', fillOpacity: 0.85 }} />
+              ))}
               <Marker position={path[0]} icon={startPin} interactive={false} />
               <Marker position={path[path.length - 1]} icon={finishPin} interactive={false} />
               {here && <Marker position={here} icon={markerIcon} zIndexOffset={1000} interactive={false} />}

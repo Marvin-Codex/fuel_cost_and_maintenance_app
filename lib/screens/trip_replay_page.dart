@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../features/map/map_api.dart';
 import '../features/trips/track_stats.dart';
+import '../features/trips/trip_insights.dart';
 import '../models/gps_point.dart';
 import '../models/trip.dart';
 import '../services/api_service.dart';
@@ -36,6 +37,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
 
   List<GpsPoint> _points = const [];
   TrackStats _stats = TrackStats.compute(const []);
+  TripInsights? _insights;
   bool _loading = true;
   String? _error;
 
@@ -68,15 +70,26 @@ class _TripReplayPageState extends State<TripReplayPage> {
   Future<void> _load() async {
     try {
       var pts = sortByTime(await widget.gpsStore.getPointsForTrip(widget.trip.id));
-      if (pts.length < 2 && widget.api != null) {
-        final data = await MapApi(widget.api!)
-            .call('GET', '/api/v1/trips/${widget.trip.id}/track/');
-        if (data is Map) pts = parseTrackPoints(data['points']);
+      TripInsights? insights;
+      if (widget.api != null) {
+        // Insights (and the trail of trips recorded elsewhere) come from the server.
+        try {
+          final data = await MapApi(widget.api!)
+              .call('GET', '/api/v1/trips/${widget.trip.id}/track/');
+          if (data is Map) {
+            insights = TripInsights.tryParse(data['insights']);
+            if (pts.length < 2) pts = parseTrackPoints(data['points']);
+          }
+        } catch (_) {
+          // Offline or not yet synced: fall back to the local trail alone.
+          if (pts.length < 2) rethrow;
+        }
       }
       if (!mounted) return;
       setState(() {
         _points = pts;
         _stats = TrackStats.compute(pts);
+        _insights = insights;
         _loading = false;
       });
     } catch (e) {
@@ -165,6 +178,44 @@ class _TripReplayPageState extends State<TripReplayPage> {
         ),
       );
 
+  Widget _insightsBlock(TripInsights ins) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(children: [
+            _stat('Driving score', ins.score == null ? '—' : '${ins.score}/100'),
+            _stat('Harsh braking', '${ins.harshBraking}'),
+            _stat('Harsh accel.', '${ins.harshAcceleration}'),
+            _stat('Speeding', '${ins.speeding}'),
+            _stat('Idling', '${_dur(Duration(seconds: ins.idleSeconds))} (${ins.idleStops})'),
+          ]),
+          if (ins.events.isNotEmpty)
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final e in ins.events)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ActionChip(
+                        label: Text('${e.label} · ${_clock(e.timestamp)}'),
+                        onPressed: () {
+                          _setDir(0);
+                          _seek(e.offsetSeconds * 1000);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
@@ -226,6 +277,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
             ]),
           ),
         ),
+        if (_insights != null) _insightsBlock(_insights!),
         SizedBox(
           height: 240,
           child: FlutterMap(
@@ -251,6 +303,20 @@ class _TripReplayPageState extends State<TripReplayPage> {
                 Polyline(points: walked, strokeWidth: 5, color: primary),
               ]),
               MarkerLayer(markers: [
+                for (final e in _insights?.events ?? const <TripEvent>[])
+                  if (e.type != 'idle')
+                    Marker(
+                      point: LatLng(e.latitude, e.longitude),
+                      width: 16,
+                      height: 16,
+                      child: Icon(Icons.circle,
+                          size: 12,
+                          color: e.type == 'speeding'
+                              ? Colors.red
+                              : e.type == 'harsh_braking'
+                                  ? Colors.deepOrange
+                                  : Colors.amber),
+                    ),
                 Marker(
                   point: all.first,
                   width: 28,

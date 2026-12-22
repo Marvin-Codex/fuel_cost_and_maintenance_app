@@ -393,6 +393,15 @@ class TripTrackTests(APITestCase):
         return {'latitude': lat, 'longitude': lng,
                 'timestamp': (self.start + timedelta(seconds=seconds)).isoformat(), **extra}
 
+    def test_track_includes_driving_insights(self):
+        self.upload([self.pt(0, 0.300, speed_kmh='0'), self.pt(2, 0.3003, speed_kmh='36'),
+                     self.pt(4, 0.3006, speed_kmh='0')])
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 200, res.data)
+        ins = res.data['insights']
+        self.assertEqual((ins['harsh_acceleration'], ins['harsh_braking']), (1, 1))
+        self.assertEqual({e['type'] for e in ins['events']}, {'harsh_acceleration', 'harsh_braking'})
+
     def test_track_returns_ordered_points_and_stats(self):
         # ~111 m north per 0.001 deg, 60 s each => ~6.7 km/h; then a stop.
         self.upload([self.pt(120, 0.302, speed_kmh='7.0'), self.pt(0, 0.300, speed_kmh='0.0'),

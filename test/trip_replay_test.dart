@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fuel_cost_and_maintenance_app/features/trips/track_stats.dart';
+import 'package:fuel_cost_and_maintenance_app/features/trips/trip_insights.dart';
 import 'package:fuel_cost_and_maintenance_app/models/gps_point.dart';
 
 GpsPoint _p(int sec, double lat, {double? speed}) => GpsPoint(
@@ -70,5 +71,32 @@ void main() {
     expect(j['longitude'], 32.987654);
     expect(j['speed_kmh'], 33.33);
     expect(j['heading'], 0.0);
+  });
+
+  test('TripInsights parses the API shape and skips bad events', () {
+    final ins = TripInsights.tryParse({
+      'score': 82,
+      'harsh_braking': 1,
+      'harsh_acceleration': 0,
+      'speeding': 0,
+      'idle_seconds': 150,
+      'idle_stops': 1,
+      'events': [
+        {
+          'type': 'harsh_braking',
+          'timestamp': '2026-12-20T08:04:00Z',
+          'offset_seconds': 240.0,
+          'latitude': 0.308,
+          'longitude': 32.608,
+          'value': -3.4,
+        },
+        {'type': 'idle', 'offset_seconds': 1},
+      ],
+    })!;
+    expect(ins.score, 82);
+    expect(ins.events.length, 1);
+    expect(ins.events.first.label, 'Harsh braking');
+    expect(ins.events.first.offsetSeconds, 240.0);
+    expect(TripInsights.tryParse(null), isNull);
   });
 }
