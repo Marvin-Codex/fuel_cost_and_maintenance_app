@@ -18,6 +18,7 @@ import '../services/api_service.dart';
 import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
 import '../widgets/pull_to_refresh.dart';
+import 'trip_replay_page.dart';
 
 class TripsPage extends StatefulWidget {
   const TripsPage({
@@ -421,78 +422,19 @@ class _TripsPageState extends State<TripsPage> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Close'),
           ),
-          if (hasTracks)
-            TextButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                _showPlayback(trip, points);
-              },
-              icon: const Icon(Icons.play_circle),
-              label: const Text('View route'),
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _showPlayback(Trip trip, List<GpsPoint> points) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Recording: ${trip.startLocation}'),
-        content: SizedBox(
-          height: 400,
-          width: double.maxFinite,
-          child: FlutterMap(
-            options: MapOptions(
-              initialCenter: LatLng(points.first.latitude, points.first.longitude),
-              initialZoom: 14,
-              maxZoom: 18,
-            ),
-            children: [
-              TileLayer(
-                urlTemplate:
-                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'fuel_cost_and_maintenance_app',
-              ),
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points:
-                        points.map((p) => LatLng(p.latitude, p.longitude)).toList(),
-                    strokeWidth: 4,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
-              ),
-              MarkerLayer(
-                markers: [
-                  // Start point
-                  Marker(
-                    point: LatLng(points.first.latitude, points.first.longitude),
-                    width: 32,
-                    height: 32,
-                    child: const Icon(Icons.trip_origin,
-                        color: Colors.green, size: 24),
-                  ),
-                  // End point
-                  Marker(
-                    point:
-                        LatLng(points.last.latitude, points.last.longitude),
-                    width: 32,
-                    height: 32,
-                    child: const Icon(Icons.flag,
-                        color: Colors.blue, size: 24),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.of(this.context).push(MaterialPageRoute<void>(
+                builder: (_) => TripReplayPage(
+                  trip: trip,
+                  gpsStore: widget.gpsStore,
+                  api: widget.api,
+                ),
+              ));
+            },
+            icon: const Icon(Icons.play_circle),
+            label: const Text('View trail'),
           ),
         ],
       ),

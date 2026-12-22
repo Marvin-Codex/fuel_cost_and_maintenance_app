@@ -57,16 +57,22 @@ class GpsPoint {
         timestamp: timestamp ?? this.timestamp,
       );
 
-  Map<String, dynamic> toJson() => {
-        'latitude': latitude,
-        'longitude': longitude,
-        if (altitude != null) 'altitude': altitude,
-        if (speedKmh != null) 'speed_kmh': speedKmh,
-        if (heading != null) 'heading': heading,
-        if (odometer != null) 'odometer': odometer,
-        if (speedAccuracyKmh != null) 'speed_accuracy_kmh': speedAccuracyKmh,
-        if (horizontalAccuracy != null)
-          'horizontal_accuracy': horizontalAccuracy,
-        'timestamp': timestamp.toUtc().toIso8601String(),
-      };
+  /// Rounded to what the backend accepts (lat/lng 6 decimals, speed/altitude 2, heading 1).
+  Map<String, dynamic> toJson() {
+    double r(double v, int d) => double.parse(v.toStringAsFixed(d));
+    return {
+      'latitude': r(latitude, 6),
+      'longitude': r(longitude, 6),
+      if (altitude != null) 'altitude': r(altitude!, 2),
+      if (speedKmh != null && speedKmh! >= 0) 'speed_kmh': r(speedKmh!, 2),
+      if (heading != null && heading! >= 0 && heading! < 360)
+        'heading': r(heading!, 1) >= 360 ? 0.0 : r(heading!, 1),
+      if (odometer != null) 'odometer': odometer,
+      if (speedAccuracyKmh != null && speedAccuracyKmh! >= 0)
+        'speed_accuracy_kmh': r(speedAccuracyKmh!, 2),
+      if (horizontalAccuracy != null && horizontalAccuracy! >= 0)
+        'horizontal_accuracy': r(horizontalAccuracy!, 2),
+      'timestamp': timestamp.toUtc().toIso8601String(),
+    };
+  }
 }
