@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import InsightsSummary from '../components/ui/InsightsSummary'
+import { drivingInsights, pathDistanceKm } from '../utils/drivingInsights'
 import { fleetPositions, listTrackers, registerTracker, revokeTracker, trackerHistory, updateTracker } from '../api/trackers'
 import './Tracking.css'
 
@@ -108,10 +110,12 @@ export default function Tracking({ vehicles = [], access, onBack }) {
   const [adding, setAdding] = useState(false)
   const [created, setCreated] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [trail, setTrail] = useState({ vehicle: null, points: [] })
+  const [trail, setTrail] = useState({ vehicle: null, points: [], hours: 1, insights: null })
   const [trailNote, setTrailNote] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const trailRequest = useRef(0)
+  const trailRef = useRef(trail)
+  useEffect(() => { trailRef.current = trail }, [trail])
 
   const load = useCallback(async (signal) => {
     try {
@@ -131,19 +135,30 @@ export default function Tracking({ vehicles = [], access, onBack }) {
     return () => { clearInterval(timer); controller.abort() }
   }, [load])
 
+  // While a route is shown, refresh it (and its insights) whenever the live positions refresh.
+  useEffect(() => {
+    const cur = trailRef.current
+    if (cur.vehicle) showTrail({ vehicle: cur.vehicle }, cur.hours, true)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fleet])
+
   const liveById = useMemo(() => Object.fromEntries(fleet.map((t) => [t.id, t])), [fleet])
   const rows = trackers.map((t) => liveById[t.id] ?? t)
 
-  async function showTrail(tracker, hours) {
+  async function showTrail(tracker, hours, quiet = false) {
     if (!tracker.vehicle) return
     const mine = ++trailRequest.current
-    setTrailNote('Loading route…')
+    if (!quiet) setTrailNote('Loading route…')
     try {
       const to = new Date()
       const from = new Date(to.getTime() - hours * 3600 * 1000)
       const data = await trackerHistory(tracker.vehicle, from.toISOString(), to.toISOString())
       if (mine !== trailRequest.current) return
-      setTrail({ vehicle: tracker.vehicle, points: data.positions.map((p) => [p.latitude, p.longitude]) })
+      setTrail({
+        vehicle: tracker.vehicle, hours,
+        points: data.positions.map((p) => [p.latitude, p.longitude]),
+        insights: drivingInsights(data.positions, pathDistanceKm(data.positions)),
+      })
       setTrailNote(data.count === 0 ? `No movement recorded in the last ${hours} h.` : data.truncated ? 'Showing the first part of a long route.' : null)
     } catch (err) {
       if (mine === trailRequest.current) setTrailNote(err.message)
@@ -216,8 +231,11 @@ export default function Tracking({ vehicles = [], access, onBack }) {
                   {t.vehicle && (
                     <div className="tk-trail" role="group" aria-label={`Route for ${t.vehicle_name}`}>
                       {RANGES.map((r) => <button key={r.id} type="button" onClick={() => showTrail(t, r.id)}>{r.label}</button>)}
-                      {trail.vehicle === t.vehicle && <button type="button" className="tk-ghost" onClick={() => { setTrail({ vehicle: null, points: [] }); setTrailNote(null) }}>Clear</button>}
+                      {trail.vehicle === t.vehicle && <button type="button" className="tk-ghost" onClick={() => { setTrail({ vehicle: null, points: [], hours: 1, insights: null }); setTrailNote(null) }}>Clear</button>}
                     </div>
+                  )}
+                  {t.vehicle && trail.vehicle === t.vehicle && trail.insights && (
+                    <InsightsSummary insights={trail.insights} limit={5} />
                   )}
                   {canManage && (
                     <div className="tk-manage">

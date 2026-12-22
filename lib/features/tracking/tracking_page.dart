@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../widgets/insights_summary.dart';
 import '../map/map_api.dart';
+import '../trips/driving_insights.dart';
+import '../trips/trip_insights.dart';
 import 'tracker_api.dart';
 import 'tracker_models.dart';
 
@@ -33,6 +36,8 @@ class _TrackingPageState extends State<TrackingPage> {
   List<LatLng> _trail = const [];
   String? _trailNote;
   int _trailSeq = 0;
+  int _trailHours = 1;
+  TripInsights? _insights;
   bool _fittedOnce = false;
 
   @override
@@ -58,6 +63,16 @@ class _TrackingPageState extends State<TrackingPage> {
         _error = null;
       });
       _fitFirstTime();
+      // A route on screen follows the live positions, insights included.
+      final vehicle = _trailVehicle;
+      if (vehicle != null) {
+        for (final t in fleet) {
+          if (t.vehicleId == vehicle) {
+            _showTrail(t, _trailHours, quiet: true);
+            break;
+          }
+        }
+      }
     } on MapApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -83,11 +98,11 @@ class _TrackingPageState extends State<TrackingPage> {
     });
   }
 
-  Future<void> _showTrail(Tracker tracker, int hours) async {
+  Future<void> _showTrail(Tracker tracker, int hours, {bool quiet = false}) async {
     final vehicle = tracker.vehicleId;
     if (vehicle == null) return;
     final seq = ++_trailSeq;
-    setState(() => _trailNote = 'Loading route…');
+    if (!quiet) setState(() => _trailNote = 'Loading route…');
     try {
       final to = DateTime.now();
       final points = await widget.api.history(vehicle,
@@ -97,9 +112,14 @@ class _TrackingPageState extends State<TrackingPage> {
       setState(() {
         _trailVehicle = vehicle;
         _trail = line;
+        _trailHours = hours;
+        _insights = computeInsights(
+          [for (final p in points) Fix(p.point.latitude, p.point.longitude, p.observedAt, p.speedKmh)],
+          distanceKm: pathDistanceKm([for (final p in points) Fix(p.point.latitude, p.point.longitude, p.observedAt)]),
+        );
         _trailNote = line.isEmpty ? 'No movement recorded in the last $hours h.' : null;
       });
-      if (line.length > 1) {
+      if (line.length > 1 && !quiet) {
         _map.fitCamera(CameraFit.coordinates(
             coordinates: line, padding: const EdgeInsets.all(48), maxZoom: 17));
       }
@@ -205,6 +225,11 @@ class _TrackingPageState extends State<TrackingPage> {
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                             child: Text(_trailNote!),
                           ),
+                        if (_trailVehicle != null && _insights != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: InsightsSummary(insights: _insights!, limit: 5),
+                          ),
                         for (final t in _trackers)
                           ListTile(
                             leading: CircleAvatar(
@@ -226,6 +251,7 @@ class _TrackingPageState extends State<TrackingPage> {
                                         ? setState(() {
                                             _trailVehicle = null;
                                             _trail = const [];
+                                            _insights = null;
                                             _trailNote = null;
                                           })
                                         : _showTrail(t, hours),

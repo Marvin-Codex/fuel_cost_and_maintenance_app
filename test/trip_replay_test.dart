@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:fuel_cost_and_maintenance_app/features/trips/driving_insights.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/track_stats.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/trip_insights.dart';
 import 'package:fuel_cost_and_maintenance_app/models/gps_point.dart';
@@ -98,5 +99,56 @@ void main() {
     expect(ins.events.first.label, 'Harsh braking');
     expect(ins.events.first.offsetSeconds, 240.0);
     expect(TripInsights.tryParse(null), isNull);
+  });
+
+  group('computeInsights (same cases as backend/trips/test_insights.py)', () {
+    final t0 = DateTime.utc(2026, 12, 20, 8);
+    Fix f(int s, [double lat = 0.3, double? v]) =>
+        Fix(lat, 32.6, t0.add(Duration(seconds: s)), v);
+
+    test('harsh braking and acceleration', () {
+      final r = computeInsights(
+          [f(0, 0.3, 0), f(2, 0.3, 36), f(10, 0.3, 36), f(12, 0.3, 0)],
+          distanceKm: 0.5);
+      expect(r.harshAcceleration, 1);
+      expect(r.harshBraking, 1);
+      expect(r.events[1].offsetSeconds, 12.0);
+    });
+
+    test('gentle, sparse and glitchy data is not flagged', () {
+      expect(computeInsights([f(0, 0.3, 0), f(5, 0.3, 18), f(10, 0.3, 36)]).events, isEmpty);
+      expect(computeInsights([f(0, 0.3, 0), f(60, 0.3, 90)]).harshAcceleration, 0);
+      expect(computeInsights([f(0, 0.3, 0), f(1, 0.3, 200)]).harshAcceleration, 0);
+    });
+
+    test('one manoeuvre is one event', () {
+      final r = computeInsights(
+          [f(0, 0.3, 60), f(1, 0.3, 48), f(2, 0.3, 36), f(3, 0.3, 24)]);
+      expect(r.harshBraking, 1);
+    });
+
+    test('speeding run keeps its peak and duration', () {
+      final r = computeInsights(
+          [f(0, 0.3, 90), f(5, 0.3, 105), f(10, 0.3, 112), f(15, 0.3, 95)]);
+      expect(r.speeding, 1);
+      expect(r.events.first.speedKmh, 112.0);
+      expect(r.events.first.durationSeconds, 5);
+    });
+
+    test('idle needs two minutes', () {
+      expect(computeInsights([f(0), f(60), f(90, 0.302)]).idleSeconds, 0);
+      final r = computeInsights([f(0), f(100), f(200), f(260, 0.302)]);
+      expect(r.idleStops, 1);
+      expect(r.idleSeconds, 200);
+    });
+
+    test('score', () {
+      expect(computeInsights([f(0, 0.3, 0), f(10, 0.3, 20)], distanceKm: 5).score, 100);
+      expect(
+          computeInsights([f(0, 0.3, 0), f(2, 0.3, 36), f(4, 0.3, 0)], distanceKm: 5)
+              .score!,
+          lessThan(100));
+      expect(computeInsights([f(0), f(5)], distanceKm: 0.05).score, isNull);
+    });
   });
 }

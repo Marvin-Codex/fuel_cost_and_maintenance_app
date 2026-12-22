@@ -15,7 +15,7 @@ async function run(perms, fn) {
     const u = new URL(route.request().url()); const m = route.request().method()
     if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: perms, vehicle_scope: 'all', limits: {}, version: '1' }] } })
     if (u.pathname.endsWith('/trackers/fleet/')) return route.fulfill({ json: trackers.filter((t) => t.last) })
-    if (u.pathname.endsWith('/trackers/history/')) { seen.historyCalls++; return route.fulfill({ json: { count: 3, total: 3, truncated: false, positions: [{ latitude: 0.34, longitude: 32.57, observed_at: 'x' }, { latitude: 0.345, longitude: 32.58, observed_at: 'y' }, { latitude: 0.3476, longitude: 32.5825, observed_at: 'z' }] } }) }
+    if (u.pathname.endsWith('/trackers/history/')) { seen.historyCalls++; return route.fulfill({ json: { count: 3, total: 3, truncated: false, positions: [{ latitude: 0.34, longitude: 32.57, speed_kmh: 0, observed_at: '2026-12-20T08:00:00Z' }, { latitude: 0.345, longitude: 32.58, speed_kmh: 36, observed_at: '2026-12-20T08:00:02Z' }, { latitude: 0.3476, longitude: 32.5825, speed_kmh: 0, observed_at: '2026-12-20T08:00:04Z' }] } }) }
     if (u.pathname.endsWith('/trackers/') && m === 'POST') { seen.posted = JSON.parse(route.request().postData()); return route.fulfill({ status: 201, json: { tracker: { ...T2, id: 't3', name: seen.posted.name, identifier: seen.posted.identifier }, token: 'tok_' + 'a'.repeat(40) } }) }
     if (u.pathname.endsWith('/trackers/')) return route.fulfill({ json: trackers })
     if (u.pathname.endsWith('/vehicles/')) return route.fulfill({ json: { count: 1, next: null, previous: null, results: VEH } })
@@ -46,6 +46,7 @@ async function run(perms, fn) {
     await page.click('.tk-trail button:has-text("6 h")')
     await page.waitForSelector('.leaflet-overlay-pane path')
     check(seen.historyCalls === 1, 'route trail drawn from history')
+    check(/Harsh braking/.test(await page.innerText('.ins-sum')) && /BRAKING\s*1/.test(await page.innerText('.ins-sum')), 'tracker trail shows driving insights')
     await page.click('button:has-text("ADD TRACKER")')
     await page.fill('input[placeholder="Hilux tracker"]', 'New tracker'); await page.fill('input[placeholder="356307042441013"]', '123456789012345')
     await page.selectOption('.tk-form select', 'v1')

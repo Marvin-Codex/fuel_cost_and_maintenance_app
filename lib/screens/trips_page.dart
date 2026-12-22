@@ -17,6 +17,8 @@ import '../services/access.dart';
 import '../services/api_service.dart';
 import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
+import '../features/trips/driving_insights.dart';
+import '../widgets/insights_summary.dart';
 import '../widgets/pull_to_refresh.dart';
 import 'trip_replay_page.dart';
 
@@ -618,6 +620,15 @@ class _TripsPageState extends State<TripsPage> {
                 _LiveMetric(label: 'GPS fixes', value: '${_points.length}'),
               ],
             ),
+            if (_tracking && _gpsPoints.length >= 2) ...[
+              const SizedBox(height: 12),
+              InsightsSummary(
+                insights: computeInsights(
+                    _gpsPoints.map(Fix.fromGps).toList(),
+                    distanceKm: _distanceMeters / 1000),
+                asOf: _gpsPoints.last.timestamp,
+              ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _originController,

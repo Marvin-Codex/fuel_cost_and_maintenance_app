@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createTrip, fetchTripSummary, listTrips, listMaintenanceReminders } from '../api/resources'
 import { completeTrip as completeOdometerTrip, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
 import TripReplay from '../components/ui/TripReplay'
+import InsightsSummary from '../components/ui/InsightsSummary'
+import { drivingInsights } from '../utils/drivingInsights'
 import { MapView } from '../components/ui/MapView'
 import TripPlanner from '../components/ui/TripPlanner'
 import LocationSearchInput from '../components/ui/LocationSearchInput'
@@ -513,6 +515,10 @@ export default function Trips({ onBack, vehicle, access }) {
     }
   }, [tripWatchId])
 
+  const liveInsights = useMemo(
+    () => (isRecording && tripPoints.length >= 2 ? drivingInsights(tripPoints, null) : null),
+    [isRecording, tripPoints],
+  )
   const totalDistanceKm = useMemo(() => {
     let d = 0
     for (let i = 1; i < tripPoints.length; i++) {
@@ -752,6 +758,7 @@ export default function Trips({ onBack, vehicle, access }) {
             <p className="route-map-hint">
               {tripPoints.length} GPS point{tripPoints.length === 1 ? '' : 's'} captured
             </p>
+            <InsightsSummary insights={liveInsights} asOf={tripPoints.length ? new Date(tripPoints[tripPoints.length - 1].timestamp).getTime() : null} />
           </div>
 
           <div className="current-trip-metrics">
