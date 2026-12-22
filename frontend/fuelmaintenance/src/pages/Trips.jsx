@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createTrip, fetchTripSummary, listTrips, listMaintenanceReminders } from '../api/resources'
-import { completeTrip as completeOdometerTrip, startTrip as startOdometerTrip } from '../api/trips'
+import { completeTrip as completeOdometerTrip, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
+import TripReplay from '../components/ui/TripReplay'
 import { MapView } from '../components/ui/MapView'
 import TripPlanner from '../components/ui/TripPlanner'
 import LocationSearchInput from '../components/ui/LocationSearchInput'
@@ -115,6 +116,7 @@ export default function Trips({ onBack, vehicle, access }) {
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [expandedTrip, setExpandedTrip] = useState(null)
+  const [replayTrip, setReplayTrip] = useState(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isPlannerOpen, setIsPlannerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -297,8 +299,15 @@ export default function Trips({ onBack, vehicle, access }) {
     if (!navigator.geolocation) return
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude, longitude } = pos.coords
-        setTripPoints((prev) => [...prev, { latitude, longitude, timestamp: pos.timestamp }])
+        const { latitude, longitude, speed, heading, altitude } = pos.coords
+        setTripPoints((prev) => [...prev, {
+          latitude,
+          longitude,
+          timestamp: pos.timestamp,
+          speed_kmh: Number.isFinite(speed) && speed >= 0 ? speed * 3.6 : null,
+          heading: Number.isFinite(heading) ? heading : null,
+          altitude: Number.isFinite(altitude) ? altitude : null,
+        }])
         // Resolve the real start place from the first GPS fix (keep user-typed text).
         if (!startPlaceResolvedRef.current) {
           startPlaceResolvedRef.current = true
@@ -412,7 +421,28 @@ export default function Trips({ onBack, vehicle, access }) {
         distance_km: Math.round(totalDistance * 100) / 100,
       }
       if (gpsSummary) payload.notes = gpsSummary
-      await createTrip(payload)
+      const created = await createTrip(payload)
+      let trailNote = ''
+      try {
+        const num = (v, d) => (Number.isFinite(Number(v)) && v !== null ? Number(Number(v).toFixed(d)) : undefined)
+        const body = tripPoints.map((p) => {
+          const o = {
+            latitude: num(p.latitude, 6),
+            longitude: num(p.longitude, 6),
+            timestamp: toTripISO(p.timestamp),
+          }
+          const sp = num(p.speed_kmh, 2)
+          if (sp !== undefined) o.speed_kmh = sp
+          const hd = num(((Number(p.heading) % 360) + 360) % 360, 1)
+          if (p.heading !== null && p.heading !== undefined && hd !== undefined) o.heading = hd
+          const al = num(p.altitude, 2)
+          if (al !== undefined) o.altitude = al
+          return o
+        })
+        if (created?.id && body.length) await uploadTripPoints(created.id, body)
+      } catch {
+        trailNote = ' The trail could not be saved.'
+      }
       const [rows, tripSummary, maintenanceReminders] = await Promise.all([
         listTrips({ vehicle: vehicleId }),
         fetchTripSummary({ vehicle: vehicleId }),
@@ -457,7 +487,7 @@ export default function Trips({ onBack, vehicle, access }) {
         })
       }
       setSavedMessage(
-        `${startLabel} → ${destLabel} recorded (${formatDistance(totalDistance)} km).`,
+        `${startLabel} → ${destLabel} recorded (${formatDistance(totalDistance)} km).${trailNote}`,
       )
       setPlannedEstimate(null)
     } catch (err) {
@@ -1109,8 +1139,12 @@ export default function Trips({ onBack, vehicle, access }) {
                       <span>START ODO <b>{trip.start_odometer_km !== null && trip.start_odometer_km !== undefined ? `${Number(trip.start_odometer_km).toLocaleString('en-UG')} km` : '—'}</b></span>
                       <span>END ODO <b>{trip.end_odometer_km !== null && trip.end_odometer_km !== undefined ? `${Number(trip.end_odometer_km).toLocaleString('en-UG')} km` : '—'}</b></span>
                       {trip.notes && <span>NOTES <b>{trip.notes}</b></span>}
+                      <button className="trips-add-toggle" type="button" onClick={() => setReplayTrip(replayTrip === trip.id ? null : trip.id)}>
+                        {replayTrip === trip.id ? 'HIDE TRAIL' : 'VIEW TRAIL'}
+                      </button>
                     </div>
                   )}
+                  {expanded && replayTrip === trip.id && <TripReplay trip={trip} onClose={() => setReplayTrip(null)} />}
                 </article>
               )
             })}

@@ -72,3 +72,18 @@ export function completeTrip(tripId, endOdometerKm) {
     },
   })
 }
+
+/** The recorded trail of a trip: {trip, points: [...], stats: {...}}. */
+export function getTripTrack(tripId) {
+  return request(`/api/v1/trips/${tripId}/track/`)
+}
+
+/** Upload recorded GPS points in chunks. Safe to repeat: the server ignores points it has. */
+export async function uploadTripPoints(tripId, points, chunk = 500) {
+  for (let i = 0; i < points.length; i += chunk) {
+    await request(`/api/v1/trips/${tripId}/gps-points/batch/`, {
+      method: 'POST',
+      body: { points: points.slice(i, i + chunk) },
+    })
+  }
+}

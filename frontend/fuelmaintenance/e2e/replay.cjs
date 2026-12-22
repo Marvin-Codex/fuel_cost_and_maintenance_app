@@ -1,0 +1,53 @@
+const { chromium } = require('playwright')
+const BASE = 'http://localhost:5199'
+let fails = 0
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++ }
+const VEH = { id: 'v1', name: 'Hilux', plate_number: 'UAA 001A', status: 'active', is_active: true, make: 'Toyota', model: 'Hilux', fuel_type: 'diesel', tank_capacity_liters: 80 }
+const T0 = Date.parse('2026-12-20T08:00:00Z')
+const TRIP = { id: 't1', vehicle: 'v1', start_location: 'Ntinda', destination: 'Entebbe', started_at: new Date(T0).toISOString(), ended_at: new Date(T0 + 600000).toISOString(), distance_km: '5.00', duration_seconds: 600, average_speed_kmh: 30 }
+const PTS = Array.from({ length: 11 }, (_, i) => ({ latitude: 0.3 + i * 0.002, longitude: 32.6 + i * 0.002, timestamp: new Date(T0 + i * 60000).toISOString(), speed_kmh: 30, heading: 45, altitude: null, odometer: null }))
+;(async () => {
+  const browser = await chromium.launch(); const page = await (await browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage()
+  await page.route('**/api/v1/**', async (route) => {
+    const u = new URL(route.request().url())
+    if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: ['analytics.view', 'vehicles.view', 'trips.view', 'trips.create'], vehicle_scope: 'all', limits: {}, version: '1' }] } })
+    if (u.pathname.endsWith('/trips/t1/track/')) return route.fulfill({ json: { trip: TRIP, points: PTS, stats: { point_count: 11, distance_km: 2.9, duration_seconds: 600, avg_speed_kmh: 17.4, moving_speed_kmh: 30, max_speed_kmh: 30, moving_seconds: 600, stopped_seconds: 0, started_at: TRIP.started_at, ended_at: TRIP.ended_at } } })
+    if (u.pathname.endsWith('/trips/summary/')) { const z = { trip_count: 0, distance_km: 0, duration_seconds: 0, fuel_used_liters: 0 }; return route.fulfill({ json: { today: z, this_month: z } }) }
+    if (u.pathname.endsWith('/trips/')) return route.fulfill({ json: { count: 1, next: null, previous: null, results: [TRIP] } })
+    if (u.pathname.endsWith('/vehicles/')) return route.fulfill({ json: { count: 1, next: null, previous: null, results: [VEH] } })
+    return route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } })
+  })
+  await page.route('**/osm-tiles/**', (r) => r.fulfill({ status: 204 }))
+  await page.addInitScript(() => {
+    localStorage.setItem('fuelmaintenance.accessToken', 'a'); localStorage.setItem('fuelmaintenance.refreshToken', 'r')
+    localStorage.setItem('fuelmaintenance.user', JSON.stringify({ id: 'u1', username: 'amina' }))
+  })
+  page.on('pageerror', (e) => { console.log('PAGEERROR', e.message.slice(0, 300)); fails++ })
+  await page.goto(BASE + '/dashboard'); await page.waitForSelector('nav.sidebar-nav')
+  await page.click('nav.sidebar-nav button[title="TRIPS"]')
+  await page.click('.trip-history-row')
+  await page.click('button:has-text("VIEW TRAIL")')
+  await page.waitForSelector('[aria-label="Trip replay"] .tr-stats', { timeout: 8000 })
+  const stats = await page.innerText('.tr-stats')
+  check(/17\.4/.test(stats) && /2\.9/.test(stats), 'stats show avg speed and distance')
+  check((await page.$$('.tr-row')).length >= 5, 'table lists points')
+  const slider = page.locator('input[aria-label="Trip position"]')
+  check((await slider.inputValue()) === '0', 'starts at 0')
+  await page.click('button[aria-label="Forward 10 seconds"]')
+  check(Number(await slider.inputValue()) === 10000, '+10 s moves forward')
+  await page.click('button[aria-label="Back 10 seconds"]')
+  check(Number(await slider.inputValue()) === 0, '−10 s moves back')
+  await page.click('button[aria-label="Go to end"]')
+  check(Number(await slider.inputValue()) === 600000, 'jump to end')
+  await page.click('button[aria-label="Play backwards"]'); await page.waitForTimeout(600)
+  await page.click('button[aria-label="Pause"]')
+  const a = Number(await slider.inputValue())
+  check(a < 600000, 'reverse play goes backwards (' + a + ')')
+  await page.waitForTimeout(400)
+  check(Number(await slider.inputValue()) === a, 'pause holds position')
+  await page.click('.tr-row:nth-child(3)')
+  check(Number(await slider.inputValue()) > 0, 'clicking a table row seeks')
+  await page.click('button[aria-label="Close replay"]')
+  check((await page.$$('.tr-panel')).length === 0, 'closes')
+  await browser.close(); console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0)
+})()

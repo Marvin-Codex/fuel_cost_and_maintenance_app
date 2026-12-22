@@ -14,6 +14,7 @@ from vehicles.odometer import advance_odometer
 
 from .models import Trip, GpsPoint
 from .serializers import TripSerializer, GpsPointSerializer
+from .track import track_stats
 
 
 class TripViewSet(VehicleScopedViewSet):
@@ -150,6 +151,32 @@ class TripViewSet(VehicleScopedViewSet):
             ).data if most_fuel_used else None,
         })
 
+    @action(detail=True, methods=['get'], url_path='track')
+    def track(self, request, pk=None):
+        """The recorded trail of a trip (every point, oldest first) with its statistics."""
+        trip = self.get_object()
+        rows = list(
+            trip.gps_points.order_by('timestamp').values(
+                'latitude', 'longitude', 'timestamp', 'speed_kmh', 'heading', 'altitude', 'odometer'
+            )
+        )
+        points = [
+            {
+                'latitude': float(r['latitude']), 'longitude': float(r['longitude']),
+                'timestamp': r['timestamp'],
+                'speed_kmh': None if r['speed_kmh'] is None else float(r['speed_kmh']),
+                'heading': None if r['heading'] is None else float(r['heading']),
+                'altitude': None if r['altitude'] is None else float(r['altitude']),
+                'odometer': r['odometer'],
+            }
+            for r in rows
+        ]
+        return Response({
+            'trip': TripSerializer(trip, context=self.get_serializer_context()).data,
+            'points': points,
+            'stats': track_stats(points),
+        })
+
     @action(detail=True, methods=['post'], url_path='gps-points/batch')
     def gps_points_batch(self, request, pk=None):
         """Batch upload GPS points for a trip."""
@@ -159,7 +186,10 @@ class TripViewSet(VehicleScopedViewSet):
             raise ValidationError({'points': 'Expected a list of GPS point objects under key "points".'})
         
         created_count = 0
+        duplicates = 0
         errors = []
+        # A client that retries after a dropped connection must not double the trail.
+        seen = set(trip.gps_points.values_list('timestamp', flat=True))
         with transaction.atomic():
             for index, item in enumerate(points_data):
                 if not isinstance(item, dict):
@@ -170,15 +200,22 @@ class TripViewSet(VehicleScopedViewSet):
                 data['vehicle'] = str(trip.vehicle_id)
                 serializer = GpsPointSerializer(data=data)
                 if serializer.is_valid():
+                    stamp = serializer.validated_data.get('timestamp')
+                    if stamp is not None and stamp in seen:
+                        duplicates += 1
+                        continue
                     serializer.save(trip=trip, vehicle=trip.vehicle)
+                    if stamp is not None:
+                        seen.add(stamp)
                     created_count += 1
                 else:
                     errors.append({'index': index, 'errors': serializer.errors})
         
-        if errors and created_count == 0:
+        if errors and created_count == 0 and duplicates == 0:
             return Response({'errors': errors}, status=400)
         return Response({
             'success': True,
             'created_count': created_count,
+            'duplicate_count': duplicates,
             'errors': errors,
         }, status=201 if created_count > 0 else 200)

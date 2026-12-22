@@ -369,3 +369,64 @@ class GpsPointAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         point = GpsPoint.objects.first()
         self.assertEqual(point.vehicle.id, self.vehicle.id)
+
+
+class TripTrackTests(APITestCase):
+    """The saved trail: every point with its time, plus statistics."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username='track-owner', password='test-pass-123')
+        self.vehicle = make_vehicle(self.owner, name='Hilux', license_plate='TRK1', odometer_km=1000)
+        self.start = timezone.now() - timedelta(hours=1)
+        self.trip = Trip.objects.create(
+            owner=self.owner, vehicle=self.vehicle, start_location='A', destination='B',
+            started_at=self.start, ended_at=self.start + timedelta(minutes=10),
+            distance_km=Decimal('1.00'), end_odometer_km=1001)
+        self.client.force_authenticate(self.owner)
+
+    def upload(self, points, trip=None):
+        return self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[(trip or self.trip).id]),
+            {'points': points}, format='json')
+
+    def pt(self, seconds, lat, lng=32.58, **extra):
+        return {'latitude': lat, 'longitude': lng,
+                'timestamp': (self.start + timedelta(seconds=seconds)).isoformat(), **extra}
+
+    def test_track_returns_ordered_points_and_stats(self):
+        # ~111 m north per 0.001 deg, 60 s each => ~6.7 km/h; then a stop.
+        self.upload([self.pt(120, 0.302, speed_kmh='7.0'), self.pt(0, 0.300, speed_kmh='0.0'),
+                     self.pt(60, 0.301, speed_kmh='6.0'), self.pt(180, 0.302)])
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 200, res.data)
+        times = [p['timestamp'] for p in res.data['points']]
+        self.assertEqual(times, sorted(times))
+        stats = res.data['stats']
+        self.assertEqual(stats['point_count'], 4)
+        self.assertAlmostEqual(stats['distance_km'], 0.222, delta=0.005)
+        self.assertEqual(stats['duration_seconds'], 180)
+        self.assertAlmostEqual(stats['avg_speed_kmh'], 4.4, delta=0.2)
+        self.assertEqual(stats['max_speed_kmh'], 7.0)  # the device's own reading wins
+        self.assertEqual(stats['stopped_seconds'], 60)  # the last minute did not move
+        self.assertEqual(res.data['trip']['id'], str(self.trip.id))
+
+    def test_track_of_a_trip_without_points_is_empty_not_an_error(self):
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['points'], [])
+        self.assertEqual(res.data['stats']['point_count'], 0)
+
+    def test_resending_points_does_not_double_the_trail(self):
+        batch = [self.pt(0, 0.300), self.pt(60, 0.301)]
+        self.assertEqual(self.upload(batch).data['created_count'], 2)
+        again = self.upload(batch)
+        self.assertEqual((again.data['created_count'], again.data['duplicate_count']), (0, 2))
+        self.assertEqual(self.trip.gps_points.count(), 2)
+
+    def test_someone_elses_trip_trail_is_not_visible(self):
+        self.upload([self.pt(0, 0.300), self.pt(60, 0.301)])
+        stranger = User.objects.create_user(username='track-stranger', password='test-pass-123')
+        self.client.force_authenticate(stranger)
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(self.upload([self.pt(120, 0.5)]).status_code, 404)
