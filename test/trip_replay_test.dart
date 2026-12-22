@@ -151,4 +151,21 @@ void main() {
       expect(computeInsights([f(0), f(5)], distanceKm: 0.05).score, isNull);
     });
   });
+
+  test('TripFuel parses measured and estimated values', () {
+    final f = TripFuel.tryParse({
+      'basis': 'estimated',
+      'liters': 4.2,
+      'l_per_100km': '10.5',
+      'km_per_l': 9.52,
+      'cost': null,
+      'baseline_source': 'refills',
+      'vs_baseline_percent': null,
+    })!;
+    expect(f.hasValue, isTrue);
+    expect(f.estimated, isTrue);
+    expect(f.lPer100Km, 10.5);
+    expect(f.cost, isNull);
+    expect(TripFuel.tryParse({'basis': null})!.hasValue, isFalse);
+  });
 }

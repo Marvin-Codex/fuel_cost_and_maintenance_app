@@ -91,3 +91,46 @@ class TripInsights {
     );
   }
 }
+
+/// Fuel efficiency of a trip (`fuel` in `GET /api/v1/trips/{id}/track/`).
+/// [basis] is 'measured' when the trip recorded its fuel, 'estimated' when derived from the
+/// vehicle's own baseline; it is null when there is nothing to base a number on.
+class TripFuel {
+  const TripFuel({
+    required this.basis,
+    this.liters,
+    this.lPer100Km,
+    this.kmPerL,
+    this.cost,
+    this.baselineLPer100Km,
+    this.baselineSource,
+    this.vsBaselinePercent,
+  });
+
+  final String? basis;
+  final double? liters;
+  final double? lPer100Km;
+  final double? kmPerL;
+  final double? cost;
+  final double? baselineLPer100Km;
+  final String? baselineSource;
+  final double? vsBaselinePercent;
+
+  bool get hasValue => liters != null && lPer100Km != null;
+  bool get estimated => basis == 'estimated';
+
+  static TripFuel? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    double? n(Object? v) => v == null ? null : double.tryParse(v.toString());
+    return TripFuel(
+      basis: raw['basis'] as String?,
+      liters: n(raw['liters']),
+      lPer100Km: n(raw['l_per_100km']),
+      kmPerL: n(raw['km_per_l']),
+      cost: n(raw['cost']),
+      baselineLPer100Km: n(raw['baseline_l_per_100km']),
+      baselineSource: raw['baseline_source'] as String?,
+      vsBaselinePercent: n(raw['vs_baseline_percent']),
+    );
+  }
+}

@@ -115,6 +115,7 @@ export default function TripReplay({ trip, onClose }) {
   const stats = data?.stats
   const insights = data?.insights
   const events = insights?.events || []
+  const fuel = data?.fuel
   const first = Math.max(0, Math.floor(scroll / ROW_H) - 2)
   const visible = points.slice(first, first + VIEW_ROWS + 6)
 
@@ -145,6 +146,17 @@ export default function TripReplay({ trip, onClose }) {
             <Stat label="STOPPED" value={hms(stats.stopped_seconds)} />
             <Stat label="POINTS" value={stats.point_count} />
           </div>
+
+          {fuel && fuel.liters !== null && (
+            <div className="tr-fuel" aria-label="Fuel efficiency">
+              <Stat label={fuel.basis === 'estimated' ? 'FUEL (ESTIMATED)' : 'FUEL USED'} value={`${fuel.liters.toFixed(1)} L`} sub={fuel.basis === 'estimated' ? `from this vehicle's ${fuel.baseline_source === 'refills' ? 'refills' : 'past trips'}` : 'recorded'} />
+              <Stat label="EFFICIENCY" value={`${fuel.l_per_100km.toFixed(1)} L/100 km`} sub={fuel.km_per_l ? `${fuel.km_per_l.toFixed(1)} km/L` : undefined} />
+              {fuel.cost !== null && <Stat label="FUEL COST" value={`UGX ${Math.round(fuel.cost).toLocaleString('en-UG')}`} />}
+              {fuel.vs_baseline_percent !== null && (
+                <Stat label="VS USUAL" value={`${fuel.vs_baseline_percent > 0 ? '+' : ''}${fuel.vs_baseline_percent}%`} sub={`usual ${fuel.baseline_l_per_100km} L/100 km`} />
+              )}
+            </div>
+          )}
 
           {insights && (
             <div className="tr-insights" aria-label="Driving insights">

@@ -11,7 +11,7 @@ const PTS = Array.from({ length: 11 }, (_, i) => ({ latitude: 0.3 + i * 0.002, l
   await page.route('**/api/v1/**', async (route) => {
     const u = new URL(route.request().url())
     if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: ['analytics.view', 'vehicles.view', 'trips.view', 'trips.create'], vehicle_scope: 'all', limits: {}, version: '1' }] } })
-    if (u.pathname.endsWith('/trips/t1/track/')) return route.fulfill({ json: { trip: TRIP, points: PTS, stats: { point_count: 11, distance_km: 2.9, duration_seconds: 600, avg_speed_kmh: 17.4, moving_speed_kmh: 30, max_speed_kmh: 30, moving_seconds: 600, stopped_seconds: 0, started_at: TRIP.started_at, ended_at: TRIP.ended_at }, insights: { score: 82, harsh_braking: 1, harsh_acceleration: 0, speeding: 0, idle_seconds: 150, idle_stops: 1, events: [{ type: 'harsh_braking', timestamp: PTS[4].timestamp, offset_seconds: 240, latitude: 0.308, longitude: 32.608, value: -3.4, speed_kmh: 20 }, { type: 'idle', timestamp: PTS[6].timestamp, offset_seconds: 360, latitude: 0.312, longitude: 32.612, duration_seconds: 150 }] } } })
+    if (u.pathname.endsWith('/trips/t1/track/')) return route.fulfill({ json: { trip: TRIP, points: PTS, stats: { point_count: 11, distance_km: 2.9, duration_seconds: 600, avg_speed_kmh: 17.4, moving_speed_kmh: 30, max_speed_kmh: 30, moving_seconds: 600, stopped_seconds: 0, started_at: TRIP.started_at, ended_at: TRIP.ended_at }, fuel: { basis: 'estimated', liters: 4.2, l_per_100km: 10.5, km_per_l: 9.52, cost: 21000, baseline_l_per_100km: 10.5, baseline_source: 'refills', vs_baseline_percent: null }, insights: { score: 82, harsh_braking: 1, harsh_acceleration: 0, speeding: 0, idle_seconds: 150, idle_stops: 1, events: [{ type: 'harsh_braking', timestamp: PTS[4].timestamp, offset_seconds: 240, latitude: 0.308, longitude: 32.608, value: -3.4, speed_kmh: 20 }, { type: 'idle', timestamp: PTS[6].timestamp, offset_seconds: 360, latitude: 0.312, longitude: 32.612, duration_seconds: 150 }] } } })
     if (u.pathname.endsWith('/trips/summary/')) { const z = { trip_count: 0, distance_km: 0, duration_seconds: 0, fuel_used_liters: 0 }; return route.fulfill({ json: { today: z, this_month: z } }) }
     if (u.pathname.endsWith('/trips/')) return route.fulfill({ json: { count: 1, next: null, previous: null, results: [TRIP] } })
     if (u.pathname.endsWith('/vehicles/')) return route.fulfill({ json: { count: 1, next: null, previous: null, results: [VEH] } })
@@ -33,6 +33,8 @@ const PTS = Array.from({ length: 11 }, (_, i) => ({ latitude: 0.3 + i * 0.002, l
   check((await page.$$('.tr-row')).length >= 5, 'table lists points')
   const slider = page.locator('input[aria-label="Trip position"]')
   check((await slider.inputValue()) === '0', 'starts at 0')
+  const fu = await page.innerText('.tr-fuel')
+  check(/ESTIMATED/.test(fu) && /10\.5 L\/100 km/.test(fu) && /21,000/.test(fu) && /refills/.test(fu), 'fuel efficiency shown and labelled estimated')
   const ins = await page.innerText('.tr-insights')
   check(/82\/100/.test(ins) && /Harsh braking/.test(ins) && /Idling/i.test(ins), 'insights show score and events')
   await page.click('.tr-events li:first-child button')

@@ -5,15 +5,17 @@ from django.db.models import Avg, DurationField, ExpressionWrapper, F, Sum
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from vehicles.resource_api import VehicleScopedViewSet
 from vehicles.models import Vehicle
 from vehicles.odometer import advance_odometer
+from vehicles.resource_scoping import vehicles_visible_to_request
 
 from .models import Trip, GpsPoint
 from .serializers import TripSerializer, GpsPointSerializer
+from .fuel_efficiency import trip_fuel
 from .insights import driving_insights
 from .track import track_stats
 
@@ -152,6 +154,14 @@ class TripViewSet(VehicleScopedViewSet):
             ).data if most_fuel_used else None,
         })
 
+    def _can_see_fuel(self, trip):
+        """Refill history is fuel data: only use it for people who may see this vehicle's fuel."""
+        try:
+            _, vehicles = vehicles_visible_to_request(self.request, 'fuel.view')
+        except PermissionDenied:
+            return False
+        return vehicles.filter(pk=trip.vehicle_id).exists()
+
     @action(detail=True, methods=['get'], url_path='track')
     def track(self, request, pk=None):
         """The recorded trail of a trip (every point, oldest first) with its statistics."""
@@ -178,6 +188,7 @@ class TripViewSet(VehicleScopedViewSet):
             'points': points,
             'stats': stats,
             'insights': driving_insights(points, stats['distance_km']),
+            'fuel': trip_fuel(trip, stats['distance_km'], self._can_see_fuel(trip)),
         })
 
     @action(detail=True, methods=['post'], url_path='gps-points/batch')

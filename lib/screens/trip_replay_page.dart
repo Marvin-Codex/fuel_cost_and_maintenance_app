@@ -38,6 +38,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
   List<GpsPoint> _points = const [];
   TrackStats _stats = TrackStats.compute(const []);
   TripInsights? _insights;
+  TripFuel? _fuel;
   bool _loading = true;
   String? _error;
 
@@ -71,6 +72,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
     try {
       var pts = sortByTime(await widget.gpsStore.getPointsForTrip(widget.trip.id));
       TripInsights? insights;
+      TripFuel? fuel;
       if (widget.api != null) {
         // Insights (and the trail of trips recorded elsewhere) come from the server.
         try {
@@ -78,6 +80,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
               .call('GET', '/api/v1/trips/${widget.trip.id}/track/');
           if (data is Map) {
             insights = TripInsights.tryParse(data['insights']);
+            fuel = TripFuel.tryParse(data['fuel']);
             if (pts.length < 2) pts = parseTrackPoints(data['points']);
           }
         } catch (_) {
@@ -90,6 +93,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
         _points = pts;
         _stats = TrackStats.compute(pts);
         _insights = insights;
+        _fuel = fuel;
         _loading = false;
       });
     } catch (e) {
@@ -177,6 +181,26 @@ class _TripReplayPageState extends State<TripReplayPage> {
           ],
         ),
       );
+
+  Widget _fuelBlock(TripFuel f) {
+    final source = f.baselineSource == 'refills' ? 'refills' : 'past trips';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Wrap(children: [
+        _stat(f.estimated ? 'Fuel (estimated)' : 'Fuel used',
+            '${f.liters!.toStringAsFixed(1)} L'),
+        _stat('Efficiency',
+            '${f.lPer100Km!.toStringAsFixed(1)} L/100 km${f.kmPerL == null ? '' : ' · ${f.kmPerL!.toStringAsFixed(1)} km/L'}'),
+        if (f.cost != null) _stat('Fuel cost', 'UGX ${f.cost!.round()}'),
+        if (f.vsBaselinePercent != null)
+          _stat('Vs usual',
+              '${f.vsBaselinePercent! > 0 ? '+' : ''}${f.vsBaselinePercent!.toStringAsFixed(1)}%'),
+        if (f.estimated)
+          Text('Estimated from this vehicle\'s $source.',
+              style: Theme.of(context).textTheme.bodySmall),
+      ]),
+    );
+  }
 
   Widget _insightsBlock(TripInsights ins) {
     return Padding(
@@ -277,6 +301,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
             ]),
           ),
         ),
+        if (_fuel != null && _fuel!.hasValue) _fuelBlock(_fuel!),
         if (_insights != null) _insightsBlock(_insights!),
         SizedBox(
           height: 240,
