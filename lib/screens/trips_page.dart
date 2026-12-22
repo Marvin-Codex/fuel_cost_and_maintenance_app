@@ -6,10 +6,15 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/app_theme.dart';
+import '../features/map/map_api.dart';
+import '../features/tracking/tracker_api.dart';
+import '../features/tracking/tracker_models.dart';
+import '../features/tracking/tracker_position_source.dart';
 import '../models/gps_point.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
 import '../services/access.dart';
+import '../services/api_service.dart';
 import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
 import '../widgets/pull_to_refresh.dart';
@@ -23,8 +28,11 @@ class TripsPage extends StatefulWidget {
     this.selectedVehicleId,
     required this.access,
     required this.onChanged,
+    this.api,
   });
 
+  /// When given, a vehicle with a live GPS tracker records trips from the tracker, not the phone.
+  final ApiService? api;
   final LocalTripStore store;
   final LocalGpsStore gpsStore;
   final List<Vehicle> vehicles;
@@ -38,6 +46,7 @@ class TripsPage extends StatefulWidget {
 
 class _TripsPageState extends State<TripsPage> {
   bool _tracking = false;
+  bool _usingTracker = false;
   bool _saving = false;
   String? _error;
   final List<Position> _points = [];
@@ -86,21 +95,26 @@ class _TripsPageState extends State<TripsPage> {
         ? widget.vehicles.first.id
         : selectedVehicles.first.id;
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        setState(() => _error = 'Turn on location services to record a trip.');
-        return;
-      }
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        setState(
-          () => _error =
-              'Location permission is required to record a trip.',
-        );
-        return;
+      // A vehicle with a live tracker records from the tracker: better data, and no phone
+      // location permission is needed.
+      final tracker = await _liveTrackerFor(_activeVehicleId!);
+      if (tracker == null) {
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          setState(() => _error = 'Turn on location services to record a trip.');
+          return;
+        }
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever) {
+          setState(
+            () => _error =
+                'Location permission is required to record a trip.',
+          );
+          return;
+        }
       }
       // Clear state
       _points.clear();
@@ -114,12 +128,21 @@ class _TripsPageState extends State<TripsPage> {
       _localTripIds.clear();
       setState(() {
         _tracking = true;
+        _usingTracker = tracker != null;
         _error = null;
       });
       _elapsedTimer?.cancel();
       _elapsedTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
       });
+      if (tracker != null) {
+        _subscription = TrackerPositionSource(
+          TrackerApi(MapApi(widget.api!)),
+          _activeVehicleId!,
+          since: _startedAt!,
+        ).stream.listen(_handlePosition);
+        return;
+      }
       // Use medium accuracy for battery efficiency
       _subscription = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
@@ -131,6 +154,8 @@ class _TripsPageState extends State<TripsPage> {
         _elapsedTimer?.cancel();
         setState(() {
           _tracking = false;
+          _usingTracker = false;
+        _usingTracker = false;
           _error = 'Location tracking stopped: $error';
         });
       });
@@ -139,10 +164,25 @@ class _TripsPageState extends State<TripsPage> {
     }
   }
 
+  /// The vehicle's tracker if it has reported in the last few minutes, otherwise null (phone GPS).
+  Future<Tracker?> _liveTrackerFor(String vehicleId) async {
+    final api = widget.api;
+    if (api == null) return null;
+    try {
+      final fleet = await TrackerApi(MapApi(api)).fleet();
+      return fleet
+          .where((t) => t.vehicleId == vehicleId && t.state != TrackerState.offline)
+          .firstOrNull;
+    } catch (_) {
+      return null; // no connection or no access: fall back to the phone
+    }
+  }
+
   void _handlePosition(Position position) {
     if (!mounted) return;
 
-    final now = DateTime.now();
+    // A tracker's own timestamp is the truth; the phone's callback time is close enough.
+    final now = _usingTracker ? position.timestamp : DateTime.now();
     final point = LatLng(position.latitude, position.longitude);
 
     // "Whichever first" filter: emit if 5s OR 10m since last point
@@ -233,6 +273,7 @@ class _TripsPageState extends State<TripsPage> {
     if (_gpsPoints.length < 2 || _distanceMeters < 10 || _startedAt == null) {
       setState(() {
         _tracking = false;
+        _usingTracker = false;
         _error =
             'Not enough movement recorded to save this trip. Travel at least 10 m before stopping.';
       });
@@ -255,7 +296,9 @@ class _TripsPageState extends State<TripsPage> {
       endOdometerKm: _currentOdometer != null
           ? _currentOdometer! + (_distanceMeters / 1000).round()
           : null,
-      notes: '${_gpsPoints.length} GPS points recorded.',
+      notes: _usingTracker
+          ? '${_gpsPoints.length} points recorded by the vehicle tracker.'
+          : '${_gpsPoints.length} GPS points recorded.',
       clientId: 'trip-${DateTime.now().millisecondsSinceEpoch}',
     );
 
@@ -278,6 +321,7 @@ class _TripsPageState extends State<TripsPage> {
       if (!mounted) return;
       setState(() {
         _tracking = false;
+        _usingTracker = false;
         _points.clear();
         _gpsPoints.clear();
         _currentPosition = null;
@@ -296,6 +340,8 @@ class _TripsPageState extends State<TripsPage> {
       if (mounted) {
         setState(() {
           _tracking = false;
+          _usingTracker = false;
+        _usingTracker = false;
           _error = 'Could not save trip locally: $error';
         });
       }
@@ -524,7 +570,7 @@ class _TripsPageState extends State<TripsPage> {
           const Text('Record journeys with GPS and review history.'),
           const SizedBox(height: 12),
           SectionHeader('Live Trip', action: TextButton(
-            onPressed: _points.length >= 2 ? _stop : _start,
+            onPressed: _tracking ? _stop : _start,
             child: Text(_tracking ? 'Stop trip' : 'Start trip'),
           )),
           if (_error != null) ...[
@@ -534,6 +580,17 @@ class _TripsPageState extends State<TripsPage> {
           if (_tracking) ...[
             Text('Trip in progress',
                 style: Theme.of(context).textTheme.titleLarge),
+            if (_usingTracker)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  Icon(Icons.satellite_alt_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                      child: Text('Using the vehicle tracker. Positions arrive every few seconds.')),
+                ]),
+              ),
             const SizedBox(height: 8),
             SizedBox(
               height: 280,

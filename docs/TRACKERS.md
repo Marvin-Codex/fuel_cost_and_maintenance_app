@@ -60,3 +60,11 @@ Tests: `cd tracker_gateway && python -m unittest discover -s tests`.
 
 Deployment: a small VPS, open the chosen port(s), run under systemd/Docker, set the same
 `TRACKER_GATEWAY_KEY` on the API and gateway, restrict `/ingest/` to HTTPS.
+
+## In the apps
+* **Web** (`TRACKING` tab): live fleet map, per-vehicle route trail (1/6/24 h), and, for people with
+  `telemetry.manage`, add/assign/remove trackers. The tracker key is shown once on registration.
+* **Flutter** (More > Vehicle tracking): read-only live map and route history.
+* **Trips (Flutter):** when the selected vehicle's tracker has reported in the last 10 minutes, a
+  trip is recorded from the tracker's positions instead of the phone's GPS (no location permission
+  needed, works with the phone in a pocket). Otherwise it falls back to the phone as before.

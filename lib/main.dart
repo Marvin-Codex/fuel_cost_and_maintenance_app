@@ -5,8 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'features/map/map_api.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
+import 'features/tracking/tracker_api.dart';
+import 'features/tracking/tracking_page.dart';
 import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
@@ -407,6 +410,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   bool get _canModerateMap => _hasSession && _access.isMapModerator;
+  bool get _canViewTracking => _hasSession && _access.can(Permission.analyticsView);
 
   void _showMoreDestinations() {
     HapticFeedback.lightImpact();
@@ -474,6 +478,18 @@ class _DashboardPageState extends State<DashboardPage> {
                   setState(() => _selectedIndex = 7);
                 },
               ),
+              if (_canViewTracking)
+                _MoreSheetTile(
+                  icon: Icons.satellite_alt_rounded,
+                  title: 'Vehicle tracking',
+                  subtitle: 'Live GPS tracker positions & routes',
+                  selected: _selectedIndex == 9,
+                  scheme: scheme,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _selectedIndex = 9);
+                  },
+                ),
               // Staff only: never even listed for regular users.
               if (_canModerateMap)
                 _MoreSheetTile(
@@ -1714,6 +1730,7 @@ class _DashboardPageState extends State<DashboardPage> {
         vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         access: _access,
+        api: _api,
         onChanged: () => setState(() {}),
       ),
       MaintenancePage(
@@ -1741,10 +1758,15 @@ class _DashboardPageState extends State<DashboardPage> {
       _canModerateMap
           ? MapModerationPage(api: _api, isModerator: true)
           : const SizedBox.shrink(),
+      _canViewTracking
+          ? TrackingPage(api: TrackerApi(MapApi(_api)))
+          : const SizedBox.shrink(),
     ];
     // A staff-only page index is never shown to a non-moderator (e.g. after sign-out).
-    final safeIndex =
-        (_selectedIndex == 8 && !_canModerateMap) ? 0 : _selectedIndex;
+    final safeIndex = ((_selectedIndex == 8 && !_canModerateMap) ||
+            (_selectedIndex == 9 && !_canViewTracking))
+        ? 0
+        : _selectedIndex;
 
     final scheme = Theme.of(context).colorScheme;
 
