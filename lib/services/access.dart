@@ -24,6 +24,7 @@ class Permission {
       Permission('maintenance.edit', 'Edit service records');
   static const tripsView = Permission('trips.view', 'View trips');
   static const tripsAdd = Permission('trips.add', 'Record trips');
+  static const tripsEdit = Permission('trips.edit', 'Edit and share trips');
   static const membersManage =
       Permission('members.manage', 'Invite and remove members');
   static const workspaceManage =
@@ -66,6 +67,7 @@ const _memberRole = RolePreset('member', 'Member', [
   Permission.maintenanceAdd,
   Permission.tripsView,
   Permission.tripsAdd,
+  Permission.tripsEdit,
 ]);
 
 const _adminPermissions = <Permission>[
@@ -81,6 +83,7 @@ const _adminPermissions = <Permission>[
   Permission.maintenanceEdit,
   Permission.tripsView,
   Permission.tripsAdd,
+  Permission.tripsEdit,
   Permission.membersManage,
 ];
 

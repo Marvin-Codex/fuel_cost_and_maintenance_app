@@ -432,6 +432,7 @@ class _TripsPageState extends State<TripsPage> {
                   trip: trip,
                   gpsStore: widget.gpsStore,
                   api: widget.api,
+                  canShare: widget.access.can(Permission.tripsEdit),
                 ),
               ));
             },

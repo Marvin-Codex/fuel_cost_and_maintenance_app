@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/driving_insights.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/track_stats.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/trip_insights.dart';
+import 'package:fuel_cost_and_maintenance_app/features/trips/trip_share_api.dart';
 import 'package:fuel_cost_and_maintenance_app/models/gps_point.dart';
 
 GpsPoint _p(int sec, double lat, {double? speed}) => GpsPoint(
@@ -167,5 +168,22 @@ void main() {
     expect(f.lPer100Km, 10.5);
     expect(f.cost, isNull);
     expect(TripFuel.tryParse({'basis': null})!.hasValue, isFalse);
+  });
+
+  test('TripShare parses the API shape; the url only exists on creation', () {
+    final created = TripShare.tryParse({
+      'id': 'abc',
+      'expires_at': '2026-12-24T08:00:00Z',
+      'active': true,
+      'view_count': 2,
+      'url': 'https://x/shared/trip/T',
+    })!;
+    expect(created.url, 'https://x/shared/trip/T');
+    expect(created.viewCount, 2);
+    final listed = TripShare.tryParse(
+        {'id': 'abc', 'expires_at': '2026-12-24T08:00:00Z', 'active': false})!;
+    expect(listed.url, isNull);
+    expect(listed.active, isFalse);
+    expect(TripShare.tryParse({'id': 1}), isNull);
   });
 }

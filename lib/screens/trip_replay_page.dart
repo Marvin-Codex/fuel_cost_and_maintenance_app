@@ -6,11 +6,13 @@ import 'package:latlong2/latlong.dart';
 
 import '../features/map/map_api.dart';
 import '../features/trips/track_stats.dart';
+import '../features/trips/trip_share_api.dart';
 import '../features/trips/trip_insights.dart';
 import '../models/gps_point.dart';
 import '../models/trip.dart';
 import '../services/api_service.dart';
 import '../services/local_gps_store.dart';
+import '../widgets/share_trip_sheet.dart';
 
 /// Replays a recorded trip: stats, the full trail, and play / pause / reverse / seek.
 class TripReplayPage extends StatefulWidget {
@@ -19,6 +21,7 @@ class TripReplayPage extends StatefulWidget {
     required this.trip,
     required this.gpsStore,
     this.api,
+    this.canShare = false,
   });
 
   final Trip trip;
@@ -26,6 +29,9 @@ class TripReplayPage extends StatefulWidget {
 
   /// Used to fetch the trail of trips recorded elsewhere (e.g. on the web).
   final ApiService? api;
+
+  /// Whether this person may create public links (needs the trips.edit permission).
+  final bool canShare;
 
   @override
   State<TripReplayPage> createState() => _TripReplayPageState();
@@ -476,7 +482,24 @@ class _TripReplayPageState extends State<TripReplayPage> {
   Widget build(BuildContext context) {
     final t = widget.trip;
     return Scaffold(
-      appBar: AppBar(title: Text('${t.startLocation} → ${t.destination}')),
+      appBar: AppBar(
+        title: Text('${t.startLocation} → ${t.destination}'),
+        actions: [
+          if (widget.canShare && widget.api != null)
+            IconButton(
+              tooltip: 'Share trip',
+              icon: const Icon(Icons.share),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => ShareTripSheet(
+                  tripId: t.id,
+                  api: TripShareApi(MapApi(widget.api!)),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: _body(),
     );
   }
