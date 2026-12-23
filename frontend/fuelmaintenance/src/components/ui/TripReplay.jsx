@@ -49,8 +49,8 @@ function Stat({ label, value, sub }) {
 }
 
 /** Replay of a recorded trip: stats, the trail on a map, play / pause / forward / back, and every point. */
-export default function TripReplay({ trip, onClose }) {
-  const [data, setData] = useState(null)
+export default function TripReplay({ trip, onClose, preloaded = null }) {
+  const [data, setData] = useState(preloaded)
   const [error, setError] = useState(null)
   const [now, setNow] = useState(0) // ms since the first point
   const [dir, setDir] = useState(0) // 1 forward, -1 backward, 0 paused
@@ -60,10 +60,11 @@ export default function TripReplay({ trip, onClose }) {
   const rowsRef = useRef(null)
 
   useEffect(() => {
+    if (preloaded) return undefined
     let cancelled = false
     getTripTrack(trip.id).then((d) => { if (!cancelled) setData(d) }).catch((e) => { if (!cancelled) setError(e.message) })
     return () => { cancelled = true }
-  }, [trip.id])
+  }, [trip.id, preloaded])
 
   const points = useMemo(() => (data?.points ?? []).map((p) => ({ ...p, t: new Date(p.timestamp).getTime() })), [data])
   const t0 = points[0]?.t ?? 0
@@ -125,9 +126,9 @@ export default function TripReplay({ trip, onClose }) {
   return (
     <div className="tr-panel" role="region" aria-label="Trip replay">
       <header className="tr-head">
-        <div><strong>{trip.start_location} → {trip.destination || '—'}</strong>
+        <div><strong>{trip.start_location ? `${trip.start_location} → ${trip.destination || '—'}` : 'Shared trip'}</strong>
           {stats?.started_at && <small>{dateOf(new Date(stats.started_at).getTime())}</small>}</div>
-        <button type="button" className="tr-close" onClick={onClose} aria-label="Close replay">✕</button>
+        {onClose && <button type="button" className="tr-close" onClick={onClose} aria-label="Close replay">✕</button>}
       </header>
 
       {points.length < 2 ? (

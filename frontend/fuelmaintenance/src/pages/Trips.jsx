@@ -3,6 +3,7 @@ import { createTrip, fetchTripSummary, listTrips, listMaintenanceReminders } fro
 import { completeTrip as completeOdometerTrip, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
 import TripReplay from '../components/ui/TripReplay'
 import InsightsSummary from '../components/ui/InsightsSummary'
+import ShareTripPanel from '../components/ui/ShareTripPanel'
 import { drivingInsights } from '../utils/drivingInsights'
 import { MapView } from '../components/ui/MapView'
 import TripPlanner from '../components/ui/TripPlanner'
@@ -119,6 +120,7 @@ export default function Trips({ onBack, vehicle, access }) {
   const [reloadKey, setReloadKey] = useState(0)
   const [expandedTrip, setExpandedTrip] = useState(null)
   const [replayTrip, setReplayTrip] = useState(null)
+  const [shareTrip, setShareTrip] = useState(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isPlannerOpen, setIsPlannerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -1149,8 +1151,14 @@ export default function Trips({ onBack, vehicle, access }) {
                       <button className="trips-add-toggle" type="button" onClick={() => setReplayTrip(replayTrip === trip.id ? null : trip.id)}>
                         {replayTrip === trip.id ? 'HIDE TRAIL' : 'VIEW TRAIL'}
                       </button>
+                      {access?.can('trips.edit') && (
+                        <button className="trips-add-toggle" type="button" onClick={() => setShareTrip(shareTrip === trip.id ? null : trip.id)}>
+                          {shareTrip === trip.id ? 'HIDE SHARING' : 'SHARE'}
+                        </button>
+                      )}
                     </div>
                   )}
+                  {expanded && shareTrip === trip.id && <ShareTripPanel trip={trip} onClose={() => setShareTrip(null)} />}
                   {expanded && replayTrip === trip.id && <TripReplay trip={trip} onClose={() => setReplayTrip(null)} />}
                 </article>
               )

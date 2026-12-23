@@ -37,6 +37,8 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
         'complete': 'edit',
         'track': 'view',
         'gps_points_batch': 'add',
+        'shares': 'edit',
+        'revoke_share': 'edit',
     }
     # Resource name as it appears in the permission catalog.
     catalog_resource = ''

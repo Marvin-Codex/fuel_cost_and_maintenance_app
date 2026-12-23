@@ -5,18 +5,22 @@ from django.db.models import Avg, DurationField, ExpressionWrapper, F, Sum
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from vehicles.resource_api import VehicleScopedViewSet
 from vehicles.models import Vehicle
 from vehicles.odometer import advance_odometer
 from vehicles.resource_scoping import vehicles_visible_to_request
 
-from .models import Trip, GpsPoint
+from .models import Trip, GpsPoint, TripShare
 from .serializers import TripSerializer, GpsPointSerializer
 from .fuel_efficiency import trip_fuel
 from .insights import driving_insights
+from .sharing import MAX_ACTIVE_PER_TRIP, MAX_HOURS, create_share, find_active, public_payload, share_url
 from .track import track_stats
 
 
@@ -162,6 +166,46 @@ class TripViewSet(VehicleScopedViewSet):
             return False
         return vehicles.filter(pk=trip.vehicle_id).exists()
 
+    @staticmethod
+    def _share_json(share):
+        return {
+            'id': str(share.id), 'created_at': share.created_at, 'expires_at': share.expires_at,
+            'revoked': share.revoked_at is not None, 'active': share.is_active,
+            'trim_ends': share.trim_ends, 'show_places': share.show_places, 'view_count': share.view_count,
+        }
+
+    @action(detail=True, methods=['get', 'post'], url_path='shares')
+    def shares(self, request, pk=None):
+        """List this trip's links, or make a new one. The link itself is shown once, at creation."""
+        trip = self.get_object()
+        if request.method == 'GET':
+            return Response([self._share_json(s) for s in trip.shares.all()[:50]])
+        try:
+            hours = int(request.data.get('expires_in_hours', 24))
+        except (TypeError, ValueError):
+            raise ValidationError({'expires_in_hours': 'Enter a whole number of hours.'})
+        if not 1 <= hours <= MAX_HOURS:
+            raise ValidationError({'expires_in_hours': f'Choose between 1 hour and {MAX_HOURS // 24} days.'})
+        if not trip.gps_points.exists():
+            raise ValidationError({'detail': 'This trip has no recorded trail to share.'})
+        if sum(1 for s in trip.shares.all() if s.is_active) >= MAX_ACTIVE_PER_TRIP:
+            raise ValidationError({'detail': 'Too many active links for this trip. Revoke one first.'})
+        flag = lambda key, default: str(request.data.get(key, default)).lower() in ('1', 'true', 'yes')  # noqa: E731
+        share, token = create_share(
+            trip, request.user, hours, trim_ends=flag('trim_ends', True), show_places=flag('show_places', False))
+        return Response({**self._share_json(share), 'url': share_url(token)}, status=201)
+
+    @action(detail=True, methods=['delete'], url_path=r'shares/(?P<share_id>[0-9a-f-]{36})', url_name='revoke-share')
+    def revoke_share(self, request, pk=None, share_id=None):
+        trip = self.get_object()
+        share = trip.shares.filter(pk=share_id).first()
+        if share is None:
+            raise NotFound('Link not found.')
+        if share.revoked_at is None:
+            share.revoked_at = timezone.now()
+            share.save(update_fields=['revoked_at'])
+        return Response(status=204)
+
     @action(detail=True, methods=['get'], url_path='track')
     def track(self, request, pk=None):
         """The recorded trail of a trip (every point, oldest first) with its statistics."""
@@ -233,3 +277,29 @@ class TripViewSet(VehicleScopedViewSet):
             'duplicate_count': duplicates,
             'errors': errors,
         }, status=201 if created_count > 0 else 200)
+
+
+class SharedTripView(APIView):
+    """Public, read-only view of one shared trip. A bad, expired or revoked link is a plain 404."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'shared_trip'
+
+    def get(self, request, token):
+        share = find_active(token)
+        if share is None:
+            raise NotFound('This link is no longer available.')
+        rows = share.trip.gps_points.order_by('timestamp').values('latitude', 'longitude', 'timestamp', 'speed_kmh')
+        points = [
+            {'latitude': float(r['latitude']), 'longitude': float(r['longitude']), 'timestamp': r['timestamp'],
+             'speed_kmh': None if r['speed_kmh'] is None else float(r['speed_kmh'])}
+            for r in rows
+        ]
+        TripShare.objects.filter(pk=share.pk).update(view_count=F('view_count') + 1)
+        response = Response(public_payload(share, points))
+        response['Cache-Control'] = 'no-store'
+        response['Referrer-Policy'] = 'no-referrer'
+        response['X-Robots-Tag'] = 'noindex'
+        return response

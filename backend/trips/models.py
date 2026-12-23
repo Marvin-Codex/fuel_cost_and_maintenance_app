@@ -210,3 +210,26 @@ class GpsPoint(models.Model):
     def __str__(self):
         return f'GPS {self.latitude},{self.longitude} [{self.timestamp:%H:%M:%S}]'
 
+
+
+class TripShare(models.Model):
+    """A read-only, expiring public link to one trip's trail. Only a hash of the token is stored."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='shares')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    # Privacy: trim the start/end of the path (home, office) and hide the place names by default.
+    trim_ends = models.BooleanField(default=True)
+    show_places = models.BooleanField(default=False)
+    view_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None and self.expires_at > timezone.now()
