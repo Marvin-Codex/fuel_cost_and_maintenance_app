@@ -65,11 +65,26 @@ class MaintenanceReminderSerializer(
         fields = [
             'id', 'vehicle', 'service_type', 'due_date', 'due_odometer_km',
             'status', 'computed_status', 'km_remaining', 'days_remaining',
-            'notes', 'client_id', 'completed_at', 'created_at', 'updated_at',
+            'repeat_every_km', 'repeat_every_months', 'remind_before_km',
+            'remind_before_days', 'notes', 'client_id', 'completed_at',
+            'created_at', 'updated_at',
         ]
         read_only_fields = [
             'id', 'completed_at', 'created_at', 'updated_at',
         ]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        due_date = attrs.get('due_date', getattr(self.instance, 'due_date', None))
+        due_km = attrs.get('due_odometer_km', getattr(self.instance, 'due_odometer_km', None))
+        if due_date is None and due_km is None:
+            raise serializers.ValidationError(
+                'Set a due date, a due odometer reading, or both.'
+            )
+        for field in ('repeat_every_km', 'repeat_every_months'):
+            if attrs.get(field) == 0:
+                attrs[field] = None
+        return attrs
 
     def get_computed_status(self, reminder):
         if reminder.status != MaintenanceReminder.OPEN:
@@ -82,11 +97,12 @@ class MaintenanceReminderSerializer(
             and reminder.due_odometer_km < reminder.vehicle.odometer_km
         ):
             return 'overdue'
-        if reminder.due_date == today:
+        if reminder.due_date and (reminder.due_date - today).days <= reminder.remind_before_days:
             return 'due_soon'
         if (
             reminder.due_odometer_km is not None
-            and reminder.due_odometer_km - reminder.vehicle.odometer_km <= 1000
+            and reminder.due_odometer_km - reminder.vehicle.odometer_km
+            <= reminder.remind_before_km
         ):
             return 'due_soon'
         return 'upcoming'

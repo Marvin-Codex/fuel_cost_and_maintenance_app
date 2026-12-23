@@ -332,6 +332,22 @@ class LocalVehicleStore {
     await _loadCache();
   }
 
+  /// Small key/value settings kept on this phone.
+  Future<String?> setting(String key) async {
+    await _ensureOdometerTables();
+    final rows = await _db
+        .customSelect('SELECT value FROM app_settings WHERE key = ?',
+            variables: [Variable.withString(key)])
+        .get();
+    return rows.isEmpty ? null : rows.first.read<String>('value');
+  }
+
+  Future<void> putSetting(String key, String value) async {
+    await _ensureOdometerTables();
+    await _db.customStatement(
+        'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', [key, value]);
+  }
+
   /// Whether to offer the optional odometer check around trips (default: yes).
   Future<bool> get askForOdometer async {
     await _ensureOdometerTables();

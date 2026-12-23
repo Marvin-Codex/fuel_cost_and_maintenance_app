@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   completeMaintenanceReminder,
   createMaintenanceRecord,
+  createMaintenanceReminder,
+  dismissMaintenanceReminder,
   fetchMaintenanceSummary,
   listMaintenanceRecords,
   listMaintenanceReminders,
@@ -31,6 +33,27 @@ function todayIso() {
   return new Date().toISOString().slice(0, 10)
 }
 
+const NOTIFIED_KEY = 'fuelmaintenance.notifiedReminders'
+
+function readNotified() {
+  try { return JSON.parse(window.localStorage.getItem(NOTIFIED_KEY) || '{}') } catch { return {} }
+}
+
+function writeNotified(value) {
+  try { window.localStorage.setItem(NOTIFIED_KEY, JSON.stringify(value)) } catch { /* optional */ }
+}
+
+function notificationsAvailable() {
+  return typeof window !== 'undefined' && 'Notification' in window
+}
+
+function repeatLabel(reminder) {
+  const parts = []
+  if (reminder.repeat_every_km) parts.push(`${Number(reminder.repeat_every_km).toLocaleString('en-UG')} km`)
+  if (reminder.repeat_every_months) parts.push(`${reminder.repeat_every_months} month${reminder.repeat_every_months === 1 ? '' : 's'}`)
+  return parts.length ? `Repeats every ${parts.join(' or ')}` : ''
+}
+
 function reminderUrgency(reminder) {
   const status = reminder.computed_status || reminder.status
   if (status === 'overdue') return 0
@@ -44,6 +67,8 @@ function reminderDetail(reminder) {
     parts.push(reminder.km_remaining >= 0 ? `Due in ${formatKm(reminder.km_remaining)}` : `${formatKm(-reminder.km_remaining)} overdue`)
   }
   if (reminder.due_date) parts.push(`By ${formatDate(reminder.due_date)}`)
+  const repeat = repeatLabel(reminder)
+  if (repeat) parts.push(repeat)
   if (reminder.notes) parts.push(reminder.notes)
   return parts.join(' · ') || 'Scheduled maintenance'
 }
@@ -60,6 +85,12 @@ export default function Services({ onBack, vehicle, access }) {
   const [saving, setSaving] = useState(false)
   const [completingId, setCompletingId] = useState(null)
   const [formError, setFormError] = useState(null)
+  const [isReminderOpen, setIsReminderOpen] = useState(false)
+  const [savingReminder, setSavingReminder] = useState(false)
+  const [reminderForm, setReminderForm] = useState({
+    service_type: 'Oil Change', due_odometer_km: '', due_date: '', repeat_every_km: '', repeat_every_months: '', notes: '',
+  })
+  const [notifyState, setNotifyState] = useState(() => (notificationsAvailable() ? Notification.permission : 'unsupported'))
   const [savedMessage, setSavedMessage] = useState('')
   const [form, setForm] = useState({
     service_type: 'Oil Change',
@@ -120,6 +151,82 @@ export default function Services({ onBack, vehicle, access }) {
   const healthScore = Math.max(0, Math.min(100, 100 - overdueCount * 25 - dueSoonCount * 10))
   const healthTone = overdueCount ? 'attention' : dueSoonCount ? 'watch' : 'good'
 
+  // Browser notification for a reminder that has become due or overdue (once per reminder and status).
+  useEffect(() => {
+    if (notifyState !== 'granted' || !notificationsAvailable()) return
+    const seen = readNotified()
+    let changed = false
+    openReminders.forEach((reminder) => {
+      const status = reminder.computed_status || reminder.status
+      if (status !== 'overdue' && status !== 'due_soon') return
+      if (seen[reminder.id] === status) return
+      seen[reminder.id] = status
+      changed = true
+      try {
+        new Notification(`${reminder.service_type || 'Service'} ${status === 'overdue' ? 'is overdue' : 'is due soon'}`, {
+          body: reminderDetail(reminder),
+          tag: `reminder-${reminder.id}`,
+        })
+      } catch { /* notifications can be blocked by the browser */ }
+    })
+    if (changed) writeNotified(seen)
+  }, [openReminders, notifyState])
+
+  async function enableNotifications() {
+    if (!notificationsAvailable()) return
+    const result = await Notification.requestPermission()
+    setNotifyState(result)
+  }
+
+  function updateReminderForm(event) {
+    setReminderForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  }
+
+  async function saveReminder(event) {
+    event.preventDefault()
+    setFormError(null)
+    if (!vehicleId) {
+      setFormError('Select a vehicle first.')
+      return
+    }
+    if (!reminderForm.due_odometer_km && !reminderForm.due_date) {
+      setFormError('Set a due odometer reading, a due date, or both.')
+      return
+    }
+    const payload = { vehicle: vehicleId, service_type: reminderForm.service_type.trim() }
+    if (reminderForm.due_odometer_km) payload.due_odometer_km = Number(reminderForm.due_odometer_km)
+    if (reminderForm.due_date) payload.due_date = reminderForm.due_date
+    if (reminderForm.repeat_every_km) payload.repeat_every_km = Number(reminderForm.repeat_every_km)
+    if (reminderForm.repeat_every_months) payload.repeat_every_months = Number(reminderForm.repeat_every_months)
+    if (reminderForm.notes.trim()) payload.notes = reminderForm.notes.trim()
+    setSavingReminder(true)
+    try {
+      const created = await createMaintenanceReminder(payload)
+      setReminders((current) => [created, ...current])
+      setSavedMessage(`Reminder for ${payload.service_type} added.`)
+      setReminderForm({ service_type: 'Oil Change', due_odometer_km: '', due_date: '', repeat_every_km: '', repeat_every_months: '', notes: '' })
+      setIsReminderOpen(false)
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setSavingReminder(false)
+    }
+  }
+
+  async function dismissReminder(reminder) {
+    setFormError(null)
+    setCompletingId(reminder.id)
+    try {
+      await dismissMaintenanceReminder(reminder.id)
+      setReminders((current) => current.filter((item) => item.id !== reminder.id))
+      setSavedMessage(`${reminder.service_type || 'Reminder'} dismissed.`)
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setCompletingId(null)
+    }
+  }
+
   function updateForm(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
   }
@@ -154,11 +261,14 @@ export default function Services({ onBack, vehicle, access }) {
     if (form.notes.trim()) payload.notes = form.notes.trim()
     setSaving(true)
     try {
-      await createMaintenanceRecord(payload)
-      await reload()
+      const created = await createMaintenanceRecord(payload)
+      // Show it straight away; the lists are refreshed in the background (a service can also
+      // complete or roll forward a reminder, so those are re-read too).
+      setHistory((current) => [created, ...current.filter((item) => item.id !== created.id)])
       setSavedMessage(`${form.service_type} on ${formatDate(form.service_date)} recorded.`)
       setForm((current) => ({ ...current, cost: '', parts: '', notes: '' }))
       setIsFormOpen(false)
+      reload().catch(() => { /* the optimistic row stays; a refresh will correct it */ })
     } catch (err) {
       setFormError(err.message)
     } finally {
@@ -238,7 +348,7 @@ export default function Services({ onBack, vehicle, access }) {
             <>
               <strong>None</strong>
               <p>No open reminders for this vehicle.</p>
-              <span className="summary-date">Add a service or create a reminder from your backend.</span>
+              <span className="summary-date">Add a reminder below, or log a service.</span>
             </>
           )}
         </article>
@@ -281,11 +391,71 @@ export default function Services({ onBack, vehicle, access }) {
                     {completingId === reminder.id ? '…' : 'DONE'}
                   </button>
                 )}
+                {canEdit && (
+                  <button
+                    className="services-complete-button"
+                    type="button"
+                    disabled={completingId === reminder.id}
+                    onClick={() => dismissReminder(reminder)}
+                    title="Dismiss without doing the service"
+                  >
+                    SKIP
+                  </button>
+                )}
               </article>
             ))}
           </div>
         ) : (
           <p className="services-empty">Nothing due right now. Completed reminders disappear from this list.</p>
+        )}
+        {notifyState === 'default' && (
+          <button className="add-service-button" type="button" onClick={enableNotifications}>
+            <span aria-hidden="true">🔔</span> NOTIFY ME WHEN A SERVICE IS DUE
+          </button>
+        )}
+        {notifyState === 'denied' && <p className="services-empty">Notifications are blocked in this browser. Allow them in the site settings to be alerted.</p>}
+        {canAdd && (
+          <>
+            <button className="add-service-button" type="button" onClick={() => { setIsReminderOpen((open) => !open); setSavedMessage(''); setFormError(null) }}>
+              <span aria-hidden="true">{isReminderOpen ? '−' : '+'}</span> {isReminderOpen ? 'CANCEL' : 'ADD REMINDER'}
+            </button>
+            {isReminderOpen && (
+              <form className="add-service-form" onSubmit={saveReminder}>
+                <div className="form-grid">
+                  <label className="form-wide">
+                    Service
+                    <input name="service_type" list="service-type-options" value={reminderForm.service_type} onChange={updateReminderForm} required maxLength={120} />
+                    <datalist id="service-type-options">
+                      <option value="Oil Change" /><option value="Brake Inspection" /><option value="Air Filter Replacement" />
+                      <option value="Battery Service" /><option value="Tyre Service" /><option value="Timing Belt" /><option value="Full Service" />
+                    </datalist>
+                  </label>
+                  <label>
+                    Due at odometer (km)
+                    <input name="due_odometer_km" type="number" min="0" step="1" placeholder="e.g. 50000" value={reminderForm.due_odometer_km} onChange={updateReminderForm} />
+                  </label>
+                  <label>
+                    Or due on
+                    <input name="due_date" type="date" min={todayIso()} value={reminderForm.due_date} onChange={updateReminderForm} />
+                  </label>
+                  <label>
+                    Repeat every (km)
+                    <input name="repeat_every_km" type="number" min="0" step="1" placeholder="e.g. 5000" value={reminderForm.repeat_every_km} onChange={updateReminderForm} />
+                  </label>
+                  <label>
+                    Repeat every (months)
+                    <input name="repeat_every_months" type="number" min="0" max="120" step="1" placeholder="e.g. 6" value={reminderForm.repeat_every_months} onChange={updateReminderForm} />
+                  </label>
+                  <label className="form-wide">
+                    Notes
+                    <input name="notes" type="text" maxLength={200} value={reminderForm.notes} onChange={updateReminderForm} />
+                  </label>
+                </div>
+                <p className="services-empty">When you log this service, the next reminder is scheduled automatically from the repeat settings.</p>
+                <button className="save-service-button" type="submit" disabled={savingReminder}>{savingReminder ? 'SAVING…' : 'SAVE REMINDER'}</button>
+              </form>
+            )}
+          </>
         )}
       </section>
 
@@ -356,7 +526,8 @@ export default function Services({ onBack, vehicle, access }) {
                     <textarea name="notes" rows="3" placeholder="Add any notes about this service" value={form.notes} onChange={updateForm} />
                   </label>
                 </div>
-                <button className="save-service-button" type="submit" disabled={saving}>{saving ? 'SAVING…' : 'SAVE SERVICE'}</button>
+                <button className="save-service-button" type="submit" disabled={saving}>{saving ? 'SAVING… (can take a few seconds)' : 'SAVE SERVICE'}</button>
+                {saving && <p className="services-empty" role="status">Saving your service. Please keep this page open.</p>}
               </form>
             )}
           </>

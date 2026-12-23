@@ -188,6 +188,14 @@ export function completeMaintenanceReminder(id, options = {}) {
   })
 }
 
+export function createMaintenanceReminder(payload, options = {}) {
+  return request('/api/v1/maintenance-reminders/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to create the reminder.' })
+}
+
+export function dismissMaintenanceReminder(id, options = {}) {
+  return request(`/api/v1/maintenance-reminders/${id}/dismiss/`, { ...options, method: 'POST', errorMessage: 'Unable to dismiss the reminder.' })
+}
+
 /* Server-side summaries (same aggregates the overview cards use) */
 
 export function fetchFuelSummary(params = {}, options = {}) {

@@ -35,6 +35,7 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
         'summary': 'view',
         'upcoming': 'view',
         'complete': 'edit',
+        'dismiss': 'edit',
         'track': 'view',
         'gps_points_batch': 'add',
         'shares': 'edit',

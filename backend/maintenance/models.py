@@ -86,6 +86,12 @@ class MaintenanceReminder(models.Model):
     due_date = models.DateField(null=True, blank=True)
     due_odometer_km = models.PositiveIntegerField(null=True, blank=True)
     client_id = models.UUIDField(null=True, blank=True)
+    # Recurring: when the service is done, the next reminder is created this far ahead.
+    repeat_every_km = models.PositiveIntegerField(null=True, blank=True)
+    repeat_every_months = models.PositiveSmallIntegerField(null=True, blank=True)
+    # How early it turns "due soon".
+    remind_before_km = models.PositiveIntegerField(default=1000)
+    remind_before_days = models.PositiveSmallIntegerField(default=7)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=OPEN)
     notes = models.TextField(blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)

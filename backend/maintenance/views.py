@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from vehicles.resource_api import VehicleScopedViewSet
 
 from .models import MaintenanceRecord, MaintenanceReminder
+from .reminders import finish_reminder, roll_reminders_for_record
 from .serializers import MaintenanceRecordSerializer, MaintenanceReminderSerializer
 
 
@@ -27,6 +28,12 @@ class MaintenanceRecordViewSet(VehicleScopedViewSet):
         if date_to:
             queryset = queryset.filter(service_date__lte=date_to)
         return queryset
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        record = serializer.instance
+        if record is not None:
+            roll_reminders_for_record(record)
 
     @action(detail=False, methods=['get'])
     def summary(self, _request):
@@ -54,7 +61,7 @@ class MaintenanceReminderViewSet(VehicleScopedViewSet):
     resource_name = 'maintenance'
 
     def permission_for_action(self, action=None):
-        if (action or getattr(self, 'action', '')) == 'complete':
+        if (action or getattr(self, 'action', '')) in {'complete', 'dismiss'}:
             return 'maintenance.edit'
         return super().permission_for_action(action)
 
@@ -104,7 +111,16 @@ class MaintenanceReminderViewSet(VehicleScopedViewSet):
     @action(detail=True, methods=['post'])
     def complete(self, _request, pk=None):
         reminder = self.get_object()
-        reminder.status = MaintenanceReminder.COMPLETED
-        reminder.completed_at = timezone.now()
-        reminder.save(update_fields=['status', 'completed_at', 'updated_at'])
+        if reminder.status == MaintenanceReminder.OPEN:
+            # Done now: a repeating reminder schedules the next one from today's odometer.
+            finish_reminder(reminder, reminder.vehicle.odometer_km, timezone.localdate())
+            reminder.refresh_from_db()
+        return Response(self.get_serializer(reminder).data)
+
+    @action(detail=True, methods=['post'])
+    def dismiss(self, _request, pk=None):
+        reminder = self.get_object()
+        if reminder.status == MaintenanceReminder.OPEN:
+            reminder.status = MaintenanceReminder.DISMISSED
+            reminder.save(update_fields=['status', 'updated_at'])
         return Response(self.get_serializer(reminder).data)

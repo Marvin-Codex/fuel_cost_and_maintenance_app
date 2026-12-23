@@ -25,6 +25,7 @@ import 'services/local_gps_store.dart';
 import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
+import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
 import 'widgets/pull_to_refresh.dart';
 
@@ -117,6 +118,8 @@ class _DashboardPageState extends State<DashboardPage> {
   final AppDatabase _appDatabase = AppDatabase();
   late final MapCache _mapCache = MapCache(_appDatabase);
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
+  late final ReminderNotifications _reminderNotifications =
+      ReminderNotifications(_vehicleStore);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
   late final LocalTripStore _tripStore = LocalTripStore(_appDatabase);
   late final LocalGpsStore _gpsStore = LocalGpsStore(_appDatabase);
@@ -327,9 +330,26 @@ class _DashboardPageState extends State<DashboardPage> {
             ?.id;
       }
       unawaited(_loadDashboardOverview());
+      unawaited(_refreshReminderNotifications());
     } catch (_) {
     } finally {
       if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  /// Phone notifications for service reminders (scheduled for dates, shown when distance is due).
+  Future<void> _refreshReminderNotifications() async {
+    if (!_hasSession || !_access.can(Permission.maintenanceView)) return;
+    try {
+      final reminders = await _api.listMaintenanceReminders();
+      await _reminderNotifications.refresh(
+        reminders,
+        enabled: _notificationsEnabled,
+        labelFor: (id) =>
+            _vehicleStore.vehicles.where((v) => v.id == id).firstOrNull?.label ?? '',
+      );
+    } catch (_) {
+      // Offline: the notifications already scheduled stay as they are.
     }
   }
 
@@ -1782,6 +1802,7 @@ class _DashboardPageState extends State<DashboardPage> {
         vehicleId: _selectedVehicleId,
         api: _api,
         access: _access,
+        onSync: _syncNow,
         onChanged: () => setState(() {}),
       ),
       PlanTripPage(api: _api),

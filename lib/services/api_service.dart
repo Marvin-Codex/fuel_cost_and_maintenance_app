@@ -457,6 +457,19 @@ class ApiService {
     return res.statusCode >= 200 && res.statusCode < 300;
   }
 
+  Future<Map<String, dynamic>?> createMaintenanceReminder(Map<String, dynamic> body) =>
+      _create('/api/v1/maintenance-reminders/', body);
+
+  Future<bool> dismissMaintenanceReminder(String reminderId) async {
+    final res = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/maintenance-reminders/$reminderId/dismiss/'),
+        headers: headers,
+      ),
+    );
+    return res.statusCode >= 200 && res.statusCode < 300;
+  }
+
   Future<Map<String, dynamic>?> createMaintenance(
       Map<String, dynamic> body) async {
     return _create('/api/v1/maintenance-records/', body);

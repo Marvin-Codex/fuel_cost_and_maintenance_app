@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -6,6 +8,7 @@ import '../models/vehicle.dart';
 import '../services/access.dart';
 import '../services/api_service.dart';
 import '../services/local_maintenance_store.dart';
+import '../features/reminders/reminder_rules.dart';
 import '../widgets/controller_owner.dart';
 import '../widgets/pull_to_refresh.dart';
 
@@ -18,6 +21,7 @@ class MaintenancePage extends StatefulWidget {
     required this.api,
     required this.access,
     required this.onChanged,
+    this.onSync,
   });
 
   final LocalMaintenanceStore store;
@@ -26,6 +30,9 @@ class MaintenancePage extends StatefulWidget {
   final ApiService api;
   final Access access;
   final VoidCallback onChanged;
+
+  /// Sends what is saved on this phone to the server (so reminders can roll forward).
+  final Future<void> Function()? onSync;
 
   @override
   State<MaintenancePage> createState() => _MaintenancePageState();
@@ -118,6 +125,198 @@ class _MaintenancePageState extends State<MaintenancePage> {
     }
   }
 
+  Future<void> _dismissReminder(Map<String, dynamic> reminder) async {
+    final id = reminder['id']?.toString();
+    if (id == null || !widget.access.can(Permission.maintenanceEdit)) return;
+    setState(() => _completingReminderId = id);
+    try {
+      final ok = await widget.api.dismissMaintenanceReminder(id);
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _reminders.removeWhere((item) => item['id'].toString() == id));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Reminder skipped.')));
+      } else {
+        setState(() => _reminderError = 'Could not skip the reminder. Try syncing.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _reminderError = 'Could not skip the reminder while offline.');
+    } finally {
+      if (mounted) setState(() => _completingReminderId = null);
+    }
+  }
+
+  Future<void> _addReminder() async {
+    if (!widget.access.canLogMaintenance) return;
+    final id = widget.vehicleId;
+    final isRemote = id != null &&
+        RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+            .hasMatch(id);
+    if (!isRemote) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Sync this vehicle with your account before adding reminders.')));
+      return;
+    }
+    final type = TextEditingController(text: 'Oil Change');
+    final dueKm = TextEditingController();
+    final repeatKm = TextEditingController();
+    final repeatMonths = TextEditingController();
+    DateTime? dueDate;
+    String? error;
+    var saving = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ControllerOwner(
+        controllers: [type, dueKm, repeatKm, repeatMonths],
+        child: StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Add service reminder'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: type,
+                      maxLength: 120,
+                      decoration: const InputDecoration(labelText: 'Service'),
+                    ),
+                    TextField(
+                      controller: dueKm,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Due at odometer (km)', hintText: 'e.g. 50000'),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            dueDate == null
+                                ? 'No due date'
+                                : 'Due ${dueDate!.toIso8601String().substring(0, 10)}',
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final now = DateTime.now();
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: dueDate ?? now.add(const Duration(days: 30)),
+                              firstDate: now,
+                              lastDate: now.add(const Duration(days: 3650)),
+                            );
+                            if (picked != null) setDialogState(() => dueDate = picked);
+                          },
+                          child: const Text('Pick date'),
+                        ),
+                      ],
+                    ),
+                    TextField(
+                      controller: repeatKm,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Repeat every (km, optional)', hintText: 'e.g. 5000'),
+                    ),
+                    TextField(
+                      controller: repeatMonths,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Repeat every (months, optional)', hintText: 'e.g. 6'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'When you log this service, the next reminder is scheduled for you.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 8),
+                      Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final name = type.text.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '').trim();
+                        final km = int.tryParse(dueKm.text.trim());
+                        final rKm = int.tryParse(repeatKm.text.trim());
+                        final rMonths = int.tryParse(repeatMonths.text.trim());
+                        if (name.isEmpty) {
+                          setDialogState(() => error = 'Enter the service.');
+                          return;
+                        }
+                        if (km == null && dueDate == null) {
+                          setDialogState(
+                              () => error = 'Set a due odometer reading, a due date, or both.');
+                          return;
+                        }
+                        if ((dueKm.text.trim().isNotEmpty && km == null) ||
+                            (repeatKm.text.trim().isNotEmpty && rKm == null) ||
+                            (repeatMonths.text.trim().isNotEmpty && rMonths == null)) {
+                          setDialogState(() => error = 'Use whole numbers.');
+                          return;
+                        }
+                        setDialogState(() {
+                          saving = true;
+                          error = null;
+                        });
+                        try {
+                          final result = await widget.api.createMaintenanceReminder({
+                            'vehicle': id,
+                            'service_type': name,
+                            if (km != null) 'due_odometer_km': km,
+                            if (dueDate != null)
+                              'due_date': dueDate!.toIso8601String().substring(0, 10),
+                            if (rKm != null && rKm > 0) 'repeat_every_km': rKm,
+                            if (rMonths != null && rMonths > 0) 'repeat_every_months': rMonths,
+                          });
+                          if (result == null) {
+                            setDialogState(() {
+                              saving = false;
+                              error = 'Could not save the reminder. Check your connection.';
+                            });
+                            return;
+                          }
+                          if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                        } catch (_) {
+                          setDialogState(() {
+                            saving = false;
+                            error = 'Reminders need a connection. Try again when online.';
+                          });
+                        }
+                      },
+                child: saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (created == true && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Reminder added.')));
+      await _loadReminders();
+      unawaited(widget.onSync?.call());
+    }
+  }
+
   Future<void> _add() async {
     if (!widget.access.canLogMaintenance) return;
     final serviceTypeController = TextEditingController();
@@ -135,6 +334,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
     String? serviceTypeError;
     String? odometerError;
     String? costError;
+    var saving = false;
 
     await showDialog<void>(
       context: context,
@@ -235,11 +435,11 @@ class _MaintenancePageState extends State<MaintenancePage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: saving ? null : () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: saving ? null : () async {
                 // Validation and sanitization
                 final serviceType = serviceTypeController.text
                     .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '')
@@ -301,11 +501,35 @@ class _MaintenancePageState extends State<MaintenancePage> {
                   cost: cost,
                   notes: notes.length > 500 ? notes.substring(0, 500) : notes,
                 );
-                widget.store.addRecord(record);
+                setDialogState(() => saving = true);
+                try {
+                  // Wait for the local save so the list is up to date when the dialog closes.
+                  await widget.store.addRecord(record);
+                } catch (_) {
+                  setDialogState(() => saving = false);
+                  return;
+                }
                 widget.onChanged();
-                Navigator.pop(context);
+                if (context.mounted) Navigator.pop(context);
+                if (!mounted) return;
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Service saved. Reminders update once it syncs.'),
+                  ),
+                );
+                // A service can complete or roll forward a reminder on the server.
+                final sync = widget.onSync;
+                if (sync != null) {
+                  unawaited(sync().then((_) => _loadReminders(), onError: (_) {}));
+                }
               },
-              child: const Text('Save'),
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save'),
             ),
           ],
         ),
@@ -346,7 +570,16 @@ class _MaintenancePageState extends State<MaintenancePage> {
           const SizedBox(height: 16),
 
           // Upcoming reminders section
-          const SectionHeader('Upcoming reminders'),
+          SectionHeader(
+            'Upcoming reminders',
+            action: widget.access.canLogMaintenance
+                ? TextButton.icon(
+                    onPressed: _addReminder,
+                    icon: const Icon(Icons.add_alarm_outlined),
+                    label: const Text('Add'),
+                  )
+                : null,
+          ),
           _loadingReminders
               ? const SkeletonList(itemCount: 3, itemHeight: 72)
               : _reminderError != null
@@ -412,24 +645,36 @@ class _MaintenancePageState extends State<MaintenancePage> {
                                 title: Text(
                                     (reminder['service_type'] ?? 'Service')
                                         .toString()),
-                                subtitle: Text(_reminderDetail(reminder)),
+                                subtitle: Text(reminderSummary(reminder)),
                                 trailing: widget.access.can(Permission.maintenanceEdit)
-                                    ? IconButton(
-                                        tooltip: 'Mark complete',
-                                        onPressed:
-                                            _completingReminderId ==
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: 'Skip this reminder',
+                                            onPressed: _completingReminderId ==
+                                                    reminder['id'].toString()
+                                                ? null
+                                                : () => _dismissReminder(reminder),
+                                            icon: const Icon(Icons.notifications_off_outlined),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Mark done',
+                                            onPressed: _completingReminderId ==
                                                     reminder['id'].toString()
                                                 ? null
                                                 : () => _completeReminder(reminder),
-                                        icon: _completingReminderId ==
-                                                reminder['id'].toString()
-                                            ? const SizedBox(
-                                                width: 18,
-                                                height: 18,
-                                                child: CircularProgressIndicator(
-                                                    strokeWidth: 2),
-                                              )
-                                            : const Icon(Icons.check_circle_outline),
+                                            icon: _completingReminderId ==
+                                                    reminder['id'].toString()
+                                                ? const SizedBox(
+                                                    width: 18,
+                                                    height: 18,
+                                                    child: CircularProgressIndicator(
+                                                        strokeWidth: 2),
+                                                  )
+                                                : const Icon(Icons.check_circle_outline),
+                                          ),
+                                        ],
                                       )
                                     : null,
                               ),
@@ -550,13 +795,3 @@ class _MaintenancePageState extends State<MaintenancePage> {
   }
 }
 
-String _reminderDetail(Map<String, dynamic> reminder) {
-  final status =
-      (reminder['computed_status'] ?? reminder['status'] ?? 'upcoming')
-          .toString()
-          .replaceAll('_', ' ');
-  final km = reminder['km_remaining'];
-  final dueDate = reminder['due_date'];
-  final due = km != null ? '$km km remaining' : 'Due ${dueDate ?? 'soon'}';
-  return '$status • $due';
-}
