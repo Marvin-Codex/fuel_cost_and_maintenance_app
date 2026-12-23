@@ -598,7 +598,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _buildCenterMoreDestination() {
     final isMoreRoute =
-        const {3, 5, 6, 7, 8}.contains(_selectedIndex);
+        const {3, 5, 6, 7, 8, 9}.contains(_selectedIndex);
     final active = _moreSheetOpen || isMoreRoute;
     final scheme = Theme.of(context).colorScheme;
 
@@ -2723,13 +2723,16 @@ class _DashboardContent extends StatelessWidget {
           ],
           if (actions.isNotEmpty) ...[
             const SectionHeader('Next actions'),
-            GridView.count(
-              crossAxisCount: 2,
+            GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.55,
+              // A fixed height (not an aspect ratio) so large system fonts cannot overflow a tile.
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                mainAxisExtent: 132,
+              ),
               children: [
                 for (final action in actions)
                   AppCard(
