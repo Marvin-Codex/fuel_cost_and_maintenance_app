@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../features/trips/odometer_trip.dart';
 import '../services/local_trip_store.dart';
+import '../services/local_vehicle_store.dart';
 
 /// Record a trip without GPS: note the odometer when you leave, and again when you arrive.
 /// Works offline; the trip is queued for sync like any other.
@@ -13,6 +14,7 @@ class OdometerTripCard extends StatefulWidget {
     required this.vehicleLabel,
     required this.enabled,
     required this.onChanged,
+    this.vehicleStore,
   });
 
   final LocalTripStore store;
@@ -22,6 +24,9 @@ class OdometerTripCard extends StatefulWidget {
   /// False while a GPS trip is being recorded, so the two cannot overlap.
   final bool enabled;
   final VoidCallback onChanged;
+
+  /// When given, readings keep the vehicle's tracked odometer up to date.
+  final LocalVehicleStore? vehicleStore;
 
   @override
   State<OdometerTripCard> createState() => _OdometerTripCardState();
@@ -67,7 +72,8 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
     setState(() => _loading = true);
     final draft = await widget.store.activeOdometerTrip(widget.vehicleId);
     if (!mounted) return;
-    final last = widget.store.lastKnownOdometer(widget.vehicleId);
+    final tracked = (await widget.vehicleStore?.odometerFor(widget.vehicleId))?.km;
+    final last = tracked ?? widget.store.lastKnownOdometer(widget.vehicleId);
     setState(() {
       _draft = draft;
       _loading = false;
@@ -101,6 +107,9 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
         startedAt: DateTime.now(),
         startOdometerKm: int.parse(_start.text.trim()),
       ));
+      // The reading travels inside the trip, so it is not queued on its own.
+      await widget.vehicleStore
+          ?.recordReading(widget.vehicleId, int.parse(_start.text.trim()), queue: false);
       _from.clear();
       _to.clear();
       await _load();
@@ -125,6 +134,8 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
     try {
       final trip = await widget.store
           .finishOdometerTripFor(draft, int.parse(_end.text.trim()));
+      await widget.vehicleStore
+          ?.recordReading(widget.vehicleId, trip.endOdometerKm!, queue: false);
       _end.clear();
       _start.text = '${trip.endOdometerKm}';
       widget.onChanged();

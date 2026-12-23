@@ -757,6 +757,9 @@ class _DashboardPageState extends State<DashboardPage> {
     var notificationsEnabled = _notificationsEnabled;
     var selectedThemeMode = widget.themeMode;
 
+    var askOdometer = await _vehicleStore.askForOdometer;
+    if (!mounted) return;
+
     showDialog<void>(
       context: context,
       builder: (context) => _OwnsControllers(
@@ -888,6 +891,15 @@ class _DashboardPageState extends State<DashboardPage> {
                       onChanged: (value) =>
                           setDialogState(() => notificationsEnabled = value),
                     ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Odometer check around trips'),
+                      subtitle: const Text(
+                          'Optional prompt that keeps service reminders accurate.'),
+                      value: askOdometer,
+                      onChanged: (value) =>
+                          setDialogState(() => askOdometer = value),
+                    ),
                     for (final entry in alerts.entries)
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -966,6 +978,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     },
                   };
                   unawaited(_api.cachePreferences(patch));
+                  unawaited(_vehicleStore.setAskForOdometer(askOdometer));
                   widget.onThemeModeChanged(selectedThemeMode);
                   setState(() {
                     _fuelPricePerLitre = price;
@@ -1732,6 +1745,7 @@ class _DashboardPageState extends State<DashboardPage> {
         selectedVehicleId: _selectedVehicleId,
         access: _access,
         api: _api,
+        vehicleStore: _vehicleStore,
         onChanged: () => setState(() {}),
       ),
       MaintenancePage(
@@ -2967,6 +2981,7 @@ class _VehiclesContent extends StatelessWidget {
                         subtitle: Text(
                           '${vehicle.licensePlate == null ? '' : 'Plate: ${vehicle.licensePlate}\n'}'
                           '${vehicle.type.label} • ${vehicle.engine}\n'
+                          '${vehicle.odometerKm == null ? '' : 'Odometer: ${vehicle.odometerKm} km${vehicle.odometerIsEstimated ? ' (estimated)' : ''}\n'}'
                           '${vehicle.specificationSummary}\n'
                           'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
                           '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',

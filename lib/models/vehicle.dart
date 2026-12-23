@@ -29,6 +29,8 @@ class Vehicle {
     this.payloadCapacityKg,
     this.isActive = true,
     this.licensePlate,
+    this.odometerKm,
+    this.odometerConfirmedKm,
   });
 
   final String id;
@@ -48,12 +50,25 @@ class Vehicle {
   /// Number plate, e.g. "UAA 001A". Null for vehicles that never had one entered.
   final String? licensePlate;
 
+  /// Tracked odometer: the last real reading plus the distance driven since (null if never known).
+  final int? odometerKm;
+  final int? odometerConfirmedKm;
+
+  bool get odometerIsEstimated =>
+      odometerKm != null && odometerConfirmedKm != null && odometerKm! > odometerConfirmedKm!;
+
   /// Name with the plate, for pickers and headings: "Hilux · UAA 001A".
   String get label => licensePlate == null || licensePlate!.isEmpty
       ? name
       : '$name · $licensePlate';
 
-  Vehicle copyWith({bool? isActive, String? licensePlate}) => Vehicle(
+  Vehicle copyWith({
+    bool? isActive,
+    String? licensePlate,
+    int? odometerKm,
+    int? odometerConfirmedKm,
+  }) =>
+      Vehicle(
         id: id,
         name: name,
         type: type,
@@ -68,6 +83,8 @@ class Vehicle {
         payloadCapacityKg: payloadCapacityKg,
         isActive: isActive ?? this.isActive,
         licensePlate: licensePlate ?? this.licensePlate,
+        odometerKm: odometerKm ?? this.odometerKm,
+        odometerConfirmedKm: odometerConfirmedKm ?? this.odometerConfirmedKm,
       );
 
   String get specificationSummary =>

@@ -55,6 +55,11 @@ class SyncService {
         final isActive = row['is_active'] != false;
         final existing = existingById[id];
         final plate = row['license_plate']?.toString();
+        final serverKm = int.tryParse('${row['odometer_km']}');
+        final serverConfirmed = int.tryParse('${row['odometer_confirmed_km']}');
+        if (serverKm != null && serverConfirmed != null) {
+          await vehicleStore.applyServerOdometer(id, serverKm, serverConfirmed, null);
+        }
         if (existing != null) {
           if (existing.isActive != isActive) {
             await vehicleStore.setVehicleActive(id, isActive);
@@ -188,6 +193,10 @@ class SyncService {
             break;
           case 'maintenance_records':
             success = await _syncMaintenanceRecord(payload, operation, recordId);
+            break;
+          case 'odometer_readings':
+            success = await api.confirmOdometer(
+                payload['vehicle_id'].toString(), (payload['reading'] as num).toInt());
             break;
         }
 

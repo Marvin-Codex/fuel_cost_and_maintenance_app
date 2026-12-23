@@ -265,6 +265,20 @@ class ApiService {
     return response.statusCode >= 200 && response.statusCode < 300;
   }
 
+  /// Sends a real dashboard reading. True when the server dealt with it (accepted, or refused
+  /// for good, e.g. below the confirmed reading) so the queue never gets stuck; throws if offline.
+  Future<bool> confirmOdometer(String vehicleId, int reading) async {
+    final response = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/vehicles/$vehicleId/odometer/'),
+        headers: headers,
+        body: jsonEncode({'reading': reading}),
+      ),
+    );
+    final code = response.statusCode;
+    return (code >= 200 && code < 300) || code == 400 || code == 404;
+  }
+
   Future<bool> permanentlyDeleteVehicle(String id, String confirmation) async {
     final response = await _send(
       (headers) => http.post(

@@ -19,6 +19,8 @@ import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
 import '../features/trips/driving_insights.dart';
 import '../widgets/insights_summary.dart';
+import '../services/local_vehicle_store.dart';
+import '../widgets/odometer_prompt.dart';
 import '../widgets/odometer_trip_card.dart';
 import '../widgets/pull_to_refresh.dart';
 import 'trip_replay_page.dart';
@@ -33,10 +35,14 @@ class TripsPage extends StatefulWidget {
     required this.access,
     required this.onChanged,
     this.api,
+    this.vehicleStore,
   });
 
   /// When given, a vehicle with a live GPS tracker records trips from the tracker, not the phone.
   final ApiService? api;
+
+  /// Keeps the vehicle odometer moving and offers the optional odometer check around trips.
+  final LocalVehicleStore? vehicleStore;
   final LocalTripStore store;
   final LocalGpsStore gpsStore;
   final List<Vehicle> vehicles;
@@ -84,6 +90,23 @@ class _TripsPageState extends State<TripsPage> {
     super.dispose();
   }
 
+  Future<void> _askOdometer(OdometerMoment moment) async {
+    final store = widget.vehicleStore;
+    final id = _activeVehicleId;
+    if (store == null || id == null) return;
+    final vehicle = widget.vehicles.firstWhere((v) => v.id == id,
+        orElse: () => widget.vehicles.first);
+    try {
+      await askOdometer(context,
+          store: store,
+          vehicleId: id,
+          vehicleLabel: vehicle.label,
+          moment: moment);
+    } catch (_) {
+      // The check is optional: never let it get in the way of a trip.
+    }
+  }
+
   Future<void> _start() async {
     if (!widget.access.canRecordTrip) {
       setState(() => _error = 'Your role cannot record trips.');
@@ -120,6 +143,8 @@ class _TripsPageState extends State<TripsPage> {
           return;
         }
       }
+      await _askOdometer(OdometerMoment.start);
+      if (!mounted) return;
       // Clear state
       _points.clear();
       _gpsPoints.clear(); // Clear local GpsPoint objects
@@ -319,6 +344,15 @@ class _TripsPageState extends State<TripsPage> {
         vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
         points: _gpsPoints,
       );
+
+      // Keep the odometer moving by this trip's distance, then offer the optional reading, which
+      // recalibrates that estimate.
+      final vehicleStore = widget.vehicleStore;
+      if (vehicleStore != null) {
+        await vehicleStore.addEstimatedDistance(
+            trip.vehicleId, trip.distanceKm);
+        if (mounted) await _askOdometer(OdometerMoment.end);
+      }
 
       widget.onChanged();
 
@@ -686,6 +720,7 @@ class _TripsPageState extends State<TripsPage> {
                 vehicleId: vehicle.id,
                 vehicleLabel: vehicle.label,
                 enabled: !_tracking,
+                vehicleStore: widget.vehicleStore,
                 onChanged: widget.onChanged,
               );
             }),

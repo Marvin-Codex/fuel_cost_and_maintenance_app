@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../features/vehicles/odometer_tracking.dart';
 import '../models/vehicle.dart' as domain;
 
 class VehiclePreset {
@@ -225,9 +226,126 @@ class LocalVehicleStore {
   Future<void> _loadCache() async {
     final rows = await _db.select(_db.vehicles).get();
     final plates = await _loadPlates();
+    final odo = await _loadOdometers();
     _cache
       ..clear()
-      ..addAll(rows.map((r) => _vehicleFromRow(r).copyWith(licensePlate: plates[r.id])));
+      ..addAll(rows.map((r) => _vehicleFromRow(r).copyWith(
+            licensePlate: plates[r.id],
+            odometerKm: odo[r.id]?.km,
+            odometerConfirmedKm: odo[r.id]?.confirmedKm,
+          )));
+  }
+
+  // Tracked odometer per vehicle, in its own small table (raw SQL; no Drift schema change).
+  Future<void> _ensureOdometerTables() async {
+    await _db.customStatement(
+        'CREATE TABLE IF NOT EXISTS vehicle_odometer (vehicle_id TEXT PRIMARY KEY, km INTEGER NOT NULL, '
+        'confirmed_km INTEGER NOT NULL, factor REAL NOT NULL DEFAULT 1.0, updated_at TEXT)');
+    await _db.customStatement(
+        'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  }
+
+  Future<Map<String, OdometerState>> _loadOdometers() async {
+    await _ensureOdometerTables();
+    final rows = await _db.customSelect('SELECT * FROM vehicle_odometer').get();
+    return {
+      for (final r in rows)
+        r.read<String>('vehicle_id'): OdometerState(
+          km: r.read<int>('km'),
+          confirmedKm: r.read<int>('confirmed_km'),
+          factor: r.read<double>('factor'),
+          updatedAt: DateTime.tryParse(r.readNullable<String>('updated_at') ?? ''),
+        ),
+    };
+  }
+
+  Future<void> _saveOdometer(String vehicleId, OdometerState s) async {
+    await _ensureOdometerTables();
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO vehicle_odometer (vehicle_id, km, confirmed_km, factor, updated_at) '
+      'VALUES (?, ?, ?, ?, ?)',
+      [vehicleId, s.km, s.confirmedKm, s.factor, s.updatedAt?.toUtc().toIso8601String()],
+    );
+  }
+
+  Future<OdometerState?> odometerFor(String vehicleId) async =>
+      (await _loadOdometers())[vehicleId];
+
+  /// A real dashboard reading. Updates the tracked odometer now and, with [queue], sends it to the
+  /// server when online (use false when the reading already travels inside a trip). Returns the new
+  /// state, or null if the reading is below the last confirmed one.
+  Future<OdometerState?> recordReading(String vehicleId, int reading,
+      {bool queue = true}) async {
+    await _initialized;
+    final current = (await odometerFor(vehicleId)) ??
+        OdometerState(
+          km: _cache.where((v) => v.id == vehicleId).firstOrNull?.odometerKm ?? 0,
+          confirmedKm: 0,
+        );
+    final next = applyReading(current, reading, DateTime.now());
+    if (next == null) return null;
+    await _saveOdometer(vehicleId, next);
+    if (queue) {
+      await _db.into(_db.syncQueue).insert(SyncQueueCompanion(
+            targetTable: const Value('odometer_readings'),
+            recordId: Value(vehicleId),
+            operation: const Value('create'),
+            payload: Value(jsonEncode({
+              'vehicle_id': vehicleId,
+              'reading': reading,
+              'taken_at': DateTime.now().toUtc().toIso8601String(),
+            })),
+            createdAt: Value(DateTime.now()),
+          ));
+    }
+    await _loadCache();
+    return next;
+  }
+
+  /// A trip finished without any reading: keep the odometer moving by its distance.
+  Future<void> addEstimatedDistance(String vehicleId, double distanceKm) async {
+    await _initialized;
+    final current = await odometerFor(vehicleId);
+    if (current == null) return; // nothing known to build on yet
+    await _saveOdometer(vehicleId, withEstimatedDistance(current, distanceKm, DateTime.now()));
+    await _loadCache();
+  }
+
+  /// The server's figures win, unless this phone still has trips or readings waiting to be sent
+  /// (the server has not seen them yet, so its number is behind ours).
+  Future<void> applyServerOdometer(
+      String vehicleId, int km, int confirmedKm, double? factor) async {
+    await _initialized;
+    final pending = await (_db.select(_db.syncQueue)
+          ..where((r) => r.targetTable.isIn(['odometer_readings', 'trips'])))
+        .get();
+    if (pending.isNotEmpty) return;
+    final local = await odometerFor(vehicleId);
+    await _saveOdometer(
+        vehicleId,
+        OdometerState(
+          km: km,
+          confirmedKm: confirmedKm,
+          factor: factor ?? local?.factor ?? 1.0,
+          updatedAt: DateTime.now(),
+        ));
+    await _loadCache();
+  }
+
+  /// Whether to offer the optional odometer check around trips (default: yes).
+  Future<bool> get askForOdometer async {
+    await _ensureOdometerTables();
+    final rows = await _db
+        .customSelect("SELECT value FROM app_settings WHERE key = 'ask_odometer'")
+        .get();
+    return rows.isEmpty || rows.first.read<String>('value') != 'off';
+  }
+
+  Future<void> setAskForOdometer(bool on) async {
+    await _ensureOdometerTables();
+    await _db.customStatement(
+        "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('ask_odometer', ?)",
+        [on ? 'on' : 'off']);
   }
 
   /// Normalised the way the server stores plates: trimmed, upper case, at most 20 characters.
