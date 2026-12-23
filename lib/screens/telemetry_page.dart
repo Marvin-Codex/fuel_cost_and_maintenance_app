@@ -1,3 +1,4 @@
+import '../widgets/controller_owner.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -108,7 +109,9 @@ class _TelemetryPageState extends State<TelemetryPage> {
     final nameController = TextEditingController(text: 'Vehicle gateway');
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => ControllerOwner(
+        controllers: [nameController],
+        child: AlertDialog(
         title: const Text('Register gateway'),
         content: TextField(
           controller: nameController,
@@ -129,8 +132,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
           ),
         ],
       ),
+      ),
     );
-    nameController.dispose();
     if (name == null || name.isEmpty || widget.vehicle == null) return;
 
     setState(() => _registering = true);

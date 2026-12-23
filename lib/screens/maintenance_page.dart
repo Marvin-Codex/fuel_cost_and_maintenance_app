@@ -6,6 +6,7 @@ import '../models/vehicle.dart';
 import '../services/access.dart';
 import '../services/api_service.dart';
 import '../services/local_maintenance_store.dart';
+import '../widgets/controller_owner.dart';
 import '../widgets/pull_to_refresh.dart';
 
 class MaintenancePage extends StatefulWidget {
@@ -137,7 +138,14 @@ class _MaintenancePageState extends State<MaintenancePage> {
 
     await showDialog<void>(
       context: context,
-      builder: (context) => StatefulBuilder(
+      builder: (context) => ControllerOwner(
+        controllers: [
+          serviceTypeController,
+          odometerController,
+          costController,
+          notesController,
+        ],
+        child: StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Log service'),
           content: SizedBox(
@@ -301,13 +309,9 @@ class _MaintenancePageState extends State<MaintenancePage> {
             ),
           ],
         ),
+        ),
       ),
     );
-
-    serviceTypeController.dispose();
-    odometerController.dispose();
-    costController.dispose();
-    notesController.dispose();
   }
 
   @override
