@@ -1,6 +1,6 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from preferences.models import UserPreference
@@ -11,6 +11,7 @@ from access.models import Workspace
 from access.services import check_limit
 
 from .models import Vehicle
+from .odometer import record_reading
 from .scoping import vehicles_for
 from .serializers import VehicleSerializer
 
@@ -29,6 +30,8 @@ class VehicleViewSet(viewsets.ModelViewSet):
         'reactivate': 'vehicles.edit',
         'activate': 'vehicles.view',
         'hard_delete': 'vehicles.delete',
+        # Whoever may record trips may also tell us what the dashboard says.
+        'odometer': 'trips.add',
     }
 
     def get_queryset(self):
@@ -55,6 +58,31 @@ class VehicleViewSet(viewsets.ModelViewSet):
                 owner=self.request.user, workspace=ws,
                 organization_id=getattr(ws, '_legacy_org_id', None),
             )
+
+    @action(detail=True, methods=['get', 'post'], url_path='odometer')
+    def odometer(self, request, pk=None):
+        """GET the tracked odometer; POST {reading} to confirm what the dashboard shows."""
+        vehicle = self.get_object()
+        summary = None
+        if request.method == 'POST':
+            try:
+                reading = int(request.data.get('reading'))
+            except (TypeError, ValueError):
+                raise ValidationError({'reading': 'Enter the odometer as a whole number.'})
+            if not 0 <= reading <= 9_999_999:
+                raise ValidationError({'reading': 'That odometer reading does not look right.'})
+            summary = record_reading(vehicle, reading)
+            if summary is None:
+                raise ValidationError({'reading': (
+                    f'That is lower than the last reading you confirmed ({vehicle.odometer_confirmed_km} km).')})
+            vehicle.refresh_from_db()
+        return Response({
+            'odometer_km': vehicle.odometer_km,
+            'confirmed_km': vehicle.odometer_confirmed_km,
+            'is_estimated': vehicle.odometer_km > vehicle.odometer_confirmed_km,
+            'updated_at': vehicle.odometer_updated_at,
+            'calibration': summary,
+        })
 
     def destroy(self, request, *args, **kwargs):
         vehicle = self.get_object()

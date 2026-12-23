@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createTrip, fetchTripSummary, listTrips, listMaintenanceReminders } from '../api/resources'
-import { completeTrip as completeOdometerTrip, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
+import { completeTrip as completeOdometerTrip, confirmOdometer, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
+import OdometerPrompt from '../components/ui/OdometerPrompt'
 import TripReplay from '../components/ui/TripReplay'
 import InsightsSummary from '../components/ui/InsightsSummary'
 import ShareTripPanel from '../components/ui/ShareTripPanel'
@@ -111,6 +112,8 @@ function summarizeTrips(rows) {
   }
 }
 
+const ODO_PROMPT_KEY = 'fuelmaintenance.odometerPrompt'
+
 export default function Trips({ onBack, vehicle, access }) {
   const vehicleId = vehicle?.rawId ?? vehicle?.id ?? null
   const [trips, setTrips] = useState([])
@@ -121,6 +124,10 @@ export default function Trips({ onBack, vehicle, access }) {
   const [expandedTrip, setExpandedTrip] = useState(null)
   const [replayTrip, setReplayTrip] = useState(null)
   const [shareTrip, setShareTrip] = useState(null)
+  const [odoAsk, setOdoAsk] = useState(null)
+  const [askOdo, setAskOdo] = useState(() => {
+    try { return localStorage.getItem(ODO_PROMPT_KEY) !== 'off' } catch { return true }
+  })
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isPlannerOpen, setIsPlannerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -332,11 +339,29 @@ export default function Trips({ onBack, vehicle, access }) {
     setTripWatchId(watchId)
   }
 
-  function startTrip() {
+  // Optional odometer check before/after a GPS trip. Never blocks the trip: skipping or a failure just carries on.
+  function readingFromUser(kind) {
+    if (!askOdo || !vehicleId || !access?.can('trips.add')) return Promise.resolve(null)
+    return new Promise((resolve) => setOdoAsk({ kind, resolve }))
+  }
+
+  async function confirmReading(kind) {
+    const reading = await readingFromUser(kind)
+    if (reading === null) return
+    try { await confirmOdometer(vehicleId, reading) } catch (err) { setTripRecordingError(err.message) }
+  }
+
+  function setAskOdometer(on) {
+    setAskOdo(on)
+    try { localStorage.setItem(ODO_PROMPT_KEY, on ? 'on' : 'off') } catch { /* ignore */ }
+  }
+
+  async function startTrip() {
     if (!navigator.geolocation) {
       setTripRecordingError('Geolocation is not available in this browser.')
       return
     }
+    await confirmReading('start')
     setTripRecordingError(null)
     setTripPoints([])
     setTripStartTime(Date.now())
@@ -345,7 +370,7 @@ export default function Trips({ onBack, vehicle, access }) {
     beginWatching()
   }
 
-  function startTripFromPlan(planData) {
+  async function startTripFromPlan(planData) {
     if (!navigator.geolocation) {
       setTripRecordingError('Geolocation is not available in this browser.')
       return
@@ -358,6 +383,8 @@ export default function Trips({ onBack, vehicle, access }) {
     setTripStartLocation(planData.startLocation || '')
     setTripDestination(planData.destination || '')
     // Begin GPS recording.
+    setIsPlannerOpen(false)
+    await confirmReading('start')
     setTripRecordingError(null)
     setTripPoints([])
     setTripStartTime(Date.now())
@@ -447,6 +474,7 @@ export default function Trips({ onBack, vehicle, access }) {
       } catch {
         trailNote = ' The trail could not be saved.'
       }
+      await confirmReading('end')
       const [rows, tripSummary, maintenanceReminders] = await Promise.all([
         listTrips({ vehicle: vehicleId }),
         fetchTripSummary({ vehicle: vehicleId }),
@@ -690,6 +718,14 @@ export default function Trips({ onBack, vehicle, access }) {
 
   return (
     <section className="trips-view" aria-labelledby="trips-title">
+      {odoAsk && (
+        <OdometerPrompt
+          kind={odoAsk.kind}
+          vehicleId={vehicleId}
+          onSubmit={(reading) => { odoAsk.resolve(reading); setOdoAsk(null) }}
+          onSkip={({ dontAsk }) => { if (dontAsk) setAskOdometer(false); odoAsk.resolve(null); setOdoAsk(null) }}
+        />
+      )}
       <header className="trips-heading">
         <button className="trips-back" type="button" onClick={onBack} aria-label="Back to dashboard" title="Back to dashboard">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -705,6 +741,11 @@ export default function Trips({ onBack, vehicle, access }) {
           <button className="trips-add-toggle" type="button" onClick={() => { setIsPlannerOpen((open) => !open); setSavedMessage('') }}>
             {isPlannerOpen ? '− CLOSE PLANNER' : '🗺 PLAN TRIP'}
           </button>
+          {canAddTrips && (
+            <label className="trips-odo-toggle" title="A quick odometer check before and after GPS trips keeps service reminders accurate">
+              <input type="checkbox" checked={askOdo} onChange={(e) => setAskOdometer(e.target.checked)} /> Odometer check
+            </label>
+          )}
           {canAddTrips && (
             <button className="trips-add-toggle" type="button" onClick={() => { setIsFormOpen((open) => !open); setSavedMessage(''); setFormError(null); setStartMapCoords(null); setDestMapCoords(null) }}>
               {isFormOpen ? '− CANCEL' : '+ LOG TRIP'}

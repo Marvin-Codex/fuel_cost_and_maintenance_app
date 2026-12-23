@@ -3,6 +3,7 @@ from rest_framework import serializers
 from preferences.models import UserPreference
 
 from .models import Vehicle
+from .odometer import record_reading
 from .scoping import vehicles_for
 
 
@@ -39,12 +40,14 @@ class VehicleSerializer(serializers.ModelSerializer):
             'gross_weight_kg', 'tank_capacity_liters', 'combined_fuel_consumption_l_100km',
             'city_fuel_consumption_l_100km', 'highway_fuel_consumption_l_100km',
             'battery_capacity_kwh', 'electric_range_km',
-            'odometer_km', 'status', 'is_active', 'is_selected', 'created_at',
+            'odometer_km', 'odometer_confirmed_km', 'odometer_updated_at', 'odometer_is_estimated',
+            'status', 'is_active', 'is_selected', 'created_at',
             'updated_at',
         ]
         # owner/workspace are always set server-side from the authenticated
         # request (see VehicleViewSet.perform_create) — never from the client.
         read_only_fields = [
+            'odometer_confirmed_km', 'odometer_updated_at',
             'id', 'owner', 'workspace', 'organization', 'assigned_drivers', 'created_at', 'updated_at'
         ]
 
@@ -56,9 +59,10 @@ class VehicleSerializer(serializers.ModelSerializer):
     def validate_odometer_km(self, value):
         if value < 0:
             raise serializers.ValidationError('Odometer cannot be negative.')
-        if self.instance and value < self.instance.odometer_km:
+        if self.instance and value < self.instance.odometer_confirmed_km:
             raise serializers.ValidationError(
-                'Odometer cannot be lower than the current reading.'
+                'Odometer cannot be lower than the last reading you confirmed '
+                f'({self.instance.odometer_confirmed_km} km).'
             )
         return value
 
@@ -111,7 +115,22 @@ class VehicleSerializer(serializers.ModelSerializer):
     def get_is_selected(self, obj):
         return str(obj.pk) == str(self.active_vehicle_id)
 
+    odometer_is_estimated = serializers.SerializerMethodField()
+
+    def get_odometer_is_estimated(self, obj):
+        return obj.odometer_km > obj.odometer_confirmed_km
+
+    def update(self, instance, validated_data):
+        reading = validated_data.pop('odometer_km', None)
+        instance = super().update(instance, validated_data)
+        if reading is not None and reading != instance.odometer_km:
+            record_reading(instance, reading)
+            instance.refresh_from_db()
+        return instance
+
     def create(self, validated_data):
+        if validated_data.get('odometer_km'):
+            validated_data['odometer_confirmed_km'] = validated_data['odometer_km']
         if not validated_data.get('name'):
             name = ' '.join(
                 part for part in (

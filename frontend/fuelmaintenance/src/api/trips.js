@@ -107,3 +107,7 @@ export async function getSharedTrip(token) {
   if (!response.ok) throw new Error('Could not load this trip.')
   return response.json()
 }
+
+export const getOdometer = (vehicleId) => request(`/api/v1/vehicles/${vehicleId}/odometer/`)
+export const confirmOdometer = (vehicleId, reading) =>
+  request(`/api/v1/vehicles/${vehicleId}/odometer/`, { method: 'POST', body: { reading: Number(reading) } })

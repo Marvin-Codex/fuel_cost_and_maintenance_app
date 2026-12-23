@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from vehicles.resource_api import VehicleScopedViewSet
 from vehicles.models import Vehicle
-from vehicles.odometer import advance_odometer
+from vehicles.odometer import add_estimated_distance, record_reading
 from vehicles.resource_scoping import vehicles_visible_to_request
 
 from .models import Trip, GpsPoint, TripShare
@@ -58,16 +58,25 @@ class TripViewSet(VehicleScopedViewSet):
         with transaction.atomic():
             super().perform_create(serializer)
             trip = serializer.instance
-            if trip.ended_at is not None and trip.end_odometer_km is not None:
-                vehicle = Vehicle.objects.select_for_update().get(pk=trip.vehicle_id)
-                if trip.end_odometer_km < vehicle.odometer_km:
+            if trip.ended_at is None:
+                return
+            vehicle = Vehicle.objects.select_for_update().get(pk=trip.vehicle_id)
+            if trip.end_odometer_km is not None:
+                if trip.end_odometer_km < vehicle.odometer_confirmed_km:
                     raise ValidationError({
                         'end_odometer_km': (
-                            'Ending odometer cannot be lower than the vehicle’s '
-                            'current reading.'
+                            'Ending odometer cannot be lower than the last reading '
+                            f'confirmed for this vehicle ({vehicle.odometer_confirmed_km} km).'
                         )
                     })
-                advance_odometer(vehicle, trip.end_odometer_km)
+                # A start reading noted by the driver is a real reading too: calibrate on it first.
+                noted_start = self.request.data.get('start_odometer_km')
+                if trip.start_odometer_km is not None and str(noted_start) == str(trip.start_odometer_km):
+                    record_reading(vehicle, trip.start_odometer_km)
+                record_reading(vehicle, trip.end_odometer_km)
+            else:
+                # No reading: keep the vehicle's odometer moving by the distance driven.
+                add_estimated_distance(vehicle, trip.distance_km)
 
     def perform_update(self, serializer):
         with transaction.atomic():
@@ -83,17 +92,17 @@ class TripViewSet(VehicleScopedViewSet):
                 serializer.instance.ended_at is None
                 and ending_at is not None
                 and end_reading is not None
-                and end_reading < vehicle.odometer_km
+                and end_reading < vehicle.odometer_confirmed_km
             ):
                 raise ValidationError({
                     'end_odometer_km': (
-                        'Ending odometer cannot be lower than the vehicle’s '
-                        'current reading.'
+                        'Ending odometer cannot be lower than the last reading '
+                        f'confirmed for this vehicle ({vehicle.odometer_confirmed_km} km).'
                     )
                 })
             super().perform_update(serializer)
             if serializer.instance.ended_at is not None and end_reading is not None:
-                advance_odometer(vehicle, end_reading)
+                record_reading(vehicle, end_reading)
 
     @action(detail=False, methods=['get'])
     def summary(self, _request):

@@ -270,3 +270,5 @@
 .trip-comparison-row span:first-child { color: #c4cede; font-size: 8px; }
 .trip-comparison-row span:nth-child(2), .trip-comparison-row span:nth-child(3) { font-weight: 600; }
 .trip-comparison-row span:last-child { color: #9aa8c5; font-size: 8px; }
+
+.trips-odo-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; cursor: pointer; }

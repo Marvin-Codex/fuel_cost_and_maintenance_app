@@ -67,7 +67,7 @@ class TripAPITests(APITestCase):
         res = self._odo_trip(10040, 10030)
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
 
-    def test_manual_distance_without_end_reading_does_not_change_vehicle_odometer(self):
+    def test_distance_without_end_reading_moves_the_odometer_as_an_estimate(self):
         started_at = timezone.now() - timedelta(hours=1)
         response = self.client.post(
             reverse('trips:trip-list'),
@@ -84,7 +84,8 @@ class TripAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.vehicle.refresh_from_db()
-        self.assertEqual(self.vehicle.odometer_km, 10000)
+        self.assertEqual(self.vehicle.odometer_km, 10032)
+        self.assertEqual(self.vehicle.odometer_confirmed_km, 10000)
 
     def test_start_and_complete_trip_derive_distance_from_odometer(self):
         response = self.client.post(
@@ -143,8 +144,8 @@ class TripAPITests(APITestCase):
             format='json',
         )
         self.assertEqual(started.status_code, status.HTTP_201_CREATED, started.data)
-        self.vehicle.odometer_km = 10050
-        self.vehicle.save(update_fields=['odometer_km'])
+        self.vehicle.odometer_km = self.vehicle.odometer_confirmed_km = 10050
+        self.vehicle.save(update_fields=['odometer_km', 'odometer_confirmed_km'])
         response = self.client.patch(
             reverse('trips:trip-detail', args=[started.data['id']]),
             {'end_odometer_km': 10040},
