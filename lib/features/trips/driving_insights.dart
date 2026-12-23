@@ -70,7 +70,8 @@ TripInsights computeInsights(List<Fix> fixes, {double? distanceKm}) {
     }
   }
 
-  TripEvent event(String type, Fix f, {double? value, double? speed, int? duration}) =>
+  TripEvent event(String type, Fix f,
+          {double? value, double? speed, int? duration}) =>
       TripEvent(
         type: type,
         timestamp: f.time,
@@ -148,7 +149,7 @@ TripInsights computeInsights(List<Fix> fixes, {double? distanceKm}) {
     if (secs >= idleMinSeconds) {
       idleTotal += secs;
       idleStops += 1;
-      events.add(event('idle', fixes[firstIdx!], duration: secs.floor()));
+      events.add(event('idle', fixes[firstIdx], duration: secs.floor()));
     }
   }
 

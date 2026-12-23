@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +22,8 @@ class _Api extends ApiService {
   }
 }
 
-http.Response _json(Object body) =>
-    http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+http.Response _json(Object body) => http.Response(jsonEncode(body), 200,
+    headers: {'content-type': 'application/json'});
 
 void main() {
   group('Tracker models', () {
@@ -51,7 +50,13 @@ void main() {
     });
 
     test('a tracker that never reported has no fix and reads offline', () {
-      final t = Tracker.fromJson({'id': 't2', 'name': 'Spare', 'identifier': '9999', 'state': 'weird', 'last': null});
+      final t = Tracker.fromJson({
+        'id': 't2',
+        'name': 'Spare',
+        'identifier': '9999',
+        'state': 'weird',
+        'last': null
+      });
       expect(t.last, isNull);
       expect(t.state, TrackerState.offline);
       expect(t.title, 'Spare');
@@ -62,8 +67,16 @@ void main() {
     test('history asks for the vehicle and a UTC window', () async {
       final api = _Api((path, q) => _json({
             'positions': [
-              {'latitude': 0.1, 'longitude': 32.1, 'observed_at': '2026-12-22T10:00:00Z'},
-              {'latitude': 'bad', 'longitude': 32.1, 'observed_at': '2026-12-22T10:00:05Z'},
+              {
+                'latitude': 0.1,
+                'longitude': 32.1,
+                'observed_at': '2026-12-22T10:00:00Z'
+              },
+              {
+                'latitude': 'bad',
+                'longitude': 32.1,
+                'observed_at': '2026-12-22T10:00:05Z'
+              },
             ]
           }));
       final from = DateTime.utc(2026, 12, 22, 9);
@@ -75,16 +88,27 @@ void main() {
   });
 
   group('TrackerPositionSource', () {
-    test('delivers each position once, oldest first, with speed in m/s', () async {
+    test('delivers each position once, oldest first, with speed in m/s',
+        () async {
       var call = 0;
       final api = _Api((path, q) {
         call++;
         // Every poll returns the same history plus (from the second poll) one newer point.
         return _json({
           'positions': [
-            {'latitude': 0.1, 'longitude': 32.1, 'speed_kmh': 36.0, 'observed_at': '2026-12-22T10:00:10Z'},
+            {
+              'latitude': 0.1,
+              'longitude': 32.1,
+              'speed_kmh': 36.0,
+              'observed_at': '2026-12-22T10:00:10Z'
+            },
             if (call > 1)
-              {'latitude': 0.2, 'longitude': 32.2, 'speed_kmh': 0.0, 'observed_at': '2026-12-22T10:00:20Z'},
+              {
+                'latitude': 0.2,
+                'longitude': 32.2,
+                'speed_kmh': 0.0,
+                'observed_at': '2026-12-22T10:00:20Z'
+              },
           ]
         });
       });
