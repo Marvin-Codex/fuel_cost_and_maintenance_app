@@ -19,6 +19,7 @@ import '../services/local_gps_store.dart';
 import '../services/local_trip_store.dart';
 import '../features/trips/driving_insights.dart';
 import '../widgets/insights_summary.dart';
+import '../widgets/odometer_trip_card.dart';
 import '../widgets/pull_to_refresh.dart';
 import 'trip_replay_page.dart';
 
@@ -512,7 +513,7 @@ class _TripsPageState extends State<TripsPage> {
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          const Text('Record journeys with GPS and review history.'),
+          const Text('Record journeys with GPS, or by odometer, and review history.'),
           const SizedBox(height: 12),
           SectionHeader('Live Trip', action: TextButton(
             onPressed: _tracking ? _stop : _start,
@@ -674,6 +675,20 @@ class _TripsPageState extends State<TripsPage> {
                         : 'Start trip'),
           ),
           const SizedBox(height: 16),
+          if (widget.access.canRecordTrip && widget.vehicles.isNotEmpty)
+            Builder(builder: (context) {
+              final vehicle = widget.vehicles.firstWhere(
+                (v) => v.id == widget.selectedVehicleId,
+                orElse: () => widget.vehicles.first,
+              );
+              return OdometerTripCard(
+                store: widget.store,
+                vehicleId: vehicle.id,
+                vehicleLabel: vehicle.label,
+                enabled: !_tracking,
+                onChanged: widget.onChanged,
+              );
+            }),
           SectionHeader('History', action: DropdownButton<String>(
             value: _historyRange,
             onChanged: (value) {

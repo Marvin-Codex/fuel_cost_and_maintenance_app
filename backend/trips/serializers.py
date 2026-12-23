@@ -68,6 +68,16 @@ class TripSerializer(VehicleScopedSerializerMixin, serializers.ModelSerializer):
 
         if self.instance is None and vehicle is not None:
             start_odometer = vehicle.odometer_km
+            # A finished odometer trip logged offline carries the reading its driver noted at the start.
+            # Only honoured together with an end reading, so it cannot open a trip with a made-up start.
+            noted = self.initial_data.get('start_odometer_km') if hasattr(self, 'initial_data') else None
+            if end_odometer is not None and noted not in (None, ''):
+                try:
+                    noted = int(noted)
+                except (TypeError, ValueError):
+                    noted = None
+                if noted is not None and 0 <= noted < end_odometer:
+                    start_odometer = noted
             attrs['start_odometer_km'] = start_odometer
 
         finishing_open_trip = (

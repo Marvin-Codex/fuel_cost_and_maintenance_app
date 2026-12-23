@@ -49,6 +49,24 @@ class TripAPITests(APITestCase):
         self.vehicle.refresh_from_db()
         self.assertEqual(self.vehicle.odometer_km, 10032)
 
+    def _odo_trip(self, start, end):
+        started_at = timezone.now() - timedelta(hours=1)
+        return self.client.post(reverse('trips:trip-list'), {
+            'vehicle': str(self.vehicle.id), 'start_location': 'A', 'destination': 'B',
+            'started_at': started_at.isoformat(), 'ended_at': (started_at + timedelta(minutes=30)).isoformat(),
+            'distance_km': str(end - start) + '.00', 'start_odometer_km': start, 'end_odometer_km': end,
+        }, format='json')
+
+    def test_offline_odometer_trip_keeps_the_start_reading_its_driver_noted(self):
+        res = self._odo_trip(9980, 10030)  # the server's odometer is 10000; the driver noted 9980
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['start_odometer_km'], 9980)
+        self.assertEqual(res.data['distance_km'], '50.00')
+
+    def test_a_noted_start_at_or_above_the_end_is_not_honoured(self):
+        res = self._odo_trip(10040, 10030)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+
     def test_manual_distance_without_end_reading_does_not_change_vehicle_odometer(self):
         started_at = timezone.now() - timedelta(hours=1)
         response = self.client.post(
