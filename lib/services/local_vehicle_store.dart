@@ -208,11 +208,48 @@ class LocalVehicleStore {
     await _loadCache();
   }
 
+  // Number plates live in their own small table (created here with raw SQL) so the generated
+  // Drift schema does not have to change.
+  Future<void> _ensurePlateTable() => _db.customStatement(
+      'CREATE TABLE IF NOT EXISTS vehicle_plates (vehicle_id TEXT PRIMARY KEY, plate TEXT NOT NULL)');
+
+  Future<Map<String, String>> _loadPlates() async {
+    await _ensurePlateTable();
+    final rows =
+        await _db.customSelect('SELECT vehicle_id, plate FROM vehicle_plates').get();
+    return {
+      for (final r in rows) r.read<String>('vehicle_id'): r.read<String>('plate'),
+    };
+  }
+
   Future<void> _loadCache() async {
     final rows = await _db.select(_db.vehicles).get();
+    final plates = await _loadPlates();
     _cache
       ..clear()
-      ..addAll(rows.map(_vehicleFromRow));
+      ..addAll(rows.map((r) => _vehicleFromRow(r).copyWith(licensePlate: plates[r.id])));
+  }
+
+  /// Normalised the way the server stores plates: trimmed, upper case, at most 20 characters.
+  static String? normalizePlate(String? raw) {
+    final v = (raw ?? '').replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '').trim().toUpperCase();
+    if (v.isEmpty) return null;
+    return v.length > 20 ? v.substring(0, 20) : v;
+  }
+
+  /// Saves (or, with null/empty, clears) a vehicle's number plate.
+  Future<void> setPlate(String vehicleId, String? plate) async {
+    await _initialized;
+    await _ensurePlateTable();
+    final value = normalizePlate(plate);
+    if (value == null) {
+      await _db.customStatement('DELETE FROM vehicle_plates WHERE vehicle_id = ?', [vehicleId]);
+    } else {
+      await _db.customStatement(
+          'INSERT OR REPLACE INTO vehicle_plates (vehicle_id, plate) VALUES (?, ?)',
+          [vehicleId, value]);
+    }
+    await _loadCache();
   }
 
   /// Loads vehicles from the database into the synchronous cache. Call once
@@ -276,11 +313,18 @@ class LocalVehicleStore {
   /// Inserts or replaces a vehicle by id.
   Future<void> upsertVehicle(domain.Vehicle vehicle) async {
     await _initialized;
+    await _ensurePlateTable();
     await _db.transaction(() async {
       await _db.into(_db.vehicles).insert(
             _vehicleCompanion(vehicle),
             mode: InsertMode.replace,
           );
+      final plate = normalizePlate(vehicle.licensePlate);
+      if (plate != null) {
+        await _db.customStatement(
+            'INSERT OR REPLACE INTO vehicle_plates (vehicle_id, plate) VALUES (?, ?)',
+            [vehicle.id, plate]);
+      }
       // Add to sync queue if this is a local record (not from server)
       if (!vehicle.id.startsWith('server-')) {
         await _db.into(_db.syncQueue).insert(
@@ -301,6 +345,7 @@ class LocalVehicleStore {
                   'reference_consumption': vehicle.referenceConsumption,
                   'seating_capacity': vehicle.seatingCapacity,
                   'payload_capacity_kg': vehicle.payloadCapacityKg,
+                  'license_plate': normalizePlate(vehicle.licensePlate),
                   'is_active': vehicle.isActive,
                 })),
                 createdAt: Value(DateTime.now()),
@@ -348,6 +393,8 @@ class LocalVehicleStore {
             ..where((row) => row.vehicleId.equals(id)))
           .go();
       await (_db.delete(_db.vehicles)..where((row) => row.id.equals(id))).go();
+      await _ensurePlateTable();
+      await _db.customStatement('DELETE FROM vehicle_plates WHERE vehicle_id = ?', [id]);
       // Add to sync queue for deleted records (if local)
       if (!id.startsWith('server-')) {
         await _db.into(_db.syncQueue).insert(

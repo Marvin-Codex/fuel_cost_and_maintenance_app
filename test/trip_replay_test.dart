@@ -4,7 +4,10 @@ import 'package:fuel_cost_and_maintenance_app/features/trips/driving_insights.da
 import 'package:fuel_cost_and_maintenance_app/features/trips/track_stats.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/trip_insights.dart';
 import 'package:fuel_cost_and_maintenance_app/features/trips/trip_share_api.dart';
+import 'package:fuel_cost_and_maintenance_app/features/tracking/tracker_models.dart';
 import 'package:fuel_cost_and_maintenance_app/models/gps_point.dart';
+import 'package:fuel_cost_and_maintenance_app/models/vehicle.dart';
+import 'package:fuel_cost_and_maintenance_app/services/local_vehicle_store.dart';
 
 GpsPoint _p(int sec, double lat, {double? speed}) => GpsPoint(
       latitude: lat,
@@ -185,5 +188,48 @@ void main() {
     expect(listed.url, isNull);
     expect(listed.active, isFalse);
     expect(TripShare.tryParse({'id': 1}), isNull);
+  });
+
+  group('number plates', () {
+    const base = Vehicle(
+      id: 'v1',
+      name: 'Hilux',
+      type: VehicleType.pickup,
+      manufacturer: 'Toyota',
+      model: 'Hilux',
+      year: 2024,
+      engine: '2.8L',
+      fuelType: 'diesel',
+      tankCapacityLitres: 80,
+      referenceConsumption: 9.5,
+    );
+
+    test('label shows the plate when there is one', () {
+      expect(base.label, 'Hilux');
+      expect(base.copyWith(licensePlate: 'UAA 001A').label, 'Hilux · UAA 001A');
+    });
+
+    test('copyWith keeps the plate when only activity changes', () {
+      final v = base.copyWith(licensePlate: 'UAA 001A').copyWith(isActive: false);
+      expect(v.licensePlate, 'UAA 001A');
+      expect(v.isActive, isFalse);
+    });
+
+    test('normalizePlate trims, upper-cases, limits to 20, and empties to null', () {
+      expect(LocalVehicleStore.normalizePlate('  uaa 001a '), 'UAA 001A');
+      expect(LocalVehicleStore.normalizePlate('   '), isNull);
+      expect(LocalVehicleStore.normalizePlate(null), isNull);
+      expect(LocalVehicleStore.normalizePlate('A' * 30)!.length, 20);
+    });
+
+    test('tracker title includes the plate', () {
+      final t = Tracker.fromJson({
+        'id': '1',
+        'name': 'GT06',
+        'vehicle_name': 'Hilux',
+        'vehicle_plate': 'UAA 001A',
+      });
+      expect(t.title, 'Hilux · UAA 001A');
+    });
   });
 }

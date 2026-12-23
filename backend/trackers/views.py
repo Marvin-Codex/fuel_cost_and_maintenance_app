@@ -41,6 +41,7 @@ def tracker_json(tracker, now=None):
         'protocol': tracker.protocol,
         'vehicle': str(tracker.vehicle_id) if tracker.vehicle_id else None,
         'vehicle_name': tracker.vehicle.name if tracker.vehicle_id else None,
+        'vehicle_plate': tracker.vehicle.license_plate if tracker.vehicle_id else None,
         'created_at': tracker.created_at,
         'revoked_at': tracker.revoked_at,
         'last_seen_at': tracker.last_seen_at,

@@ -67,7 +67,7 @@ function AddTracker({ vehicles, onCreated, onCancel }) {
       <label>Vehicle
         <select value={form.vehicle} onChange={set('vehicle')}>
           <option value="">Not fitted yet</option>
-          {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name || v.license_plate}</option>)}
+          {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}{v.license_plate ? ` · ${v.license_plate}` : ''}</option>)}
         </select>
       </label>
       <label>Model or protocol (optional)<input value={form.protocol} onChange={set('protocol')} placeholder="gt06, teltonika, osmand…" maxLength={30} /></label>
@@ -203,7 +203,7 @@ export default function Tracking({ vehicles = [], access, onBack }) {
             {located.map((t) => (
               <Marker key={t.id} position={[t.last.latitude, t.last.longitude]} icon={pinIcon(t.state)} title={t.vehicle_name || t.name}>
                 <Popup>
-                  <strong>{t.vehicle_name || t.name}</strong><br />
+                  <strong>{t.vehicle_name || t.name}{t.vehicle_plate ? ` · ${t.vehicle_plate}` : ''}</strong><br />
                   {STATE_LABEL[t.state]}{t.last.speed_kmh != null && t.state === 'moving' ? ` · ${Math.round(t.last.speed_kmh)} km/h` : ''}<br />
                   {t.last.ignition === true ? 'Ignition on' : t.last.ignition === false ? 'Ignition off' : ''}
                   {t.last.battery_v != null ? ` · ${t.last.battery_v.toFixed(1)} V` : ''}<br />
@@ -224,7 +224,7 @@ export default function Tracking({ vehicles = [], access, onBack }) {
                   <button type="button" className="tk-item-main" disabled={!t.last} onClick={() => t.last && setFocus({ lat: t.last.latitude, lng: t.last.longitude, at: Date.now() })}>
                     <span className="tk-dot" style={{ background: STATE_COLOR[t.state] }} aria-hidden="true" />
                     <span className="tk-item-text">
-                      <strong>{t.vehicle_name || t.name}</strong>
+                      <strong>{t.vehicle_name || t.name}{t.vehicle_plate ? ` · ${t.vehicle_plate}` : ''}</strong>
                       <small>{STATE_LABEL[t.state]}{t.state === 'moving' && t.last?.speed_kmh != null ? ` · ${Math.round(t.last.speed_kmh)} km/h` : ''} · {t.last ? ago(t.last.observed_at) : 'no signal yet'}</small>
                     </span>
                   </button>
@@ -241,7 +241,7 @@ export default function Tracking({ vehicles = [], access, onBack }) {
                     <div className="tk-manage">
                       <select value={t.vehicle ?? ''} disabled={busyId === t.id} onChange={(e) => assign(t, e.target.value)} aria-label={`Vehicle for ${t.name}`}>
                         <option value="">Not fitted</option>
-                        {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name || v.license_plate}</option>)}
+                        {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}{v.license_plate ? ` · ${v.license_plate}` : ''}</option>)}
                       </select>
                       <button type="button" className="tk-ghost tk-danger" disabled={busyId === t.id} onClick={() => revoke(t)}>Remove</button>
                     </div>

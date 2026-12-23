@@ -1322,6 +1322,7 @@ class _DashboardPageState extends State<DashboardPage> {
           'combined_fuel_consumption_l_100km': vehicle.referenceConsumption,
           'seats': vehicle.seatingCapacity,
           'gross_weight_kg': vehicle.payloadCapacityKg,
+          if (vehicle.licensePlate != null) 'license_plate': vehicle.licensePlate,
         });
         if (response == null) {
           notice = 'Saved on this device. Server update was not accepted.';
@@ -1547,7 +1548,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     items: vehicles
                         .map((vehicle) => DropdownMenuItem(
                               value: vehicle.id,
-                              child: Text(vehicle.name),
+                              child: Text(vehicle.label),
                             ))
                         .toList(),
                     onChanged: (id) =>
@@ -2167,6 +2168,7 @@ class _VehicleEditorDialog extends StatefulWidget {
 
 class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   late final TextEditingController _nameController;
+  late final TextEditingController _plateController;
   late final TextEditingController _makeController;
   late final TextEditingController _modelController;
   late final TextEditingController _yearController;
@@ -2195,6 +2197,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     super.initState();
     final vehicle = widget.vehicle;
     _nameController = TextEditingController(text: vehicle?.name ?? '');
+    _plateController = TextEditingController(text: vehicle?.licensePlate ?? '');
     _makeController = TextEditingController(text: vehicle?.manufacturer ?? '');
     _modelController = TextEditingController(text: vehicle?.model ?? '');
     _yearController = TextEditingController(
@@ -2221,6 +2224,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _plateController.dispose();
     _makeController.dispose();
     _modelController.dispose();
     _yearController.dispose();
@@ -2235,6 +2239,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   Future<void> _save() async {
     // Sanitize and validate all inputs
     final name = _nameController.text.trim();
+    final plate = LocalVehicleStore.normalizePlate(_plateController.text);
     final make = _makeController.text.trim();
     final model = _modelController.text.trim();
     final yearText = _yearController.text.trim();
@@ -2326,6 +2331,8 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
       referenceConsumption: consumption!,
       seatingCapacity: seats,
       payloadCapacityKg: payload,
+      isActive: existing?.isActive ?? true,
+      licensePlate: plate,
     );
     setState(() {
       _saving = true;
@@ -2363,6 +2370,16 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                   decoration: const InputDecoration(labelText: 'Vehicle name'),
                   textCapitalization: TextCapitalization.words,
                   maxLength: 100,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _plateController,
+                  decoration: const InputDecoration(
+                    labelText: 'Number plate',
+                    hintText: 'e.g. UAA 001A',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                  maxLength: 20,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<VehicleType>(
@@ -2586,7 +2603,7 @@ class _DashboardContent extends StatelessWidget {
               items: vehicles
                   .map((vehicle) => DropdownMenuItem(
                         value: vehicle.id,
-                        child: Text(vehicle.name, overflow: TextOverflow.ellipsis),
+                        child: Text(vehicle.label, overflow: TextOverflow.ellipsis),
                       ))
                   .toList(),
               onChanged: onVehicleSelected,
@@ -2784,7 +2801,7 @@ class _FuelContentState extends State<_FuelContent> {
                     ),
                     ...widget.vehicles.map((vehicle) => DropdownMenuItem(
                           value: vehicle.id,
-                          child: Text(vehicle.name,
+                          child: Text(vehicle.label,
                               overflow: TextOverflow.ellipsis),
                         )),
                   ],
@@ -2948,6 +2965,7 @@ class _VehiclesContent extends StatelessWidget {
                         ),
                         title: Text(vehicle.name),
                         subtitle: Text(
+                          '${vehicle.licensePlate == null ? '' : 'Plate: ${vehicle.licensePlate}\n'}'
                           '${vehicle.type.label} • ${vehicle.engine}\n'
                           '${vehicle.specificationSummary}\n'
                           'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
@@ -3025,6 +3043,7 @@ class _VehiclesContent extends StatelessWidget {
                           ),
                           title: Text(vehicle.name),
                           subtitle: Text(
+                            '${vehicle.licensePlate == null ? '' : '${vehicle.licensePlate} • '}'
                             '${vehicle.type.label} • Inactive • history preserved',
                           ),
                           trailing: PopupMenuButton<String>(

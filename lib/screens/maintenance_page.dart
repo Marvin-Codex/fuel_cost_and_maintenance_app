@@ -152,7 +152,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                       isExpanded: true,
                       items: widget.vehicles
                           .map((v) => DropdownMenuItem(
-                              value: v.id, child: Text(v.name)))
+                              value: v.id, child: Text(v.label)))
                           .toList(),
                       onChanged: (v) => setDialogState(() => vehicleId = v),
                       decoration: const InputDecoration(
@@ -459,7 +459,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                     ),
                     ...widget.vehicles.map((vehicle) => DropdownMenuItem(
                           value: vehicle.id,
-                          child: Text(vehicle.name,
+                          child: Text(vehicle.label,
                               overflow: TextOverflow.ellipsis),
                         )),
                   ],

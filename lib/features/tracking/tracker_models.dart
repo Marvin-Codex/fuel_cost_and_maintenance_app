@@ -45,6 +45,7 @@ class Tracker {
     required this.state,
     this.vehicleId,
     this.vehicleName,
+    this.vehiclePlate,
     this.last,
   });
 
@@ -53,10 +54,15 @@ class Tracker {
   final String identifier;
   final String? vehicleId;
   final String? vehicleName;
+  final String? vehiclePlate;
   final TrackerState state;
   final TrackerFix? last;
 
-  String get title => (vehicleName != null && vehicleName!.isNotEmpty) ? vehicleName! : name;
+  String get title {
+    final base = (vehicleName != null && vehicleName!.isNotEmpty) ? vehicleName! : name;
+    final plate = vehiclePlate;
+    return plate == null || plate.isEmpty ? base : '$base · $plate';
+  }
 
   static Tracker fromJson(Map<String, dynamic> json) => Tracker(
         id: '${json['id']}',
@@ -64,6 +70,7 @@ class Tracker {
         identifier: '${json['identifier'] ?? ''}',
         vehicleId: json['vehicle'] == null ? null : '${json['vehicle']}',
         vehicleName: json['vehicle_name'] as String?,
+        vehiclePlate: json['vehicle_plate'] as String?,
         state: switch (json['state']) {
           'moving' => TrackerState.moving,
           'idle' => TrackerState.idle,

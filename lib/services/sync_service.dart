@@ -54,9 +54,13 @@ class SyncService {
         if (id == null) continue;
         final isActive = row['is_active'] != false;
         final existing = existingById[id];
+        final plate = row['license_plate']?.toString();
         if (existing != null) {
           if (existing.isActive != isActive) {
             await vehicleStore.setVehicleActive(id, isActive);
+          }
+          if (plate != null && plate.isNotEmpty && existing.licensePlate != plate) {
+            await vehicleStore.setPlate(id, plate);
           }
           continue;
         }
@@ -74,6 +78,7 @@ class SyncService {
           tankCapacityLitres: 50,
           referenceConsumption: 6.7,
           isActive: isActive,
+          licensePlate: plate,
         );
         await vehicleStore.upsertVehicle(v);
         existingById[id] = v;

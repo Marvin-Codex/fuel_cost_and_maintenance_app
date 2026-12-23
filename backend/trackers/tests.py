@@ -191,6 +191,7 @@ class TrackerTests(APITestCase):
         self.assertEqual(len(fleet), 1)
         self.assertEqual(fleet[0]['state'], 'moving')
         self.assertEqual(fleet[0]['vehicle_name'], 'Hilux')
+        self.assertTrue(fleet[0]['vehicle_plate'])
         self.client.force_authenticate(self.stranger)
         self.assertEqual(self.client.get(reverse('trackers:fleet')).data, [])
         self.assertEqual(self.client.get(reverse('trackers:list')).data, [])

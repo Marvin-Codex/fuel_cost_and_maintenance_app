@@ -293,7 +293,7 @@ class _TelemetryPageState extends State<TelemetryPage> {
         Text('Telemetry', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
-          vehicle?.name ?? 'Select a vehicle to view live telemetry.',
+          vehicle?.label ?? 'Select a vehicle to view live telemetry.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
