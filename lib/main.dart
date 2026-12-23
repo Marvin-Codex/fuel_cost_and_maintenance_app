@@ -736,6 +736,29 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  /// Overview shortcuts, most-used first. Each one is offered only if the role may do it.
+  List<_QuickAction> _quickActions() {
+    void go(int index) => setState(() => _selectedIndex = index);
+    return [
+      if (_access.canRecordTrip)
+        _QuickAction(Icons.play_circle_outline_rounded, 'Record a trip',
+            'Start GPS or odometer trip', () => go(3)),
+      _QuickAction(Icons.route_rounded, 'Plan a trip',
+          'Compare routes, estimate fuel', () => go(5)),
+      if (_access.canLogFuel)
+        _QuickAction(Icons.local_gas_station_outlined, 'Log fuel',
+            'Keep consumption accurate', _showAddFuelDialog),
+      if (_access.can(Permission.maintenanceView))
+        _QuickAction(Icons.build_outlined, 'Service',
+            'Reminders and history', () => go(4)),
+      if (!_access.canRecordTrip && _access.can(Permission.tripsView))
+        _QuickAction(Icons.history_rounded, 'Trip history',
+            'Trails, replay, share', () => go(3)),
+      _QuickAction(Icons.map_rounded, 'Community map',
+          'Stations, garages, places', () => go(7)),
+    ];
+  }
+
   Future<void> _showSettingsDialog() async {
     final alerts = Map<String, dynamic>.from(_alertSettings);
     final thresholds = Map<String, dynamic>.from(_thresholds);
@@ -1688,6 +1711,10 @@ class _DashboardPageState extends State<DashboardPage> {
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final pages = [
       _DashboardContent(
+        actions: _quickActions(),
+        onOpenService: _access.can(Permission.maintenanceView)
+            ? () => setState(() => _selectedIndex = 4)
+            : null,
         vehicleCount: activeVehicles.length,
         fuelCount: _fuelStore.records
             .where((record) => record.vehicleId == _selectedVehicleId)
@@ -2532,8 +2559,20 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
       );
 }
 
+/// A one-tap shortcut on the Overview. Built from the user's rights, so a role that cannot do
+/// something never sees a tile for it.
+class _QuickAction {
+  const _QuickAction(this.icon, this.title, this.subtitle, this.onTap);
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+}
+
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent({
+    required this.actions,
+    required this.onOpenService,
     required this.vehicleCount,
     required this.fuelCount,
     required this.totalFuelCost,
@@ -2550,6 +2589,8 @@ class _DashboardContent extends StatelessWidget {
     required this.onRefresh,
   });
 
+  final List<_QuickAction> actions;
+  final VoidCallback? onOpenService;
   final int vehicleCount;
   final int fuelCount;
   final double totalFuelCost;
@@ -2679,35 +2720,64 @@ class _DashboardContent extends StatelessWidget {
               tint: AppColors.warn,
             ),
           ],
-          const SectionHeader('Next actions'),
-          const AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(Icons.local_gas_station_outlined),
-              title: Text('Log a fuel purchase'),
-              subtitle: Text('Keep your consumption history accurate.'),
+          if (actions.isNotEmpty) ...[
+            const SectionHeader('Next actions'),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.55,
+              children: [
+                for (final action in actions)
+                  AppCard(
+                    padding: const EdgeInsets.all(12),
+                    onTap: action.onTap,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Icon(action.icon,
+                            color: Theme.of(context).colorScheme.primary),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(action.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                            Text(action.subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-          ),
-          if (reminders.isEmpty)
-            const AppCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: Icon(Icons.event_available_outlined),
-                title: Text('Schedule maintenance'),
-                subtitle: Text('No open reminders for this vehicle.'),
-              ),
-            )
-          else
+          ],
+          if (reminders.isNotEmpty) ...[
+            const SectionHeader('Service reminders'),
             for (final reminder in reminders)
               AppCard(
                 padding: EdgeInsets.zero,
+                onTap: onOpenService,
                 child: ListTile(
                   leading: const Icon(Icons.event_note_outlined),
                   title: Text(
                       (reminder['service_type'] ?? 'Service reminder').toString()),
                   subtitle: Text(_reminderSummary(reminder)),
+                  trailing:
+                      onOpenService == null ? null : const Icon(Icons.chevron_right),
                 ),
               ),
+          ],
         ],
       ),
     );
