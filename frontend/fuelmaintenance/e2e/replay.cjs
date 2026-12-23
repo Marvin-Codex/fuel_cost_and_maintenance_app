@@ -2,7 +2,7 @@ const { chromium } = require('playwright')
 const BASE = 'http://localhost:5199'
 let fails = 0
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) fails++ }
-const VEH = { id: 'v1', name: 'Hilux', plate_number: 'UAA 001A', status: 'active', is_active: true, make: 'Toyota', model: 'Hilux', fuel_type: 'diesel', tank_capacity_liters: 80 }
+const VEH = { id: 'v1', name: 'Hilux', license_plate: 'UAA 001A', status: 'active', is_active: true, make: 'Toyota', model: 'Hilux', fuel_type: 'diesel', tank_capacity_liters: 80 }
 const T0 = Date.parse('2026-12-20T08:00:00Z')
 const TRIP = { id: 't1', vehicle: 'v1', start_location: 'Ntinda', destination: 'Entebbe', started_at: new Date(T0).toISOString(), ended_at: new Date(T0 + 600000).toISOString(), distance_km: '5.00', duration_seconds: 600, average_speed_kmh: 30 }
 const PTS = Array.from({ length: 11 }, (_, i) => ({ latitude: 0.3 + i * 0.002, longitude: 32.6 + i * 0.002, timestamp: new Date(T0 + i * 60000).toISOString(), speed_kmh: 30, heading: 45, altitude: null, odometer: null }))
@@ -24,6 +24,8 @@ const PTS = Array.from({ length: 11 }, (_, i) => ({ latitude: 0.3 + i * 0.002, l
   })
   page.on('pageerror', (e) => { console.log('PAGEERROR', e.message.slice(0, 300)); fails++ })
   await page.goto(BASE + '/dashboard'); await page.waitForSelector('nav.sidebar-nav')
+  await page.waitForSelector('.topbar-actions .vin', { timeout: 8000 })
+  check((await page.innerText('.topbar-actions .vin')).includes('UAA 001A'), 'header shows the selected vehicle\'s real number plate')
   await page.click('nav.sidebar-nav button[title="TRIPS"]')
   await page.click('.trip-history-row')
   await page.click('button:has-text("VIEW TRAIL")')

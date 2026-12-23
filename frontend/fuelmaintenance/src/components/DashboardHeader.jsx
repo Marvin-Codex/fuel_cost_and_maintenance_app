@@ -29,13 +29,16 @@ export default function DashboardHeader({
     onSignOut?.()
   }
 
+  const rawPlate = vehicle?.registration ?? vehicle?.license_plate
+  const plate = rawPlate && rawPlate !== '—' ? rawPlate : null
+
   return (
     <header className="dashboard-topbar">
       <div className="wordmark"><span className="wordmark-mark"><Icon size={22}><path d="M4 15h16M6 15l1-5h10l1 5M8 10l1-3h6l1 3M7 18h.01M17 18h.01" /><circle cx="7" cy="17" r="1.5" /><circle cx="17" cy="17" r="1.5" /></Icon></span><span>{APP_NAME}<small>{subtitle}</small></span></div>
       <div className="topbar-actions">
         {syncState ? <SyncIndicator state={syncState} pending={pending} /> : null}
         <ThemeToggle />
-        {vehicle ? <span className="vin"><Icon size={16}><path d="M4 17h16M5 17l1-6h12l1 6M8 11l1-3h6l1 3" /><circle cx="7" cy="18" r="1" /><circle cx="17" cy="18" r="1" /></Icon> VIN: {vehicle.vinSuffix} <span>⌄</span></span> : null}
+        {vehicle && plate ? <span className="vin" title="Number plate"><Icon size={16}><path d="M4 17h16M5 17l1-6h12l1 6M8 11l1-3h6l1 3" /><circle cx="7" cy="18" r="1" /><circle cx="17" cy="18" r="1" /></Icon> <b className="plate">{plate}</b> <span>⌄</span></span> : null}
         {showProfile ? <div className="profile-menu">
           <button className="profile-button" aria-label="Open profile menu" onClick={() => setProfileOpen((open) => !open)}><Icon size={19}><circle cx="12" cy="8" r="3" /><path d="M5 20c.6-3.2 2.8-5 7-5s6.4 1.8 7 5" /></Icon></button>
           {profileOpen ? <div className="profile-dropdown" role="menu" aria-label="Profile menu">
