@@ -18,6 +18,7 @@ import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
 import 'screens/telemetry_page.dart';
 import 'screens/trips_page.dart';
+import 'services/background_sync.dart';
 import 'services/fuel_price_book.dart';
 import 'services/units.dart';
 import 'services/access.dart';
@@ -50,7 +51,11 @@ String? _displayName(Map<String, dynamic>? profile) {
   return username == null || username.isEmpty ? null : username;
 }
 
-void main() => runApp(const FuelMaintenanceApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(scheduleBackgroundSync());
+  runApp(const FuelMaintenanceApp());
+}
 
 class FuelMaintenanceApp extends StatefulWidget {
   const FuelMaintenanceApp({super.key});
