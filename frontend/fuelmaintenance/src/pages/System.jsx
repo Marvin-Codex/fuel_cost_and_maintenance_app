@@ -1,9 +1,12 @@
+import { inputNumber, isImperial, priceValue, setUnits, toPricePerLitre, useUnits } from '../utils/units'
 import { useEffect, useState } from 'react'
 import {
   createVehicle,
   deactivateVehicle,
   downloadDataExport,
   fetchPreferences,
+  listFuelPriceHistory,
+  setFuelPrice,
   permanentlyDeleteVehicle,
   reactivateVehicle,
   updatePreferences,
@@ -73,7 +76,73 @@ function SystemSectionHeading({ eyebrow, title, action, id }) {
   )
 }
 
+
+/** Price per litre for each fuel type, with history. Saving never edits older fuel logs. */
+function FuelPricesSettings({ vehicles }) {
+  useUnits()
+  const [history, setHistory] = useState([])
+  const [drafts, setDrafts] = useState({})
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const types = [...new Set([
+    ...vehicles.filter((v) => v.is_active !== false).map((v) => String(v.fuel_type || 'petrol').toLowerCase()),
+    ...history.map((row) => row.fuel_type),
+  ])].sort()
+  if (types.length === 0) types.push('petrol')
+
+  useEffect(() => {
+    let alive = true
+    listFuelPriceHistory().then((rows) => { if (alive) setHistory(rows) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const latest = (type) => history.find((row) => row.fuel_type === type)
+
+  async function save(type) {
+    const typed = Number(drafts[type])
+    if (!(typed > 0)) { setError('Enter a price above zero.'); return }
+    setError(''); setMessage('')
+    try {
+      await setFuelPrice({ fuel_type: type, price_per_litre: Math.round(toPricePerLitre(typed) * 100) / 100 })
+      setHistory(await listFuelPriceHistory())
+      setDrafts((current) => { const next = { ...current }; delete next[type]; return next })
+      setMessage(`${type} price saved. It applies to new fuel logs only.`)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <div className="fuel-price-settings">
+      <h4>Fuel price per {isImperial() ? 'gallon' : 'litre'}</h4>
+      <p className="system-hint">Each fuel type has its own price. Changing it only affects new fuel logs; earlier logs keep the price they were saved with.</p>
+      {types.map((type) => {
+        const current = latest(type)
+        const shown = current ? inputNumber(priceValue(Number(current.price_per_litre)), 0) : ''
+        const rows = history.filter((row) => row.fuel_type === type).slice(0, 5)
+        return (
+          <div key={type} className="app-setting-row fuel-price-row">
+            <label>{type.charAt(0).toUpperCase() + type.slice(1)}
+              <input type="number" min="0" step="1" inputMode="numeric"
+                value={drafts[type] ?? shown}
+                onChange={(event) => setDrafts((d) => ({ ...d, [type]: event.target.value }))} />
+            </label>
+            <button type="button" disabled={drafts[type] === undefined || drafts[type] === shown} onClick={() => save(type)}>Save price</button>
+            {rows.length > 1 && (
+              <small>History: {rows.map((row) => `${inputNumber(priceValue(Number(row.price_per_litre)), 0)} (${new Date(row.effective_from).toLocaleDateString()})`).join(' · ')}</small>
+            )}
+          </div>
+        )
+      })}
+      {message && <p className="system-notice" role="status">{message}</p>}
+      {error && <p className="system-notice error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
 export default function System({ onBack, vehicle, vehicles = [], access, onVehiclesChanged }) {
+  useUnits()
   const [preferences, setPreferences] = useState(null)
   const [prefsLoading, setPrefsLoading] = useState(true)
   const [prefsError, setPrefsError] = useState(null)
@@ -104,6 +173,7 @@ export default function System({ onBack, vehicle, vehicles = [], access, onVehic
       .then((prefs) => {
         if (mounted) {
           setPreferences(prefs)
+          if (prefs?.units) setUnits(prefs.units)
           setPrefsError(null)
         }
       })
@@ -226,6 +296,7 @@ export default function System({ onBack, vehicle, vehicles = [], access, onVehic
     try {
       const updated = await updatePreferences(patch)
       setPreferences(updated)
+      if (updated?.units) setUnits(updated.units)
       return updated
     } catch (err) {
       setPrefsError(err.message)
@@ -595,6 +666,7 @@ export default function System({ onBack, vehicle, vehicles = [], access, onVehic
                 <option value="imperial">Imperial</option>
               </select>
             </label>
+            <FuelPricesSettings vehicles={vehicles} />
             <label className="app-setting-row">Currency
               <select value={preferences?.currency ?? 'UGX'} onChange={(event) => updateSetting('currency', event.target.value)}>
                 <option>UGX</option>

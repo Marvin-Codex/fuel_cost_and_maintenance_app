@@ -1,3 +1,4 @@
+import '../services/units.dart';
 import 'package:flutter/material.dart';
 
 import '../features/trips/trip_insights.dart';
@@ -61,7 +62,7 @@ class InsightsSummary extends StatelessWidget {
             ),
             child: Text(
               fresh.type == 'speeding' && fresh.speedKmh != null
-                  ? '${fresh.label} · ${fresh.speedKmh!.toStringAsFixed(0)} km/h'
+                  ? '${fresh.label} · ${Units.current.speed(fresh.speedKmh!)}'
                   : fresh.label,
               style: TextStyle(
                   color: scheme.onErrorContainer, fontWeight: FontWeight.w700),

@@ -1,3 +1,4 @@
+import '../../services/units.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -136,7 +137,7 @@ class _TrackingPageState extends State<TrackingPage> {
 
   String _label(Tracker t) => switch (t.state) {
         TrackerState.moving =>
-          'Moving${t.last?.speedKmh != null ? ' · ${t.last!.speedKmh!.round()} km/h' : ''}',
+          'Moving${t.last?.speedKmh != null ? ' · ${Units.current.speed(t.last!.speedKmh!)}' : ''}',
         TrackerState.idle => 'Idle',
         TrackerState.offline => 'Offline',
       };

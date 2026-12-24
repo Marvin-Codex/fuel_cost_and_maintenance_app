@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/trips/odometer_trip.dart';
+import '../services/units.dart';
 import '../services/local_trip_store.dart';
 import '../services/local_vehicle_store.dart';
 
@@ -78,13 +79,13 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
       _draft = draft;
       _loading = false;
       if (draft == null && _start.text.isEmpty && last != null) {
-        _start.text = '$last';
+        _start.text = Units.current.distanceText(last);
       }
     });
   }
 
   Future<void> _begin() async {
-    final problem = validateStartOdometer(_start.text);
+    final problem = validateStartOdometer(Units.current.kmText(_start.text));
     final from = _from.text.trim();
     if (from.isEmpty) {
       setState(() => _error = 'Enter where you are starting from.');
@@ -105,7 +106,7 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
         startLocation: from,
         destination: _to.text.trim().isEmpty ? 'Not set' : _to.text.trim(),
         startedAt: DateTime.now(),
-        startOdometerKm: int.parse(_start.text.trim()),
+        startOdometerKm: int.parse(Units.current.kmText(_start.text)),
       ));
       // The reading travels inside the trip, so it is not queued on its own.
       await widget.vehicleStore
@@ -122,7 +123,7 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
 
   Future<void> _finish() async {
     final draft = _draft!;
-    final problem = validateEndOdometer(draft, _end.text);
+    final problem = validateEndOdometer(draft, Units.current.kmText(_end.text));
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -133,15 +134,15 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
     });
     try {
       final trip = await widget.store
-          .finishOdometerTripFor(draft, int.parse(_end.text.trim()));
+          .finishOdometerTripFor(draft, int.parse(Units.current.kmText(_end.text)));
       await widget.vehicleStore
           ?.recordReading(widget.vehicleId, trip.endOdometerKm!, queue: false);
       _end.clear();
-      _start.text = '${trip.endOdometerKm}';
+      _start.text = Units.current.distanceText(trip.endOdometerKm!);
       widget.onChanged();
       if (mounted) {
         setState(() => _done =
-            'Trip saved: ${trip.distanceKm.toStringAsFixed(0)} km (${trip.startOdometerKm} → ${trip.endOdometerKm}).');
+            'Trip saved: ${Units.current.distance(trip.distanceKm)} (${Units.current.distanceText(trip.startOdometerKm!)} → ${Units.current.distanceText(trip.endOdometerKm!)}).');
       }
       await _load();
     } catch (_) {
@@ -190,8 +191,8 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
               ),
               TextField(
                 controller: _start,
-                decoration: const InputDecoration(
-                    labelText: 'Odometer now (km)', helperText: 'Read it from the dashboard.'),
+                decoration: InputDecoration(
+                    labelText: 'Odometer now (${Units.current.distanceUnit})', helperText: 'Read it from the dashboard.'),
                 keyboardType: TextInputType.number,
                 enabled: widget.enabled && !_busy,
               ),
@@ -206,11 +207,11 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
                     style: Theme.of(context).textTheme.bodySmall),
             ] else ...[
               Text('${draft.startLocation} → ${draft.destination}'),
-              Text('Started ${_when(draft.startedAt)} at ${draft.startOdometerKm} km',
+              Text('Started ${_when(draft.startedAt)} at ${Units.current.distance(draft.startOdometerKm)}',
                   style: Theme.of(context).textTheme.bodySmall),
               TextField(
                 controller: _end,
-                decoration: const InputDecoration(labelText: 'Odometer at the end (km)'),
+                decoration: InputDecoration(labelText: 'Odometer at the end (${Units.current.distanceUnit})'),
                 keyboardType: TextInputType.number,
                 enabled: !_busy,
               ),

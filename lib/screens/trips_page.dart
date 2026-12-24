@@ -24,6 +24,7 @@ import '../widgets/odometer_prompt.dart';
 import '../widgets/odometer_trip_card.dart';
 import '../widgets/pull_to_refresh.dart';
 import 'trip_replay_page.dart';
+import '../services/units.dart';
 
 class TripsPage extends StatefulWidget {
   const TripsPage({
@@ -435,13 +436,13 @@ class _TripsPageState extends State<TripsPage> {
                     value: _formatDuration(trip.durationSeconds)),
                 _TripDetailRow(
                   label: 'Distance',
-                  value: '${trip.distanceKm.toStringAsFixed(2)} km',
+                  value: Units.current.distance(trip.distanceKm, digits: 2),
                 ),
                 _TripDetailRow(
                   label: 'Average speed',
                   value: trip.averageSpeedKmh == null
                       ? '—'
-                      : '${trip.averageSpeedKmh!.toStringAsFixed(1)} km/h',
+                      : Units.current.speed(trip.averageSpeedKmh!, digits: 1),
                 ),
                 if (hasTracks)
                   Text(
@@ -519,7 +520,7 @@ class _TripsPageState extends State<TripsPage> {
                 title: Text('${trip.startLocation} → ${trip.destination}'),
                 subtitle: Text(
                   '${_formatDateTime(trip.startedAt)} · '
-                  '${trip.distanceKm.toStringAsFixed(2)} km · '
+                  '${Units.current.distance(trip.distanceKm, digits: 2)} · '
                   '${_formatDuration(trip.durationSeconds)}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -647,12 +648,12 @@ class _TripsPageState extends State<TripsPage> {
               children: [
                 _LiveMetric(
                     label: 'Distance',
-                    value: '${(_distanceMeters / 1000).toStringAsFixed(2)} km'),
+                    value: Units.current.distance(_distanceMeters / 1000, digits: 2)),
                 _LiveMetric(
                     label: 'Duration', value: _formatDuration(elapsedSeconds)),
                 _LiveMetric(
                     label: 'Speed',
-                    value: '${_speedKmh.toStringAsFixed(0)} km/h'),
+                    value: Units.current.speed(_speedKmh)),
                 _LiveMetric(label: 'GPS fixes', value: '${_points.length}'),
               ],
             ),

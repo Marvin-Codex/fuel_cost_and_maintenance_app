@@ -1,3 +1,4 @@
+import { fmtSpeed, useUnits } from '../utils/units'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
@@ -102,6 +103,7 @@ function TokenCard({ created, onDone }) {
 }
 
 export default function Tracking({ vehicles = [], access, onBack }) {
+  useUnits()
   const canManage = Boolean(access?.can('telemetry.manage'))
   const [trackers, setTrackers] = useState([])
   const [fleet, setFleet] = useState([])
@@ -204,7 +206,7 @@ export default function Tracking({ vehicles = [], access, onBack }) {
               <Marker key={t.id} position={[t.last.latitude, t.last.longitude]} icon={pinIcon(t.state)} title={t.vehicle_name || t.name}>
                 <Popup>
                   <strong>{t.vehicle_name || t.name}{t.vehicle_plate ? ` · ${t.vehicle_plate}` : ''}</strong><br />
-                  {STATE_LABEL[t.state]}{t.last.speed_kmh != null && t.state === 'moving' ? ` · ${Math.round(t.last.speed_kmh)} km/h` : ''}<br />
+                  {STATE_LABEL[t.state]}{t.last.speed_kmh != null && t.state === 'moving' ? ` · ${fmtSpeed(t.last.speed_kmh)}` : ''}<br />
                   {t.last.ignition === true ? 'Ignition on' : t.last.ignition === false ? 'Ignition off' : ''}
                   {t.last.battery_v != null ? ` · ${t.last.battery_v.toFixed(1)} V` : ''}<br />
                   Updated {ago(t.last.observed_at)}
@@ -225,7 +227,7 @@ export default function Tracking({ vehicles = [], access, onBack }) {
                     <span className="tk-dot" style={{ background: STATE_COLOR[t.state] }} aria-hidden="true" />
                     <span className="tk-item-text">
                       <strong>{t.vehicle_name || t.name}{t.vehicle_plate ? ` · ${t.vehicle_plate}` : ''}</strong>
-                      <small>{STATE_LABEL[t.state]}{t.state === 'moving' && t.last?.speed_kmh != null ? ` · ${Math.round(t.last.speed_kmh)} km/h` : ''} · {t.last ? ago(t.last.observed_at) : 'no signal yet'}</small>
+                      <small>{STATE_LABEL[t.state]}{t.state === 'moving' && t.last?.speed_kmh != null ? ` · ${fmtSpeed(t.last.speed_kmh)}` : ''} · {t.last ? ago(t.last.observed_at) : 'no signal yet'}</small>
                     </span>
                   </button>
                   {t.vehicle && (

@@ -13,6 +13,7 @@ import '../models/trip.dart';
 import '../services/api_service.dart';
 import '../services/local_gps_store.dart';
 import '../widgets/share_trip_sheet.dart';
+import '../services/units.dart';
 
 /// Replays a recorded trip: stats, the full trail, and play / pause / reverse / seek.
 class TripReplayPage extends StatefulWidget {
@@ -194,9 +195,9 @@ class _TripReplayPageState extends State<TripReplayPage> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Wrap(children: [
         _stat(f.estimated ? 'Fuel (estimated)' : 'Fuel used',
-            '${f.liters!.toStringAsFixed(1)} L'),
+            '${Units.current.volume(f.liters!)}'),
         _stat('Efficiency',
-            '${f.lPer100Km!.toStringAsFixed(1)} L/100 km${f.kmPerL == null ? '' : ' · ${f.kmPerL!.toStringAsFixed(1)} km/L'}'),
+            '${Units.current.consumption(f.lPer100Km!)}${f.kmPerL == null || Units.current.imperial ? '' : ' · ${f.kmPerL!.toStringAsFixed(1)} km/L'}'),
         if (f.cost != null) _stat('Fuel cost', 'UGX ${f.cost!.round()}'),
         if (f.vsBaselinePercent != null)
           _stat('Vs usual',
@@ -298,10 +299,10 @@ class _TripReplayPageState extends State<TripReplayPage> {
               _stat('Started', _clock(_stats.startedAt!)),
               _stat('Ended', _clock(_stats.endedAt!)),
               _stat('Duration', _dur(_stats.duration)),
-              _stat('Distance', '${_stats.distanceKm.toStringAsFixed(2)} km'),
-              _stat('Avg speed', '${_stats.avgSpeedKmh.toStringAsFixed(1)} km/h'),
-              _stat('Moving avg', '${_stats.movingSpeedKmh.toStringAsFixed(1)} km/h'),
-              _stat('Top speed', '${_stats.maxSpeedKmh.toStringAsFixed(1)} km/h'),
+              _stat('Distance', Units.current.distance(_stats.distanceKm, digits: 2)),
+              _stat('Avg speed', Units.current.speed(_stats.avgSpeedKmh, digits: 1)),
+              _stat('Moving avg', Units.current.speed(_stats.movingSpeedKmh, digits: 1)),
+              _stat('Top speed', Units.current.speed(_stats.maxSpeedKmh, digits: 1)),
               _stat('Stopped', _dur(_stats.stopped)),
               _stat('Points', '${_stats.pointCount}'),
             ]),
@@ -447,7 +448,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
             '${_clock(cur.timestamp)} · '
-            '${cur.speedKmh == null ? '—' : '${cur.speedKmh!.toStringAsFixed(0)} km/h'} · '
+            '${cur.speedKmh == null ? '—' : Units.current.speed(cur.speedKmh!)} · '
             'point ${idx + 1} of ${_points.length}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -468,7 +469,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
                     '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}'),
                 trailing: Text(p.speedKmh == null
                     ? '—'
-                    : '${p.speedKmh!.toStringAsFixed(0)} km/h'),
+                    : Units.current.speed(p.speedKmh!)),
                 onTap: () => _jumpToRow(i),
               );
             },

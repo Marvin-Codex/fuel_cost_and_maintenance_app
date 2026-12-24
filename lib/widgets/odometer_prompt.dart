@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/vehicles/odometer_tracking.dart';
+import '../services/units.dart';
 import '../services/local_vehicle_store.dart';
 
 enum OdometerMoment { start, end }
@@ -72,7 +73,7 @@ class _OdometerPromptDialogState extends State<_OdometerPromptDialog> {
   }
 
   void _save() {
-    final problem = validateReading(widget.state, _controller.text);
+    final problem = validateReading(widget.state, Units.current.kmText(_controller.text));
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -99,7 +100,7 @@ class _OdometerPromptDialogState extends State<_OdometerPromptDialog> {
             if (s != null) ...[
               const SizedBox(height: 8),
               Text(
-                '${widget.vehicleLabel}: tracked ${s.km} km${s.isEstimated ? ' (estimated)' : ''}',
+                '${widget.vehicleLabel}: tracked ${Units.current.distance(s.km)}${s.isEstimated ? ' (estimated)' : ''}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -109,7 +110,7 @@ class _OdometerPromptDialogState extends State<_OdometerPromptDialog> {
               keyboardType: TextInputType.number,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Odometer (km)',
+                labelText: 'Odometer (${Units.current.distanceUnit})',
                 errorText: _error,
               ),
               onSubmitted: (_) => _save(),

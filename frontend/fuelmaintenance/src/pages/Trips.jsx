@@ -1,3 +1,4 @@
+import { consumptionUnit, distanceUnit, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, priceUnit, toKm, toLitres, toPricePerLitre, useUnits, volumeUnit, volumeValue } from '../utils/units'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createTrip, fetchTripSummary, listTrips, listMaintenanceReminders } from '../api/resources'
 import { completeTrip as completeOdometerTrip, confirmOdometer, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
@@ -34,7 +35,7 @@ function formatNumber(value) {
 function formatKm(km) {
   const number = Number(km)
   if (!Number.isFinite(number)) return '—'
-  return number.toFixed(1)
+  return distanceValue(number).toFixed(1)
 }
 
 function formatMin(sec) {
@@ -115,6 +116,7 @@ function summarizeTrips(rows) {
 const ODO_PROMPT_KEY = 'fuelmaintenance.odometerPrompt'
 
 export default function Trips({ onBack, vehicle, access }) {
+  useUnits()
   const vehicleId = vehicle?.rawId ?? vehicle?.id ?? null
   const [trips, setTrips] = useState([])
   const [summary, setSummary] = useState(null)
@@ -271,7 +273,7 @@ export default function Trips({ onBack, vehicle, access }) {
   function formatDistance(km) {
     const n = Number(km)
     if (!Number.isFinite(n)) return '—'
-    return n.toFixed(2)
+    return distanceValue(n).toFixed(2)
   }
 
   /** "0.34760, 32.58250" — precise coordinate label used as fallback / suffix. */
@@ -519,7 +521,7 @@ export default function Trips({ onBack, vehicle, access }) {
         })
       }
       setSavedMessage(
-        `${startLabel} → ${destLabel} recorded (${formatDistance(totalDistance)} km).${trailNote}`,
+        `${startLabel} → ${destLabel} recorded (${formatDistance(totalDistance)} ${distanceUnit()}).${trailNote}`,
       )
       setPlannedEstimate(null)
     } catch (err) {
@@ -663,9 +665,9 @@ export default function Trips({ onBack, vehicle, access }) {
     setError(null)
     setSavedMessage('')
     try {
-      const completed = await completeOdometerTrip(activeTrip.id, endOdometer)
+      const completed = await completeOdometerTrip(activeTrip.id, Math.round(toKm(Number(endOdometer))))
       setEndOdometer('')
-      setSavedMessage(`Odometer trip completed: ${completed.distance_km} km.`)
+      setSavedMessage(`Odometer trip completed: ${fmtDistance(completed.distance_km, 1)}.`)
       setReloadKey((key) => key + 1)
     } catch (err) {
       setError(err.message)
@@ -691,10 +693,10 @@ export default function Trips({ onBack, vehicle, access }) {
       destination: form.destination.trim(),
       started_at: form.started_at,
       ended_at: form.ended_at,
-      distance_km: Number(form.distance_km),
+      distance_km: Math.round(toKm(Number(form.distance_km)) * 100) / 100,
     }
-    if (Number(form.fuel_consumed_liters) > 0) payload.fuel_consumed_liters = Number(form.fuel_consumed_liters)
-    if (Number(form.fuel_price_per_liter) > 0) payload.fuel_price_per_liter = Number(form.fuel_price_per_liter)
+    if (Number(form.fuel_consumed_liters) > 0) payload.fuel_consumed_liters = Math.round(toLitres(Number(form.fuel_consumed_liters)) * 1000) / 1000
+    if (Number(form.fuel_price_per_liter) > 0) payload.fuel_price_per_liter = Math.round(toPricePerLitre(Number(form.fuel_price_per_liter)) * 100) / 100
     if (form.notes.trim()) payload.notes = form.notes.trim()
     setSaving(true)
     try {
@@ -909,14 +911,14 @@ export default function Trips({ onBack, vehicle, access }) {
             <>
               <div className="current-trip-metrics">
                 <div className="trip-metric"><span>ROUTE</span><strong>{activeTrip.start_location} → {activeTrip.destination || '—'}</strong></div>
-                <div className="trip-metric"><span>START ODOMETER</span><strong>{Number(activeTrip.start_odometer_km ?? 0).toLocaleString('en-UG')} km</strong></div>
+                <div className="trip-metric"><span>START ODOMETER</span><strong>{fmtDistance(activeTrip.start_odometer_km ?? 0)}</strong></div>
               </div>
               {canAddTrips && (
                 <form className="trip-action-form" onSubmit={handleCompleteOdometerTrip}>
-                  <label>Ending odometer (km)
+                  <label>Ending odometer ({distanceUnit()})
                     <input
                       type="number"
-                      min={Math.max(currentOdometer, Number(activeTrip.start_odometer_km ?? 0) + 1)}
+                      min={Math.ceil(distanceValue(Math.max(currentOdometer, Number(activeTrip.start_odometer_km ?? 0) + 1)))}
                       step="1"
                       required
                       value={endOdometer}
@@ -941,7 +943,7 @@ export default function Trips({ onBack, vehicle, access }) {
               <button className="trip-toggle-button start" type="submit" disabled={saving || !vehicle}>
                 {saving ? 'SAVING…' : 'START ODOMETER TRIP'}
               </button>
-              <p className="trip-idle-copy">Current odometer: {currentOdometer.toLocaleString('en-UG')} km.</p>
+              <p className="trip-idle-copy">Current odometer: {fmtDistance(currentOdometer)}.</p>
             </form>
           )}
         </section>
@@ -970,10 +972,10 @@ export default function Trips({ onBack, vehicle, access }) {
               <span>DIFF</span>
             </div>
             <div className="trip-comparison-row">
-              <span>Distance (km)</span>
+              <span>Distance ({distanceUnit()})</span>
               <span>{formatKm(tripComparison.planned.estimatedDistanceKm)}</span>
               <span>{formatKm(tripComparison.actual.distanceKm)}</span>
-              <span>{formatDiff(tripComparison.actual.distanceKm - tripComparison.planned.estimatedDistanceKm, 'km')}</span>
+              <span>{formatDiff(distanceValue(tripComparison.actual.distanceKm - tripComparison.planned.estimatedDistanceKm), distanceUnit())}</span>
             </div>
             <div className="trip-comparison-row">
               <span>Duration</span>
@@ -1001,7 +1003,7 @@ export default function Trips({ onBack, vehicle, access }) {
               <div className="trip-comparison-row">
                 <span>Service</span>
                 <span>{'—'}</span>
-                <span>{reminders[0]?.km_remaining !== null && reminders[0]?.km_remaining !== undefined ? formatNumber(reminders[0].km_remaining) + ' km remaining' : '—'}</span>
+                <span>{reminders[0]?.km_remaining !== null && reminders[0]?.km_remaining !== undefined ? fmtDistance(reminders[0].km_remaining) + ' remaining' : '—'}</span>
                 <span>{'—'}</span>
               </div>
           )}
@@ -1047,13 +1049,13 @@ export default function Trips({ onBack, vehicle, access }) {
             <label>End
               <input name="ended_at" type="datetime-local" value={form.ended_at} onChange={updateForm} required />
             </label>
-            <label>Distance (km)
+            <label>Distance ({distanceUnit()})
               <input name="distance_km" type="number" min="0.01" step="0.1" inputMode="decimal" value={form.distance_km} onChange={updateForm} required />
             </label>
-            <label>Fuel used (L)
+            <label>Fuel used ({volumeUnit()})
               <input name="fuel_consumed_liters" type="number" min="0" step="0.01" inputMode="decimal" value={form.fuel_consumed_liters} onChange={updateForm} />
             </label>
-            <label>Fuel price (UGX / L)
+            <label>Fuel price (UGX {priceUnit()})
               <input name="fuel_price_per_liter" type="number" min="0" step="1" inputMode="numeric" value={form.fuel_price_per_liter} onChange={updateForm} />
             </label>
             <label className="trip-form-wide">Notes
@@ -1108,14 +1110,14 @@ export default function Trips({ onBack, vehicle, access }) {
         <div>
           <p className="trips-eyebrow">TODAY</p>
           <strong>{summary ? summary.today.trip_count : '—'}</strong>
-          <span>{summary ? `${Number(summary.today.distance_km).toFixed(0)} km · ${formatDuration(summary.today.duration_seconds)}` : 'Loading…'}</span>
-          <small>{summary ? `${Number(summary.today.fuel_used_liters).toFixed(1)} L fuel` : ''}</small>
+          <span>{summary ? `${fmtDistance(summary.today.distance_km)} · ${formatDuration(summary.today.duration_seconds)}` : 'Loading…'}</span>
+          <small>{summary ? `${fmtVolume(summary.today.fuel_used_liters)} fuel` : ''}</small>
         </div>
         <div>
           <p className="trips-eyebrow">THIS MONTH</p>
           <strong>{summary ? summary.this_month.trip_count : '—'}</strong>
-          <span>{summary ? `${Number(summary.this_month.distance_km).toFixed(0)} km · ${formatDuration(summary.this_month.duration_seconds)}` : 'Loading…'}</span>
-          <small>{summary ? `${Number(summary.this_month.fuel_used_liters).toFixed(1)} L fuel` : ''}</small>
+          <span>{summary ? `${fmtDistance(summary.this_month.distance_km)} · ${formatDuration(summary.this_month.duration_seconds)}` : 'Loading…'}</span>
+          <small>{summary ? `${fmtVolume(summary.this_month.fuel_used_liters)} fuel` : ''}</small>
         </div>
       </section>
 
@@ -1135,10 +1137,10 @@ export default function Trips({ onBack, vehicle, access }) {
           <div className="trip-comparison-table" role="table" aria-label="Trip comparison">
             <div className="comparison-row comparison-header" role="row"><span role="columnheader">METRIC</span><span role="columnheader">TODAY</span><span role="columnheader">YESTERDAY</span></div>
             <div className="comparison-row" role="row"><span role="cell">Trips</span><span role="cell">{todayStats.count}</span><span role="cell">{yesterdayStats.count}</span></div>
-            <div className="comparison-row" role="row"><span role="cell">Distance</span><span role="cell">{todayStats.distance !== null ? `${todayStats.distance.toFixed(1)} km` : '—'}</span><span role="cell">{yesterdayStats.distance !== null ? `${yesterdayStats.distance.toFixed(1)} km` : '—'}</span></div>
+            <div className="comparison-row" role="row"><span role="cell">Distance</span><span role="cell">{todayStats.distance !== null ? fmtDistance(todayStats.distance, 1) : '—'}</span><span role="cell">{yesterdayStats.distance !== null ? fmtDistance(yesterdayStats.distance, 1) : '—'}</span></div>
             <div className="comparison-row" role="row"><span role="cell">Duration</span><span role="cell">{formatDuration(todayStats.duration)}</span><span role="cell">{formatDuration(yesterdayStats.duration)}</span></div>
-            <div className="comparison-row" role="row"><span role="cell">Fuel</span><span role="cell">{todayStats.fuel !== null ? `${todayStats.fuel.toFixed(1)} L` : '—'}</span><span role="cell">{yesterdayStats.fuel !== null ? `${yesterdayStats.fuel.toFixed(1)} L` : '—'}</span></div>
-            <div className="comparison-row" role="row"><span role="cell">Consumption</span><span role="cell">{todayStats.consumption !== null ? `${todayStats.consumption.toFixed(1)} L/100 km` : '—'}</span><span role="cell">{yesterdayStats.consumption !== null ? `${yesterdayStats.consumption.toFixed(1)} L/100 km` : '—'}</span></div>
+            <div className="comparison-row" role="row"><span role="cell">Fuel</span><span role="cell">{todayStats.fuel !== null ? fmtVolume(todayStats.fuel) : '—'}</span><span role="cell">{yesterdayStats.fuel !== null ? fmtVolume(yesterdayStats.fuel) : '—'}</span></div>
+            <div className="comparison-row" role="row"><span role="cell">Consumption</span><span role="cell">{todayStats.consumption !== null ? fmtConsumption(todayStats.consumption) : '—'}</span><span role="cell">{yesterdayStats.consumption !== null ? fmtConsumption(yesterdayStats.consumption) : '—'}</span></div>
           </div>
           {efficiencyGain !== null && (
             <p className="comparison-insight">
@@ -1174,20 +1176,20 @@ export default function Trips({ onBack, vehicle, access }) {
                     <span className="trip-history-route">
                       <strong>{trip.start_location} → {trip.destination}</strong>
                       <small>{[
-                        Number.isFinite(distance) ? `${distance.toFixed(1)} km` : null,
+                        Number.isFinite(distance) ? fmtDistance(distance, 1) : null,
                         formatDuration(trip.duration_seconds),
-                        Number.isFinite(liters) ? `${liters.toFixed(1)} L` : null,
+                        Number.isFinite(liters) ? fmtVolume(liters) : null,
                       ].filter(Boolean).join(' · ')}</small>
                     </span>
                     <span className="trip-history-arrow" aria-hidden="true">{expanded ? '−' : '+'}</span>
                   </button>
                   {expanded && (
                     <div className="trip-expanded-details">
-                      <span>AVG SPEED <b>{trip.average_speed_kmh !== null && trip.average_speed_kmh !== undefined ? `${Number(trip.average_speed_kmh).toFixed(0)} km/h` : '—'}</b></span>
-                      <span>CONSUMPTION <b>{consumption !== null ? `${consumption.toFixed(1)} L/100 km` : '—'}</b></span>
+                      <span>AVG SPEED <b>{trip.average_speed_kmh !== null && trip.average_speed_kmh !== undefined ? fmtSpeed(trip.average_speed_kmh) : '—'}</b></span>
+                      <span>CONSUMPTION <b>{consumption !== null ? fmtConsumption(consumption) : '—'}</b></span>
                       <span>FUEL COST <b>{trip.fuel_cost !== null && trip.fuel_cost !== undefined ? formatUgx(trip.fuel_cost) : '—'}</b></span>
-                      <span>START ODO <b>{trip.start_odometer_km !== null && trip.start_odometer_km !== undefined ? `${Number(trip.start_odometer_km).toLocaleString('en-UG')} km` : '—'}</b></span>
-                      <span>END ODO <b>{trip.end_odometer_km !== null && trip.end_odometer_km !== undefined ? `${Number(trip.end_odometer_km).toLocaleString('en-UG')} km` : '—'}</b></span>
+                      <span>START ODO <b>{trip.start_odometer_km !== null && trip.start_odometer_km !== undefined ? fmtDistance(trip.start_odometer_km) : '—'}</b></span>
+                      <span>END ODO <b>{trip.end_odometer_km !== null && trip.end_odometer_km !== undefined ? fmtDistance(trip.end_odometer_km) : '—'}</b></span>
                       {trip.notes && <span>NOTES <b>{trip.notes}</b></span>}
                       <button className="trips-add-toggle" type="button" onClick={() => setReplayTrip(replayTrip === trip.id ? null : trip.id)}>
                         {replayTrip === trip.id ? 'HIDE TRAIL' : 'VIEW TRAIL'}

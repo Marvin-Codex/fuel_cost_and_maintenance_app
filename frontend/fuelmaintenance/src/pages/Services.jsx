@@ -1,3 +1,4 @@
+import { distanceUnit, distanceValue, fmtDistance, inputNumber, toKm, useUnits } from '../utils/units'
 import { useEffect, useMemo, useState } from 'react'
 import {
   completeMaintenanceReminder,
@@ -22,7 +23,7 @@ function formatCost(value) {
 function formatKm(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return '—'
-  return `${Math.round(number).toLocaleString('en-UG')} km`
+  return fmtDistance(number)
 }
 
 function formatDate(value) {
@@ -52,7 +53,7 @@ function notificationsAvailable() {
 
 function repeatLabel(reminder) {
   const parts = []
-  if (reminder.repeat_every_km) parts.push(`${Number(reminder.repeat_every_km).toLocaleString('en-UG')} km`)
+  if (reminder.repeat_every_km) parts.push(fmtDistance(reminder.repeat_every_km))
   if (reminder.repeat_every_months) parts.push(`${reminder.repeat_every_months} month${reminder.repeat_every_months === 1 ? '' : 's'}`)
   return parts.length ? `Repeats every ${parts.join(' or ')}` : ''
 }
@@ -77,6 +78,7 @@ function reminderDetail(reminder) {
 }
 
 export default function Services({ onBack, vehicle, access }) {
+  useUnits()
   const vehicleId = vehicle?.rawId ?? vehicle?.id ?? null
   const [history, setHistory] = useState([])
   const [reminders, setReminders] = useState([])
@@ -130,7 +132,7 @@ export default function Services({ onBack, vehicle, access }) {
         setHistory(records)
         setReminders(reminderRows)
         setSummary(maintSummary)
-        setForm((current) => ({ ...current, odometer_km: String(records[0]?.odometer_km ?? vehicle?.odometer ?? '') }))
+        setForm((current) => ({ ...current, odometer_km: inputNumber(distanceValue(Number(records[0]?.odometer_km ?? vehicle?.odometer)), 0) }))
         setLoading(false)
       })
       .catch((err) => {
@@ -199,9 +201,9 @@ export default function Services({ onBack, vehicle, access }) {
       return
     }
     const payload = { vehicle: vehicleId, service_type: reminderForm.service_type.trim() }
-    if (reminderForm.due_odometer_km) payload.due_odometer_km = Number(reminderForm.due_odometer_km)
+    if (reminderForm.due_odometer_km) payload.due_odometer_km = Math.round(toKm(Number(reminderForm.due_odometer_km)))
     if (reminderForm.due_date) payload.due_date = reminderForm.due_date
-    if (reminderForm.repeat_every_km) payload.repeat_every_km = Number(reminderForm.repeat_every_km)
+    if (reminderForm.repeat_every_km) payload.repeat_every_km = Math.round(toKm(Number(reminderForm.repeat_every_km)))
     if (reminderForm.repeat_every_months) payload.repeat_every_months = Number(reminderForm.repeat_every_months)
     if (reminderForm.notes.trim()) payload.notes = reminderForm.notes.trim()
     setSavingReminder(true)
@@ -267,7 +269,7 @@ export default function Services({ onBack, vehicle, access }) {
     setForm({
       service_type: record.service_type || 'Other',
       service_date: String(record.service_date || todayIso()).slice(0, 10),
-      odometer_km: record.odometer_km == null ? '' : String(record.odometer_km),
+      odometer_km: record.odometer_km == null ? '' : inputNumber(distanceValue(Number(record.odometer_km)), 0),
       cost: record.cost == null ? '' : String(Number(record.cost)),
       parts: Array.isArray(record.parts_replaced) ? record.parts_replaced.join(', ') : '',
       notes: record.notes || '',
@@ -301,7 +303,7 @@ export default function Services({ onBack, vehicle, access }) {
       vehicle: vehicleId,
       service_type: form.service_type,
       service_date: form.service_date,
-      odometer_km: Number(form.odometer_km),
+      odometer_km: Math.round(toKm(Number(form.odometer_km))),
       cost: Number(form.cost),
     }
     const parts = form.parts.split(',').map((part) => part.trim()).filter(Boolean)
@@ -395,7 +397,7 @@ export default function Services({ onBack, vehicle, access }) {
           ) : nextReminder ? (
             <>
               <strong>{nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined
-                ? `${Math.abs(Math.round(nextReminder.km_remaining)).toLocaleString('en-UG')} ${nextReminder.km_remaining >= 0 ? 'km' : 'km over'}`
+                ? `${fmtDistance(Math.abs(nextReminder.km_remaining))}${nextReminder.km_remaining >= 0 ? '' : ' over'}`
                 : nextReminder.due_date ? formatDate(nextReminder.due_date) : 'Due soon'}</strong>
               <p>{nextReminder.service_type || 'Service reminder'}</p>
               <span className="summary-date">{reminderDetail(nextReminder)}</span>
@@ -498,7 +500,7 @@ export default function Services({ onBack, vehicle, access }) {
                     </datalist>
                   </label>
                   <label>
-                    Due at odometer (km)
+                    Due at odometer ({distanceUnit()})
                     <input name="due_odometer_km" type="number" min="0" step="1" placeholder="e.g. 50000" value={reminderForm.due_odometer_km} onChange={updateReminderForm} />
                   </label>
                   <label>
@@ -506,7 +508,7 @@ export default function Services({ onBack, vehicle, access }) {
                     <input name="due_date" type="date" min={todayIso()} value={reminderForm.due_date} onChange={updateReminderForm} />
                   </label>
                   <label>
-                    Repeat every (km)
+                    Repeat every ({distanceUnit()})
                     <input name="repeat_every_km" type="number" min="0" step="1" placeholder="e.g. 5000" value={reminderForm.repeat_every_km} onChange={updateReminderForm} />
                   </label>
                   <label>
@@ -543,7 +545,7 @@ export default function Services({ onBack, vehicle, access }) {
                 <span className="history-date">{formatDate(record.service_date)}</span>
                 <div className="history-service">
                   <strong>{record.service_type || 'Service'}</strong>
-                  <small>{Number(record.odometer_km).toLocaleString('en-UG')} km · {Array.isArray(record.parts_replaced) && record.parts_replaced.length ? record.parts_replaced.join(', ') : 'No parts listed'}</small>
+                  <small>{fmtDistance(record.odometer_km)} · {Array.isArray(record.parts_replaced) && record.parts_replaced.length ? record.parts_replaced.join(', ') : 'No parts listed'}</small>
                   {record.notes && <small>{record.notes}</small>}
                 </div>
                 <strong className="history-cost">{formatCost(record.cost)}</strong>
@@ -584,7 +586,7 @@ export default function Services({ onBack, vehicle, access }) {
                     <input name="service_date" type="date" max={todayIso()} value={form.service_date} onChange={updateForm} required />
                   </label>
                   <label>
-                    Odometer (km)
+                    Odometer ({distanceUnit()})
                     <input name="odometer_km" type="number" min="0" step="1" value={form.odometer_km} onChange={updateForm} required />
                   </label>
                   <label>

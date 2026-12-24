@@ -1,3 +1,4 @@
+import '../services/units.dart';
 enum VehicleType { car, truck, motorcycle, bus, van, suv, pickup, utility }
 
 extension VehicleTypeLabel on VehicleType {
@@ -88,7 +89,7 @@ class Vehicle {
       );
 
   String get specificationSummary =>
-      '$year $manufacturer $model • ${referenceConsumption.toStringAsFixed(1)} L/100 km • ${tankCapacityLitres.toStringAsFixed(0)} L tank';
+      '$year $manufacturer $model • ${Units.current.consumption(referenceConsumption)} • ${Units.current.volume(tankCapacityLitres, digits: 0)} tank';
 
   double get estimatedRangeKm =>
       tankCapacityLitres / referenceConsumption * 100;

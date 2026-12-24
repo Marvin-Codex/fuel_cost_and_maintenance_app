@@ -2,6 +2,8 @@
 /// A reminder is the server's JSON map (see MaintenanceReminderSerializer).
 library;
 
+import '../../services/units.dart';
+
 String reminderStatus(Map<String, dynamic> r) =>
     (r['computed_status'] ?? r['status'] ?? 'upcoming').toString();
 
@@ -17,7 +19,7 @@ String repeatLabel(Map<String, dynamic> r) {
   final km = _int(r['repeat_every_km']);
   final months = _int(r['repeat_every_months']);
   final parts = <String>[
-    if (km != null && km > 0) '${_grouped(km)} km',
+    if (km != null && km > 0) '${_grouped(Units.current.distanceValue(km.toDouble()).round())} ${Units.current.distanceUnit}',
     if (months != null && months > 0) '$months month${months == 1 ? '' : 's'}',
   ];
   return parts.isEmpty ? '' : 'Repeats every ${parts.join(' or ')}';
@@ -38,7 +40,7 @@ String reminderSummary(Map<String, dynamic> r) {
   final km = _int(r['km_remaining']);
   final parts = <String>[reminderStatus(r).replaceAll('_', ' ')];
   if (km != null) {
-    parts.add(km >= 0 ? '${_grouped(km)} km left' : '${_grouped(-km)} km overdue');
+    parts.add(km >= 0 ? '${_grouped(Units.current.distanceValue(km.toDouble()).round())} ${Units.current.distanceUnit} left' : '${_grouped(Units.current.distanceValue(-km.toDouble()).round())} ${Units.current.distanceUnit} overdue');
   }
   final date = r['due_date']?.toString();
   if (date != null && date.isNotEmpty) parts.add('by $date');

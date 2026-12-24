@@ -19,6 +19,7 @@ import 'screens/plan_trip_page.dart';
 import 'screens/telemetry_page.dart';
 import 'screens/trips_page.dart';
 import 'services/fuel_price_book.dart';
+import 'services/units.dart';
 import 'services/access.dart';
 import 'services/api_service.dart';
 import 'services/local_fuel_store.dart';
@@ -100,6 +101,12 @@ class _DashboardPageState extends State<DashboardPage> {
   FuelPriceBook _priceBook = FuelPriceBook();
 
   /// Going price per litre for a vehicle's own fuel type (petrol and diesel differ).
+  /// Number as typed in forms: up to 3 decimals, no trailing zeros.
+  String _shown(double v) {
+    final t = v.toStringAsFixed(3);
+    return t.contains('.') ? t.replaceFirst(RegExp(r'\.?0+$'), '') : t;
+  }
+
   double _priceFor(Vehicle vehicle) =>
       _priceBook.current(vehicle.fuelType) ?? _fuelPricePerLitre;
 
@@ -276,6 +283,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         _currency = (preferences['currency'] ?? _currency).toString();
         _units = (preferences['units'] ?? _units).toString();
+        Units.current = Units.fromName(_units);
         _language = (preferences['language'] ?? _language).toString();
         _notificationsEnabled = preferences['notifications_enabled'] != false;
         if (preferences['alert_settings'] is Map) {
@@ -376,6 +384,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         _currency = (preferences['currency'] ?? _currency).toString();
         _units = (preferences['units'] ?? _units).toString();
+        Units.current = Units.fromName(_units);
         _language = (preferences['language'] ?? _language).toString();
         _notificationsEnabled = preferences['notifications_enabled'] != false;
         if (preferences['alert_settings'] is Map) {
@@ -811,7 +820,8 @@ class _DashboardPageState extends State<DashboardPage> {
         t: TextEditingController(
             text: _priceBook.current(t) == null
                 ? ''
-                : _plain(_priceBook.current(t)!)),
+                : _plain(Units.current
+                    .pricePerVolumeValue(_priceBook.current(t)!))),
     };
     final lowFuelController = TextEditingController(
       text: '${thresholds['low_fuel_percent'] ?? 20}',
@@ -820,7 +830,10 @@ class _DashboardPageState extends State<DashboardPage> {
       text: '${thresholds['engine_temperature_c'] ?? 105}',
     );
     final overspeedController = TextEditingController(
-      text: '${thresholds['overspeed_kmh'] ?? 100}',
+      text: Units.current
+          .speedValue(((thresholds['overspeed_kmh'] ?? 100) as num).toDouble())
+          .round()
+          .toString(),
     );
     var selectedCurrency = _currency;
     var selectedUnits = _units;
@@ -914,14 +927,34 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                       items: const [
                         DropdownMenuItem(
-                            value: 'metric', child: Text('Metric (km, L)')),
+                            value: 'metric', child: Text('Metric (km, L, km/h)')),
                         DropdownMenuItem(
                             value: 'imperial',
-                            child: Text('Imperial (mi, gal)')),
+                            child: Text('Imperial (mi, gal, mph)')),
                       ],
                       onChanged: (units) {
                         if (units != null) {
-                          setDialogState(() => selectedUnits = units);
+                          setDialogState(() {
+                            // Re-express the figures already typed in the new units.
+                            final from = Units.fromName(selectedUnits);
+                            final to = Units.fromName(units);
+                            priceControllers.forEach((_, c) {
+                              final v = double.tryParse(c.text.trim());
+                              if (v != null) {
+                                c.text = _plain(to.pricePerVolumeValue(
+                                    from.toPricePerLitre(v)));
+                              }
+                            });
+                            final sp =
+                                double.tryParse(overspeedController.text.trim());
+                            if (sp != null) {
+                              overspeedController.text = to
+                                  .speedValue(from.toKmh(sp))
+                                  .round()
+                                  .toString();
+                            }
+                            selectedUnits = units;
+                          });
                         }
                       },
                     ),
@@ -943,7 +976,8 @@ class _DashboardPageState extends State<DashboardPage> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    Text('Fuel price per litre',
+                    Text(
+                        'Fuel price per ${Units.fromName(selectedUnits).imperial ? 'gallon' : 'litre'}',
                         style: Theme.of(context).textTheme.labelLarge),
                     const SizedBox(height: 4),
                     Text(
@@ -1013,9 +1047,9 @@ class _DashboardPageState extends State<DashboardPage> {
                     TextField(
                       controller: overspeedController,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Overspeed threshold',
-                        suffixText: 'km/h',
+                        suffixText: Units.fromName(selectedUnits).speedUnit,
                       ),
                     ),
                   ],
@@ -1038,14 +1072,18 @@ class _DashboardPageState extends State<DashboardPage> {
                     if (value == null || value <= 0) {
                       pricesValid = false;
                     } else {
-                      newPrices[type] = value;
+                      newPrices[type] =
+                          Units.fromName(selectedUnits).toPricePerLitre(value);
                     }
                   });
                   final lowFuel = int.tryParse(lowFuelController.text.trim());
                   final temperature =
                       int.tryParse(temperatureController.text.trim());
-                  final overspeed =
+                  final shownSpeed =
                       int.tryParse(overspeedController.text.trim());
+                  final overspeed = shownSpeed == null
+                      ? null
+                      : Units.fromName(selectedUnits).toKmh(shownSpeed.toDouble()).round();
                   if (!pricesValid ||
                       lowFuel == null ||
                       temperature == null ||
@@ -1080,6 +1118,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     }
                     _currency = selectedCurrency;
                     _units = selectedUnits;
+                    Units.current = Units.fromName(selectedUnits);
                     _language = selectedLanguage;
                     _notificationsEnabled = notificationsEnabled;
                     _alertSettings = alerts;
@@ -1335,7 +1374,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             Expanded(
                               child: Text(
                                 '${selectedPreset!.engine} • ${selectedPreset!.fuelType} • '
-                                '${selectedPreset!.tankCapacityLitres.toStringAsFixed(0)} L tank',
+                                '${Units.current.volume(selectedPreset!.tankCapacityLitres, digits: 0)} tank',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
@@ -1645,7 +1684,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ? _selectedVehicleId
             : vehicles.first.id);
     final litres = TextEditingController(
-        text: editing == null ? '' : _plain(editing.litres));
+        text: editing == null ? '' : _shown(Units.current.volumeValue(editing.litres)));
     double priceForSelected() {
       final v = vehicles.firstWhere((v) => v.id == selectedVehicleId,
           orElse: () => vehicles.first);
@@ -1654,13 +1693,13 @@ class _DashboardPageState extends State<DashboardPage> {
 
     final price = TextEditingController(
         text: editing != null
-            ? _plain(editing.costPerLitre)
-            : _plain(priceForSelected()));
+            ? _plain(Units.current.pricePerVolumeValue(editing.costPerLitre))
+            : _plain(Units.current.pricePerVolumeValue(priceForSelected())));
     final cost =
         TextEditingController(text: editing == null ? '' : _plain(editing.cost));
     final odometer = TextEditingController(
         text: editing != null && editing.hasOdometer
-            ? editing.odometer.toStringAsFixed(0)
+            ? Units.current.distanceValue(editing.odometer).toStringAsFixed(0)
             : '');
     String? litresError;
     String? costError;
@@ -1693,8 +1732,8 @@ class _DashboardPageState extends State<DashboardPage> {
             final t = double.tryParse(cost.text.trim());
             final p = double.tryParse(price.text.trim());
             final preview = (l != null && l > 0 && t != null)
-                ? '${l.toStringAsFixed(l == l.roundToDouble() ? 0 : 2)} L'
-                    ' × $_currency ${_plain(p ?? (t / l))}/L'
+                ? '${l.toStringAsFixed(l == l.roundToDouble() ? 0 : 2)} ${Units.current.volumeUnit}'
+                    ' × $_currency ${_plain(p ?? (t / l))}${Units.current.pricePerVolumeUnit}'
                     ' = $_currency ${_plain(t)}'
                 : 'Enter the litres to see the total.';
             return AlertDialog(
@@ -1717,7 +1756,8 @@ class _DashboardPageState extends State<DashboardPage> {
                         // A new log follows the chosen vehicle's fuel price; an edit
                         // keeps the price it was saved with.
                         if (editing == null) {
-                          price.text = _plain(priceForSelected());
+                          price.text = _plain(Units.current
+                              .pricePerVolumeValue(priceForSelected()));
                           recalcTotal();
                         }
                       }),
@@ -1733,7 +1773,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: 'Volume',
-                        suffixText: 'L',
+                        suffixText: Units.current.volumeUnit,
                         prefixIcon: const Icon(Icons.local_gas_station_outlined),
                         errorText: litresError,
                       ),
@@ -1749,7 +1789,8 @@ class _DashboardPageState extends State<DashboardPage> {
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
-                        labelText: 'Price per litre',
+                        labelText:
+                            'Price per ${Units.current.imperial ? 'gallon' : 'litre'}',
                         prefixText: '$_currency ',
                         helperText: 'Starts from this fuel\'s price in Settings',
                         prefixIcon: const Icon(Icons.price_change_outlined),
@@ -1790,7 +1831,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: 'Odometer reading (optional)',
-                        suffixText: 'km',
+                        suffixText: Units.current.distanceUnit,
                         prefixIcon: const Icon(Icons.speed_outlined),
                         errorText: odometerError,
                       ),
@@ -1808,19 +1849,24 @@ class _DashboardPageState extends State<DashboardPage> {
                   onPressed: selectedVehicleId == null
                       ? null
                       : () async {
-                          final litresValue = double.tryParse(litres.text.trim());
+                          final shownLitres = double.tryParse(litres.text.trim());
+                          final litresValue = shownLitres == null
+                              ? null
+                              : Units.current.toLitres(shownLitres);
                           final costValue = double.tryParse(cost.text.trim());
                           final odometerText = odometer.text.trim();
-                          final odometerValue = odometerText.isEmpty
+                          final shownOdo = odometerText.isEmpty
                               ? null
                               : double.tryParse(odometerText);
+                          final odometerValue =
+                              shownOdo == null ? null : Units.current.toKm(shownOdo).roundToDouble();
 
                           var hasError = false;
                           if (litresValue == null || litresValue <= 0) {
                             litresError = 'Enter a valid volume greater than 0';
                             hasError = true;
                           } else if (litresValue > 5000) {
-                            litresError = 'Volume seems too high (max 5000 L)';
+                            litresError = 'Volume seems too high';
                             hasError = true;
                           }
                           if (costValue == null || costValue < 0) {
@@ -1852,7 +1898,10 @@ class _DashboardPageState extends State<DashboardPage> {
                             );
                             // The price used becomes this fuel's going price from now on;
                             // earlier logs keep their own.
-                            final usedPrice = double.tryParse(price.text.trim());
+                            final shownPrice = double.tryParse(price.text.trim());
+                            final usedPrice = shownPrice == null
+                                ? null
+                                : Units.current.toPricePerLitre(shownPrice);
                             final chosen = vehicles.firstWhere(
                                 (v) => v.id == selectedVehicleId,
                                 orElse: () => vehicles.first);
@@ -1889,7 +1938,7 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (context) => AlertDialog(
         title: const Text('Delete fuel purchase?'),
         content: Text(
-            '${record.litres.toStringAsFixed(1)} L for $_currency ${_plain(record.cost)} will be removed. This cannot be undone.'),
+            '${Units.current.volume(record.litres)} for $_currency ${_plain(record.cost)} will be removed. This cannot be undone.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -2456,10 +2505,10 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     );
     _engineController = TextEditingController(text: vehicle?.engine ?? '');
     _tankController = TextEditingController(
-      text: '${vehicle?.tankCapacityLitres ?? 50}',
+      text: _unitText(Units.current.volumeValue(vehicle?.tankCapacityLitres ?? 50)),
     );
     _consumptionController = TextEditingController(
-      text: '${vehicle?.referenceConsumption ?? 8}',
+      text: _unitText(Units.current.consumptionValue(vehicle?.referenceConsumption ?? 8) ?? 0),
     );
     _seatsController = TextEditingController(
       text: vehicle?.seatingCapacity?.toString() ?? '',
@@ -2522,19 +2571,23 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     }
 
     // Tank validation
-    final tank = double.tryParse(tankText);
+    final shownTank = double.tryParse(tankText);
+    final tank = shownTank == null ? null : Units.current.toLitres(shownTank);
     if (tank == null || tank <= 0) {
       error = 'Tank capacity must be greater than 0.';
     } else if (tank > 500) {
-      error = 'Tank capacity seems too high (max 500 L).';
+      error = 'Tank capacity seems too high.';
     }
 
     // Consumption validation
-    final consumption = double.tryParse(consumptionText);
+    final shownConsumption = double.tryParse(consumptionText);
+    final consumption = shownConsumption == null
+        ? null
+        : Units.current.toLPer100Km(shownConsumption);
     if (consumption == null || consumption <= 0) {
       error = 'Reference consumption must be greater than 0.';
     } else if (consumption > 100) {
-      error = 'Consumption seems too high (max 100 L/100km).';
+      error = 'Consumption seems too high.';
     }
 
     // Seats validation
@@ -2701,9 +2754,9 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                       controller: _tankController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Tank capacity',
-                        suffixText: 'L',
+                        suffixText: Units.current.volumeUnit,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -2711,9 +2764,9 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                       controller: _consumptionController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Reference consumption',
-                        suffixText: 'L/100 km',
+                        suffixText: Units.current.consumptionUnit,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -2900,10 +2953,10 @@ class _DashboardContent extends StatelessWidget {
             children: [
               Expanded(
                 child: StatTile(
-                  label: 'Average cost / L',
+                  label: 'Average cost ${Units.current.pricePerVolumeUnit}',
                   value: averageFuelCostPerLitre == 0
                       ? '--'
-                      : '$currency ${averageFuelCostPerLitre.toStringAsFixed(2)}',
+                      : '$currency ${Units.current.pricePerVolumeValue(averageFuelCostPerLitre).toStringAsFixed(2)}',
                   icon: Icons.local_gas_station_outlined,
                 ),
               ),
@@ -2998,6 +3051,9 @@ class _DashboardContent extends StatelessWidget {
   }
 }
 
+String _unitText(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
 double _summaryNumber(dynamic value, double fallback) =>
     double.tryParse('$value') ?? fallback;
 
@@ -3006,7 +3062,7 @@ String _reminderSummary(Map<String, dynamic> reminder) {
       (reminder['computed_status'] ?? reminder['status'] ?? 'upcoming')
           .toString();
   final remainingKm = reminder['km_remaining'];
-  if (remainingKm != null) return '$status • $remainingKm km remaining';
+  if (remainingKm != null) return '$status • ${Units.current.distance(num.tryParse('$remainingKm') ?? 0)} remaining';
   final dueDate = reminder['due_date'];
   return dueDate == null ? status : '$status • due $dueDate';
 }
@@ -3163,13 +3219,13 @@ class _FuelContentState extends State<_FuelContent> {
                           color: scheme.primary),
                     ),
                     title: Text(
-                      '${record.litres.toStringAsFixed(1)} L • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
+                      '${Units.current.volume(record.litres)} • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
                     ),
                     subtitle: Text(
                       '${widget.vehicles.where((vehicle) => vehicle.id == record.vehicleId).firstOrNull?.name ?? 'Vehicle'} • '
                       '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'}\n'
-                      '${record.hasOdometer ? 'Odometer: ${record.odometer.toStringAsFixed(0)} km • ' : ''}'
-                      '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)}/L',
+                      '${record.hasOdometer ? 'Odometer: ${Units.current.distance(record.odometer)} • ' : ''}'
+                      '${widget.currency} ${Units.current.pricePerVolume(record.costPerLitre)}',
                     ),
                     isThreeLine: true,
                     trailing: (widget.onEdit == null && widget.onDelete == null)
@@ -3286,9 +3342,9 @@ class _VehiclesContent extends StatelessWidget {
                         subtitle: Text(
                           '${vehicle.licensePlate == null ? '' : 'Plate: ${vehicle.licensePlate}\n'}'
                           '${vehicle.type.label} • ${vehicle.engine}\n'
-                          '${vehicle.odometerKm == null ? '' : 'Odometer: ${vehicle.odometerKm} km${vehicle.odometerIsEstimated ? ' (estimated)' : ''}\n'}'
+                          '${vehicle.odometerKm == null ? '' : 'Odometer: ${Units.current.distance(vehicle.odometerKm!)}${vehicle.odometerIsEstimated ? ' (estimated)' : ''}\n'}'
                           '${vehicle.specificationSummary}\n'
-                          'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
+                          'Range: ${Units.current.distance(vehicle.estimatedRangeKm)} '
                           '• Full tank: $currency ${vehicle.fullTankCost(priceFor(vehicle)).toStringAsFixed(2)}',
                         ),
                         isThreeLine: true,

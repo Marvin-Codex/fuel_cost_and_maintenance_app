@@ -1,3 +1,4 @@
+import '../services/units.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -223,7 +224,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                       controller: dueKm,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                          labelText: 'Due at odometer (km)', hintText: 'e.g. 50000'),
+                          labelText: 'Due at odometer (${Units.current.distanceUnit})', hintText: 'e.g. 50000'),
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -254,7 +255,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                       controller: repeatKm,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                          labelText: 'Repeat every (km, optional)', hintText: 'e.g. 5000'),
+                          labelText: 'Repeat every (${Units.current.distanceUnit}, optional)', hintText: 'e.g. 5000'),
                     ),
                     TextField(
                       controller: repeatMonths,
@@ -311,10 +312,10 @@ class _MaintenancePageState extends State<MaintenancePage> {
                           final result = await widget.api.createMaintenanceReminder({
                             'vehicle': id,
                             'service_type': name,
-                            if (km != null) 'due_odometer_km': km,
+                            if (km != null) 'due_odometer_km': Units.current.toKm(km.toDouble()).round(),
                             if (dueDate != null)
                               'due_date': dueDate!.toIso8601String().substring(0, 10),
-                            if (rKm != null && rKm > 0) 'repeat_every_km': rKm,
+                            if (rKm != null && rKm > 0) 'repeat_every_km': Units.current.toKm(rKm.toDouble()).round(),
                             if (rMonths != null && rMonths > 0) 'repeat_every_months': rMonths,
                           });
                           if (result == null) {
@@ -392,7 +393,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         TextEditingController(text: editing?.serviceType ?? '');
     final odometerController = TextEditingController(
         text: editing != null && editing.odometerKm > 0
-            ? editing.odometerKm.toString()
+            ? Units.current.distanceText(editing.odometerKm)
             : '');
     final costController = TextEditingController(
         text: editing == null
@@ -471,7 +472,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: 'Odometer',
-                      suffixText: 'km',
+                      suffixText: Units.current.distanceUnit,
                       prefixIcon: const Icon(Icons.speed_outlined),
                       errorText: odometerError,
                     ),
@@ -549,7 +550,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                         odometerError = 'Odometer seems too high.');
                     hasError = true;
                   } else {
-                    odo = parsed;
+                    odo = Units.current.toKm(parsed.toDouble()).round();
                   }
                 }
 
@@ -882,7 +883,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         title: Text(record.serviceType),
         subtitle: Text(
           '${record.serviceDate.toLocal().toString().split(' ').first} • '
-          '${record.odometerKm} km • ${record.cost.toStringAsFixed(2)}'
+          '${Units.current.distance(record.odometerKm)} • ${record.cost.toStringAsFixed(2)}'
           '${record.notes.isNotEmpty ? '\n${record.notes}' : ''}',
         ),
         isThreeLine: record.notes.isNotEmpty,
