@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../services/gps_service.dart';
 import '../core/app_theme.dart';
 import '../features/map/map_api.dart';
 import '../features/tracking/tracker_api.dart';
@@ -173,25 +174,29 @@ class _TripsPageState extends State<TripsPage> {
         ).stream.listen(_handlePosition);
         return;
       }
-      // Use medium accuracy for battery efficiency
-      _subscription = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          distanceFilter: 10, // 10 meters
-        ),
-      ).listen(_handlePosition, onError: (Object error) {
-        if (!mounted) return;
-        _elapsedTimer?.cancel();
-        setState(() {
-          _tracking = false;
-          _usingTracker = false;
-        _usingTracker = false;
-          _error = 'Location tracking stopped: $error';
-        });
-      });
+      _listenToPhoneGps();
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not start tracking: $e');
     }
+  }
+
+  /// Phone GPS stream (high accuracy, background-safe). If the platform drops the stream the
+  /// trip is NOT ended: the subscription is re-opened after a short pause so the trail goes on.
+  void _listenToPhoneGps() {
+    _subscription?.cancel();
+    _subscription = Geolocator.getPositionStream(
+      locationSettings: GpsService.tripSettings(),
+    ).listen(_handlePosition, onError: (Object error) {
+      if (!mounted || !_tracking) return;
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        if (mounted && _tracking && !_usingTracker) _listenToPhoneGps();
+      });
+    }, onDone: () {
+      if (!mounted || !_tracking || _usingTracker) return;
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        if (mounted && _tracking && !_usingTracker) _listenToPhoneGps();
+      });
+    });
   }
 
   /// The vehicle's tracker if it has reported in the last few minutes, otherwise null (phone GPS).

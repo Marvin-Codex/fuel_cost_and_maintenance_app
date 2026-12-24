@@ -86,7 +86,7 @@ class GpsService {
     // side; the finer "whichever first" filter runs in [_handlePosition].
     await _subscription?.cancel();
     _subscription = Geolocator.getPositionStream(
-      locationSettings: _backgroundSettings(),
+      locationSettings: tripSettings(distanceFilterMeters: _filter.distanceIntervalMeters),
     ).listen(
       _handlePosition,
       onError: (Object error) => _pointsController.addError(error),
@@ -94,16 +94,17 @@ class GpsService {
     );
   }
 
-  /// Location settings that keep recording when the app is minimised or the screen is off:
-  /// Android runs the stream inside a foreground service (with its ongoing notification);
-  /// iOS is allowed background location updates (blue status-bar indicator).
-  LocationSettings _backgroundSettings() {
-    final distance = _filter.distanceIntervalMeters;
+  /// Location settings for recording a trip, shared by every screen that records one.
+  /// High accuracy (real GPS, not cell/Wi-Fi guesses) so the trail follows the road, and the
+  /// stream keeps running when the app is minimised or the screen is off: Android runs it in a
+  /// foreground service (ongoing notification + wake lock); iOS gets background updates.
+  static LocationSettings tripSettings({int distanceFilterMeters = 10}) {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return AndroidSettings(
-          accuracy: LocationAccuracy.medium,
-          distanceFilter: distance,
+          accuracy: LocationAccuracy.high,
+          distanceFilter: distanceFilterMeters,
+          intervalDuration: const Duration(seconds: 3),
           foregroundNotificationConfig: const ForegroundNotificationConfig(
             notificationTitle: 'Recording your trip',
             notificationText:
@@ -116,8 +117,8 @@ class GpsService {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
         return AppleSettings(
-          accuracy: LocationAccuracy.medium,
-          distanceFilter: distance,
+          accuracy: LocationAccuracy.high,
+          distanceFilter: distanceFilterMeters,
           activityType: ActivityType.automotiveNavigation,
           pauseLocationUpdatesAutomatically: false,
           showBackgroundLocationIndicator: true,
@@ -125,7 +126,7 @@ class GpsService {
         );
       default:
         return LocationSettings(
-            accuracy: LocationAccuracy.medium, distanceFilter: distance);
+            accuracy: LocationAccuracy.high, distanceFilter: distanceFilterMeters);
     }
   }
 
