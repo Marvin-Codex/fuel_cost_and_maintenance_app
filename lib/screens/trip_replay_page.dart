@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../features/trips/road_snap.dart';
 import '../features/map/map_api.dart';
 import '../features/trips/track_stats.dart';
 import '../features/trips/trip_share_api.dart';
@@ -43,6 +44,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
   static const _step = 10000.0;
 
   List<GpsPoint> _points = const [];
+  List<SnappedGap> _snapped = const [];
   TrackStats _stats = TrackStats.compute(const []);
   TripInsights? _insights;
   TripFuel? _fuel;
@@ -75,6 +77,58 @@ class _TripReplayPageState extends State<TripReplayPage> {
     super.dispose();
   }
 
+  /// Sparse stretches (points >300 m apart) are redrawn along real roads, in orange, and the
+  /// banner above the map says where. Dense trails are left exactly as recorded.
+  Future<void> _snapSparseGaps(List<GpsPoint> pts) async {
+    final api = widget.api;
+    if (api == null || findTrailGaps(pts).isEmpty) return;
+    final snapped = await snapTrailGaps(api, pts);
+    if (!mounted || snapped.isEmpty) return;
+    setState(() => _snapped = snapped);
+  }
+
+  String _gapLabel(SnappedGap g) =>
+      '${_clock(g.from)}–${_clock(g.to)} · ${Units.current.distance(g.roadMeters / 1000, digits: 1)} by road';
+
+  Widget _snapBanner() {
+    final total = _snapped.fold<double>(0, (t, g) => t + g.roadMeters) / 1000;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.orange.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.orange.withOpacity(0.5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          'Road-snapped: GPS points were sparse in ${_snapped.length} '
+          'stretch${_snapped.length == 1 ? '' : 'es'} '
+          '(${Units.current.distance(total, digits: 1)} in total), so those parts are '
+          'drawn along the roads in orange. The recorded distance is unchanged.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 4),
+        for (final g in _snapped)
+          InkWell(
+            onTap: () => _map.fitCamera(CameraFit.coordinates(
+                coordinates: g.path, padding: const EdgeInsets.all(40), maxZoom: 17)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(children: [
+                const Icon(Icons.alt_route_rounded, size: 14, color: Colors.orange),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(_gapLabel(g),
+                        style: Theme.of(context).textTheme.bodySmall)),
+                const Icon(Icons.chevron_right, size: 16),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Future<void> _load() async {
     try {
       var pts = sortByTime(await widget.gpsStore.getPointsForTrip(widget.trip.id));
@@ -103,6 +157,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
         _fuel = fuel;
         _loading = false;
       });
+      _snapSparseGaps(pts);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -310,6 +365,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
         ),
         if (_fuel != null && _fuel!.hasValue) _fuelBlock(_fuel!),
         if (_insights != null) _insightsBlock(_insights!),
+        if (_snapped.isNotEmpty) _snapBanner(),
         SizedBox(
           height: 240,
           child: FlutterMap(
@@ -333,6 +389,8 @@ class _TripReplayPageState extends State<TripReplayPage> {
               PolylineLayer(polylines: [
                 Polyline(points: all, strokeWidth: 4, color: Colors.grey),
                 Polyline(points: walked, strokeWidth: 5, color: primary),
+                for (final g in _snapped)
+                  Polyline(points: g.path, strokeWidth: 5, color: Colors.orange),
               ]),
               MarkerLayer(markers: [
                 for (final e in _insights?.events ?? const <TripEvent>[])

@@ -72,6 +72,8 @@ class _TripsPageState extends State<TripsPage> {
   double _distanceMeters = 0;
   double _speedKmh = 0;
   final MapController _mapController = MapController();
+  bool _mapReady = false;
+  bool _followMe = true; // camera follows the vehicle until the person pans the map
   String _historyRange = 'all';
 
   final Set<String> _localTripIds = {};
@@ -174,9 +176,28 @@ class _TripsPageState extends State<TripsPage> {
         ).stream.listen(_handlePosition);
         return;
       }
+      _followMe = true;
       _listenToPhoneGps();
+      unawaited(_centerOnMe());
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not start tracking: $e');
+    }
+  }
+
+  /// Fixes the map on the vehicle right away instead of waiting for the first stream update.
+  Future<void> _centerOnMe() async {
+    try {
+      final first = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
+          );
+      if (!mounted || !_tracking) return;
+      if (_currentPosition == null) setState(() => _currentPosition = first);
+      if (_mapReady) _mapController.move(LatLng(first.latitude, first.longitude), 16);
+      _handlePosition(first);
+    } catch (_) {
+      // The stream will deliver the first position shortly.
     }
   }
 
@@ -262,6 +283,9 @@ class _TripsPageState extends State<TripsPage> {
         _lastPointTime = now;
         _lastPoint = point;
       });
+      if (_mapReady && _followMe) {
+        _mapController.move(point, _mapController.camera.zoom < 15 ? 16 : _mapController.camera.zoom);
+      }
     }
   }
 
@@ -588,9 +612,13 @@ class _TripsPageState extends State<TripsPage> {
                     initialCenter: mapCenter,
                     initialZoom: 15,
                     onMapReady: () {
+                      _mapReady = true;
                       if (currentPoint != null) {
-                        _mapController.move(mapCenter, 15);
+                        _mapController.move(mapCenter, 16);
                       }
+                    },
+                    onPositionChanged: (_, hasGesture) {
+                      if (hasGesture && _followMe) setState(() => _followMe = false);
                     },
                   ),
                   children: [
@@ -646,6 +674,21 @@ class _TripsPageState extends State<TripsPage> {
                 ),
               ),
             ),
+            if (!_followMe)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() => _followMe = true);
+                    final p = _currentPosition;
+                    if (p != null && _mapReady) {
+                      _mapController.move(LatLng(p.latitude, p.longitude), 16);
+                    }
+                  },
+                  icon: const Icon(Icons.my_location, size: 18),
+                  label: const Text('Follow my location'),
+                ),
+              ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
