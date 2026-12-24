@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -85,15 +86,47 @@ class GpsService {
     // side; the finer "whichever first" filter runs in [_handlePosition].
     await _subscription?.cancel();
     _subscription = Geolocator.getPositionStream(
-      locationSettings: LocationSettings(
-        accuracy: LocationAccuracy.medium,
-        distanceFilter: _filter.distanceIntervalMeters,
-      ),
+      locationSettings: _backgroundSettings(),
     ).listen(
       _handlePosition,
       onError: (Object error) => _pointsController.addError(error),
       cancelOnError: false,
     );
+  }
+
+  /// Location settings that keep recording when the app is minimised or the screen is off:
+  /// Android runs the stream inside a foreground service (with its ongoing notification);
+  /// iOS is allowed background location updates (blue status-bar indicator).
+  LocationSettings _backgroundSettings() {
+    final distance = _filter.distanceIntervalMeters;
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return AndroidSettings(
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: distance,
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'Recording your trip',
+            notificationText:
+                'Fuel & Maintenance is tracking this trip in the background.',
+            notificationChannelName: 'Trip recording',
+            enableWakeLock: true,
+            setOngoing: true,
+          ),
+        );
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        return AppleSettings(
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: distance,
+          activityType: ActivityType.automotiveNavigation,
+          pauseLocationUpdatesAutomatically: false,
+          showBackgroundLocationIndicator: true,
+          allowBackgroundLocationUpdates: true,
+        );
+      default:
+        return LocationSettings(
+            accuracy: LocationAccuracy.medium, distanceFilter: distance);
+    }
   }
 
   /// Odometer reading stamped onto all subsequently captured points.
