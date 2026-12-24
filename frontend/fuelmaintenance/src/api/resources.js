@@ -192,6 +192,10 @@ export function createMaintenanceReminder(payload, options = {}) {
   return request('/api/v1/maintenance-reminders/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to create the reminder.' })
 }
 
+export function deleteMaintenanceReminder(id, options = {}) {
+  return request(`/api/v1/maintenance-reminders/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to delete the reminder.' })
+}
+
 export function dismissMaintenanceReminder(id, options = {}) {
   return request(`/api/v1/maintenance-reminders/${id}/dismiss/`, { ...options, method: 'POST', errorMessage: 'Unable to dismiss the reminder.' })
 }

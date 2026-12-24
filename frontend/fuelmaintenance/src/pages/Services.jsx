@@ -3,6 +3,7 @@ import {
   completeMaintenanceReminder,
   createMaintenanceRecord,
   createMaintenanceReminder,
+  deleteMaintenanceReminder,
   dismissMaintenanceReminder,
   fetchMaintenanceSummary,
   listMaintenanceRecords,
@@ -103,6 +104,7 @@ export default function Services({ onBack, vehicle, access }) {
 
   const canAdd = Boolean(access?.can('maintenance.add'))
   const canEdit = Boolean(access?.can('maintenance.edit'))
+  const canDelete = Boolean(access?.can('maintenance.delete'))
 
   useEffect(() => {
     if (!vehicleId) {
@@ -210,6 +212,21 @@ export default function Services({ onBack, vehicle, access }) {
       setFormError(err.message)
     } finally {
       setSavingReminder(false)
+    }
+  }
+
+  async function removeReminder(reminder) {
+    if (!window.confirm(`Delete the ${reminder.service_type || 'service'} reminder? This cannot be undone.`)) return
+    setFormError(null)
+    setCompletingId(reminder.id)
+    try {
+      await deleteMaintenanceReminder(reminder.id)
+      setReminders((current) => current.filter((item) => item.id !== reminder.id))
+      setSavedMessage(`${reminder.service_type || 'Reminder'} deleted.`)
+    } catch (err) {
+      setFormError(err.message)
+    } finally {
+      setCompletingId(null)
     }
   }
 
@@ -400,6 +417,17 @@ export default function Services({ onBack, vehicle, access }) {
                     title="Dismiss without doing the service"
                   >
                     SKIP
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    className="services-complete-button"
+                    type="button"
+                    disabled={completingId === reminder.id}
+                    onClick={() => removeReminder(reminder)}
+                    title="Delete this reminder"
+                  >
+                    DELETE
                   </button>
                 )}
               </article>

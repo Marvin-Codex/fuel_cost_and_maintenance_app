@@ -125,6 +125,42 @@ class _MaintenancePageState extends State<MaintenancePage> {
     }
   }
 
+  Future<void> _deleteReminder(Map<String, dynamic> reminder) async {
+    final id = reminder['id']?.toString();
+    if (id == null || !widget.access.can(Permission.maintenanceDelete)) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete reminder?'),
+        content: Text(
+            'The ${reminder['service_type'] ?? 'service'} reminder will be removed. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _completingReminderId = id);
+    try {
+      final ok = await widget.api.deleteMaintenanceReminder(id);
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _reminders.removeWhere((item) => item['id'].toString() == id));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Reminder deleted.')));
+      } else {
+        setState(() => _reminderError = 'Could not delete the reminder. Try again.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _reminderError = 'Could not delete the reminder while offline.');
+    } finally {
+      if (mounted) setState(() => _completingReminderId = null);
+    }
+  }
+
   Future<void> _dismissReminder(Map<String, dynamic> reminder) async {
     final id = reminder['id']?.toString();
     if (id == null || !widget.access.can(Permission.maintenanceEdit)) return;
@@ -658,6 +694,15 @@ class _MaintenancePageState extends State<MaintenancePage> {
                                                 : () => _dismissReminder(reminder),
                                             icon: const Icon(Icons.notifications_off_outlined),
                                           ),
+                                          if (widget.access.can(Permission.maintenanceDelete))
+                                            IconButton(
+                                              tooltip: 'Delete reminder',
+                                              onPressed: _completingReminderId ==
+                                                      reminder['id'].toString()
+                                                  ? null
+                                                  : () => _deleteReminder(reminder),
+                                              icon: const Icon(Icons.delete_outline),
+                                            ),
                                           IconButton(
                                             tooltip: 'Mark done',
                                             onPressed: _completingReminderId ==

@@ -238,3 +238,28 @@ class RecurringReminderTests(APITestCase):
         from .reminders import add_months
         self.assertEqual(add_months(date(2026, 8, 31), 6), date(2027, 2, 28))
         self.assertEqual(add_months(date(2026, 11, 15), 3), date(2027, 2, 15))
+
+
+class ReminderDeleteTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username='del-owner', password='test-pass-123')
+        self.other = User.objects.create_user(username='del-other', password='test-pass-123')
+        self.vehicle = make_vehicle(self.owner, name='Premio', license_plate='DEL1', odometer_km=100)
+        self.client.force_authenticate(user=self.owner)
+
+    def test_owner_can_delete_a_reminder(self):
+        reminder = MaintenanceReminder.objects.create(
+            owner=self.owner, vehicle=self.vehicle, service_type='Oil Change', due_odometer_km=500)
+        response = self.client.delete(
+            reverse('maintenance:maintenance-reminder-detail', args=[reminder.id]))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(MaintenanceReminder.objects.filter(pk=reminder.pk).exists())
+
+    def test_cannot_delete_someone_elses_reminder(self):
+        other_vehicle = make_vehicle(self.other, name='Hilux', license_plate='DEL2', odometer_km=100)
+        reminder = MaintenanceReminder.objects.create(
+            owner=self.other, vehicle=other_vehicle, service_type='Oil Change', due_odometer_km=500)
+        response = self.client.delete(
+            reverse('maintenance:maintenance-reminder-detail', args=[reminder.id]))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(MaintenanceReminder.objects.filter(pk=reminder.pk).exists())

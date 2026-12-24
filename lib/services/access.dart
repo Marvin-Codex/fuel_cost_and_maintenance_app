@@ -20,6 +20,8 @@ class Permission {
   static const maintenanceView =
       Permission('maintenance.view', 'View service records');
   static const maintenanceAdd = Permission('maintenance.add', 'Log service');
+  static const maintenanceDelete =
+      Permission('maintenance.delete', 'Delete service records');
   static const maintenanceEdit =
       Permission('maintenance.edit', 'Edit service records');
   static const tripsView = Permission('trips.view', 'View trips');
