@@ -440,3 +440,41 @@ class FuelOptionalOdometerAndTotalTests(APITestCase):
         self._post(unit_price='5000.00', is_full_tank=True)
         response = self.client.get(reverse('fuel:fuel-record-list'))
         self.assertEqual(response.status_code, 200)
+
+
+class FuelPriceHistoryTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user(
+            username='pricer', email='pricer@example.com', password='pw12345!x')
+        self.client.force_authenticate(self.user)
+
+    def test_history_kept_and_current_per_fuel_type(self):
+        url = '/api/v1/fuel-prices/'
+        for ft, price in [('petrol', '5000'), ('diesel', '4800'), ('petrol', '5200')]:
+            r = self.client.post(url, {'fuel_type': ft, 'price_per_litre': price}, format='json')
+            self.assertEqual(r.status_code, 201, r.data)
+        # Unchanged price adds no row.
+        self.client.post(url, {'fuel_type': 'petrol', 'price_per_litre': '5200'}, format='json')
+        self.assertEqual(len(self.client.get(url).data), 3)
+        cur = self.client.get(url + 'current/').data
+        self.assertEqual(cur['petrol']['price_per_litre'], '5200.00')
+        self.assertEqual(cur['diesel']['price_per_litre'], '4800.00')
+
+    def test_old_records_unaffected_and_price_lookup_by_time(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import FuelPrice
+        t0 = timezone.now() - timedelta(days=10)
+        FuelPrice.objects.create(owner=self.user, fuel_type='petrol', price_per_litre=5000, effective_from=t0)
+        FuelPrice.objects.create(owner=self.user, fuel_type='petrol', price_per_litre=5200)
+        self.assertEqual(FuelPrice.price_at(self.user, 'petrol', t0 + timedelta(days=1)), 5000)
+        self.assertEqual(FuelPrice.price_at(self.user, 'petrol'), 5200)
+        self.assertIsNone(FuelPrice.price_at(self.user, 'diesel'))
+
+    def test_other_users_prices_hidden(self):
+        from django.contrib.auth import get_user_model
+        from .models import FuelPrice
+        other = get_user_model().objects.create_user(username='o', email='o@e.com', password='pw12345!x')
+        FuelPrice.objects.create(owner=other, fuel_type='petrol', price_per_litre=1)
+        self.assertEqual(self.client.get('/api/v1/fuel-prices/').data, [])

@@ -284,3 +284,15 @@ export async function downloadDataExport() {
   link.click()
   URL.revokeObjectURL(url)
 }
+
+export function fetchCurrentFuelPrices(options = {}) {
+  return request('/api/v1/fuel-prices/current/', { ...options, errorMessage: 'Unable to load fuel prices.' })
+}
+
+export function setFuelPrice(payload, options = {}) {
+  return request('/api/v1/fuel-prices/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to save the fuel price.' })
+}
+
+export function listFuelPriceHistory(params = {}, options = {}) {
+  return request(`/api/v1/fuel-prices/${query(params)}`, { ...options, errorMessage: 'Unable to load price history.' }).then(unwrapList)
+}

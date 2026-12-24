@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   createFuelRecord,
   deleteFuelRecord,
+  fetchCurrentFuelPrices,
+  setFuelPrice as saveFuelPrice,
   updateFuelRecord,
   fetchFuelSummary,
   listFuelRecords,
@@ -110,6 +112,14 @@ export default function Fuel({ onBack, vehicle, access }) {
   const canEditFuel = Boolean(access?.can('fuel.edit'))
   const canDeleteFuel = Boolean(access?.can('fuel.delete'))
   const [editingId, setEditingId] = useState(null)
+  // Current price per litre for each fuel type (petrol and diesel differ).
+  const [typePrices, setTypePrices] = useState({})
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCurrentFuelPrices().then((rows) => { if (!cancelled) setTypePrices(rows || {}) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
   const canViewTrips = Boolean(access?.can('trips.view'))
 
   useEffect(() => {
@@ -136,10 +146,6 @@ export default function Fuel({ onBack, vehicle, access }) {
         setTrips(tripRows)
         const latestPrice = sorted.find((row) => Number(row.unit_price) > 0)?.unit_price
         if (latestPrice) setFuelPrice(String(latestPrice))
-        setForm((current) => ({
-          ...current,
-          unit_price: latestPrice ? String(latestPrice) : current.unit_price,
-        }))
         setLoading(false)
       })
       .catch((err) => {
@@ -216,6 +222,30 @@ export default function Fuel({ onBack, vehicle, access }) {
     })
   }
 
+  // Pre-fill the price for the chosen fuel type, but only on a new log: edits keep the
+  // price the record was saved with.
+  function changeFuelType(event) {
+    const type = event.target.value
+    setForm((current) => {
+      const next = { ...current, fuel_type: type }
+      const known = !editingId && typePrices[type] ? Number(typePrices[type].price_per_litre) : null
+      if (known) {
+        next.unit_price = plain(known)
+        const litres = Number(next.quantity_liters)
+        if (litres > 0) next.total_cost = plain(litres * known)
+      }
+      return next
+    })
+  }
+
+  useEffect(() => {
+    // New log, no price typed yet: offer the stored price for this fuel type.
+    const known = typePrices[form.fuel_type]
+    if (editingId || !known) return
+    setForm((current) => (current.unit_price === '' && current.fuel_type === form.fuel_type
+      ? { ...current, unit_price: plain(Number(known.price_per_litre)) } : current))
+  }, [typePrices, form.fuel_type, editingId, isFormOpen])
+
   function startEditFuel(entry) {
     setEditingId(entry.id)
     setForm({
@@ -280,7 +310,18 @@ export default function Fuel({ onBack, vehicle, access }) {
     setSaving(true)
     try {
       if (editingId) await updateFuelRecord(editingId, payload)
-      else await createFuelRecord(payload)
+      else {
+        await createFuelRecord(payload)
+        // A new price becomes the going price for this fuel type from now on; the history
+        // keeps the old one and earlier logs keep their own price.
+        const price = Number(form.unit_price)
+        const known = Number(typePrices[form.fuel_type]?.price_per_litre)
+        if (price > 0 && price !== known) {
+          saveFuelPrice({ fuel_type: form.fuel_type, price_per_litre: price })
+            .then((row) => setTypePrices((current) => ({ ...current, [form.fuel_type]: row })))
+            .catch(() => {})
+        }
+      }
       const [fuelRows, fuelSummary] = await Promise.all([
         listFuelRecords({ vehicle: vehicleId }),
         fetchFuelSummary({ vehicle: vehicleId }),
@@ -356,7 +397,7 @@ export default function Fuel({ onBack, vehicle, access }) {
               <small>Calculated from litres × price. Change it if the receipt differs.</small>
             </label>
             <label>Fuel type
-              <select name="fuel_type" value={form.fuel_type} onChange={updateForm}>
+              <select name="fuel_type" value={form.fuel_type} onChange={changeFuelType}>
                 {['petrol', 'diesel', 'electric', 'hybrid', 'lpg'].map((type) => (
                   <option key={type} value={type}>{type.toUpperCase()}</option>
                 ))}

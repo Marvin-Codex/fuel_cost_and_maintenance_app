@@ -352,6 +352,14 @@ class ApiService {
     return _list('/api/v1/fuel/', q);
   }
 
+  /// Records a new price per litre for a fuel type (the server keeps the history).
+  Future<void> setFuelPrice(String fuelType, double price) async {
+    try {
+      await _create('/api/v1/fuel-prices/',
+          {'fuel_type': fuelType, 'price_per_litre': price});
+    } catch (_) {}
+  }
+
   Future<Map<String, dynamic>?> createFuel(Map<String, dynamic> body) async {
     return _create('/api/v1/fuel/', body);
   }

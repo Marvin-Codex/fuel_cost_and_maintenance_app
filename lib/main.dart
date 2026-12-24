@@ -18,6 +18,7 @@ import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
 import 'screens/telemetry_page.dart';
 import 'screens/trips_page.dart';
+import 'services/fuel_price_book.dart';
 import 'services/access.dart';
 import 'services/api_service.dart';
 import 'services/local_fuel_store.dart';
@@ -96,6 +97,18 @@ class _DashboardPageState extends State<DashboardPage> {
   int _selectedIndex = 0;
   bool _moreSheetOpen = false;
   double _fuelPricePerLitre = 1.50;
+  FuelPriceBook _priceBook = FuelPriceBook();
+
+  /// Going price per litre for a vehicle's own fuel type (petrol and diesel differ).
+  double _priceFor(Vehicle vehicle) =>
+      _priceBook.current(vehicle.fuelType) ?? _fuelPricePerLitre;
+
+  Future<void> _rememberFuelPrice(String fuelType, double price) async {
+    if (!_priceBook.set(fuelType, price)) return;
+    await _vehicleStore.putSetting(
+        FuelPriceBook.storageKey, _priceBook.toJsonString());
+    if (_hasSession) unawaited(_api.setFuelPrice(fuelType, price));
+  }
   String _currency = 'UGX';
   String _units = 'metric';
   String _language = 'en';
@@ -289,6 +302,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _loadStores() async {
     await _vehicleStore.load();
+    _priceBook = FuelPriceBook.fromJsonString(
+        await _vehicleStore.setting(FuelPriceBook.storageKey));
     await _fuelStore.load();
     await _tripStore.load();
     await _maintenanceStore.load();
@@ -783,9 +798,21 @@ class _DashboardPageState extends State<DashboardPage> {
   Future<void> _showSettingsDialog() async {
     final alerts = Map<String, dynamic>.from(_alertSettings);
     final thresholds = Map<String, dynamic>.from(_thresholds);
-    final controller = TextEditingController(
-      text: _fuelPricePerLitre.toStringAsFixed(2),
-    );
+    // One price per fuel type the person's vehicles use (petrol and diesel differ).
+    final fuelTypes = {
+      for (final v in _vehicleStore.vehicles.where((v) => v.isActive))
+        v.fuelType.trim().toLowerCase(),
+      ..._priceBook.knownTypes,
+    }.toList()
+      ..sort();
+    if (fuelTypes.isEmpty) fuelTypes.add('petrol');
+    final priceControllers = {
+      for (final t in fuelTypes)
+        t: TextEditingController(
+            text: _priceBook.current(t) == null
+                ? ''
+                : _plain(_priceBook.current(t)!)),
+    };
     final lowFuelController = TextEditingController(
       text: '${thresholds['low_fuel_percent'] ?? 20}',
     );
@@ -808,7 +835,7 @@ class _DashboardPageState extends State<DashboardPage> {
       context: context,
       builder: (context) => _OwnsControllers(
         controllers: [
-          controller,
+          ...priceControllers.values,
           lowFuelController,
           temperatureController,
           overspeedController,
@@ -916,17 +943,28 @@ class _DashboardPageState extends State<DashboardPage> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: controller,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: 'Default fuel price per litre',
-                        prefixText: '$selectedCurrency ',
-                        prefixIcon:
-                            const Icon(Icons.local_gas_station_outlined),
-                      ),
+                    Text('Fuel price per litre',
+                        style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Changing a price only affects new logs. Earlier logs keep the price they were saved with.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    for (final type in fuelTypes) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: priceControllers[type],
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
+                          labelText:
+                              '${type[0].toUpperCase()}${type.substring(1)} price',
+                          prefixText: '$selectedCurrency ',
+                          prefixIcon:
+                              const Icon(Icons.local_gas_station_outlined),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -991,14 +1029,24 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               FilledButton(
                 onPressed: () {
-                  final price = double.tryParse(controller.text.trim());
+                  final newPrices = <String, double>{};
+                  var pricesValid = true;
+                  priceControllers.forEach((type, c) {
+                    final text = c.text.trim();
+                    if (text.isEmpty) return;
+                    final value = double.tryParse(text);
+                    if (value == null || value <= 0) {
+                      pricesValid = false;
+                    } else {
+                      newPrices[type] = value;
+                    }
+                  });
                   final lowFuel = int.tryParse(lowFuelController.text.trim());
                   final temperature =
                       int.tryParse(temperatureController.text.trim());
                   final overspeed =
                       int.tryParse(overspeedController.text.trim());
-                  if (price == null ||
-                      price <= 0 ||
+                  if (!pricesValid ||
                       lowFuel == null ||
                       temperature == null ||
                       overspeed == null) {
@@ -1024,8 +1072,12 @@ class _DashboardPageState extends State<DashboardPage> {
                   unawaited(_api.cachePreferences(patch));
                   unawaited(_vehicleStore.setAskForOdometer(askOdometer));
                   widget.onThemeModeChanged(selectedThemeMode);
+                  newPrices.forEach(
+                      (type, value) => unawaited(_rememberFuelPrice(type, value)));
                   setState(() {
-                    _fuelPricePerLitre = price;
+                    if (newPrices.isNotEmpty) {
+                      _fuelPricePerLitre = newPrices.values.first;
+                    }
                     _currency = selectedCurrency;
                     _units = selectedUnits;
                     _language = selectedLanguage;
@@ -1594,10 +1646,16 @@ class _DashboardPageState extends State<DashboardPage> {
             : vehicles.first.id);
     final litres = TextEditingController(
         text: editing == null ? '' : _plain(editing.litres));
+    double priceForSelected() {
+      final v = vehicles.firstWhere((v) => v.id == selectedVehicleId,
+          orElse: () => vehicles.first);
+      return _priceFor(v);
+    }
+
     final price = TextEditingController(
         text: editing != null
             ? _plain(editing.costPerLitre)
-            : _plain(_fuelPricePerLitre));
+            : _plain(priceForSelected()));
     final cost =
         TextEditingController(text: editing == null ? '' : _plain(editing.cost));
     final odometer = TextEditingController(
@@ -1654,8 +1712,15 @@ class _DashboardPageState extends State<DashboardPage> {
                                 child: Text(vehicle.label),
                               ))
                           .toList(),
-                      onChanged: (id) =>
-                          setDialogState(() => selectedVehicleId = id),
+                      onChanged: (id) => setDialogState(() {
+                        selectedVehicleId = id;
+                        // A new log follows the chosen vehicle's fuel price; an edit
+                        // keeps the price it was saved with.
+                        if (editing == null) {
+                          price.text = _plain(priceForSelected());
+                          recalcTotal();
+                        }
+                      }),
                       decoration: const InputDecoration(
                         labelText: 'Vehicle',
                         prefixIcon: Icon(Icons.directions_car_outlined),
@@ -1686,7 +1751,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       decoration: InputDecoration(
                         labelText: 'Price per litre',
                         prefixText: '$_currency ',
-                        helperText: 'Starts from the price set in Settings',
+                        helperText: 'Starts from this fuel\'s price in Settings',
                         prefixIcon: const Icon(Icons.price_change_outlined),
                         errorText: priceError,
                       ),
@@ -1785,6 +1850,16 @@ class _DashboardPageState extends State<DashboardPage> {
                               cost: costValue!,
                               odometer: odometerValue,
                             );
+                            // The price used becomes this fuel's going price from now on;
+                            // earlier logs keep their own.
+                            final usedPrice = double.tryParse(price.text.trim());
+                            final chosen = vehicles.firstWhere(
+                                (v) => v.id == selectedVehicleId,
+                                orElse: () => vehicles.first);
+                            if (usedPrice != null && usedPrice > 0) {
+                              unawaited(
+                                  _rememberFuelPrice(chosen.fuelType, usedPrice));
+                            }
                           } else {
                             await _fuelStore.updateRecord(editing.copyWith(
                               vehicleId: selectedVehicleId,
@@ -1869,7 +1944,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       _VehiclesContent(
         vehicles: _vehicleStore.vehicles,
-        fuelPricePerLitre: _fuelPricePerLitre,
+        priceFor: _priceFor,
         currency: _currency,
         onAdd: _access.canAddVehicle ? _showAddVehicleDialog : null,
         onEdit: _access.can(Permission.edit)
@@ -3137,7 +3212,7 @@ class _FuelContentState extends State<_FuelContent> {
 class _VehiclesContent extends StatelessWidget {
   const _VehiclesContent({
     required this.vehicles,
-    required this.fuelPricePerLitre,
+    required this.priceFor,
     required this.currency,
     this.onAdd,
     this.onEdit,
@@ -3147,7 +3222,7 @@ class _VehiclesContent extends StatelessWidget {
     this.onRefresh,
   });
   final List<Vehicle> vehicles;
-  final double fuelPricePerLitre;
+  final double Function(Vehicle) priceFor;
   final String currency;
   final VoidCallback? onAdd;
   final ValueChanged<Vehicle>? onEdit;
@@ -3214,7 +3289,7 @@ class _VehiclesContent extends StatelessWidget {
                           '${vehicle.odometerKm == null ? '' : 'Odometer: ${vehicle.odometerKm} km${vehicle.odometerIsEstimated ? ' (estimated)' : ''}\n'}'
                           '${vehicle.specificationSummary}\n'
                           'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
-                          '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
+                          '• Full tank: $currency ${vehicle.fullTankCost(priceFor(vehicle)).toStringAsFixed(2)}',
                         ),
                         isThreeLine: true,
                         trailing: onEdit == null && onDeactivate == null

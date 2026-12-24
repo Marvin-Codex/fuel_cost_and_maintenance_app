@@ -82,3 +82,34 @@ class FuelRecord(models.Model):
 
     def __str__(self):
         return f'{self.vehicle} fuel on {self.date}'
+
+
+class FuelPrice(models.Model):
+    """A person's own price per litre for one fuel type, effective from a moment on.
+
+    Rows are never rewritten: a new price is a new row, so history is kept and old
+    fuel records (which store their own unit price) are never touched.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='fuel_prices'
+    )
+    fuel_type = models.CharField(max_length=10, choices=Vehicle.FUEL_TYPES)
+    price_per_litre = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))]
+    )
+    effective_from = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-effective_from', '-created_at']
+        indexes = [models.Index(fields=['owner', 'fuel_type', '-effective_from'],
+                                name='myfuelprice_lookup_idx')]
+
+    @classmethod
+    def price_at(cls, owner, fuel_type, moment=None):
+        moment = moment or timezone.now()
+        row = cls.objects.filter(
+            owner=owner, fuel_type=fuel_type, effective_from__lte=moment
+        ).first()
+        return row.price_per_litre if row else None

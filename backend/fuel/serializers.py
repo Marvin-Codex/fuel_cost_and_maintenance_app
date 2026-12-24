@@ -7,7 +7,7 @@ from vehicles.models import Vehicle
 from vehicles.resource_api import VehicleScopedSerializerMixin
 from vehicles.scoping import vehicles_for
 
-from .models import FuelRecord
+from .models import FuelPrice, FuelRecord
 
 
 class FuelRecordSerializer(VehicleScopedSerializerMixin, serializers.ModelSerializer):
@@ -40,6 +40,8 @@ class FuelRecordSerializer(VehicleScopedSerializerMixin, serializers.ModelSerial
         """Accept a unit price, a total, or both; keep the total the person typed."""
         quantity = attrs.get('quantity_liters', getattr(self.instance, 'quantity_liters', None))
         total = attrs.pop('total_cost', None)
+        if self.instance is None and 'fuel_type' not in attrs and attrs.get('vehicle'):
+            attrs['fuel_type'] = attrs['vehicle'].fuel_type  # the vehicle's own fuel
         if total is not None:
             if 'unit_price' not in attrs:
                 if not quantity:
@@ -49,6 +51,16 @@ class FuelRecordSerializer(VehicleScopedSerializerMixin, serializers.ModelSerial
                 )
             attrs['_explicit_total'] = total
         elif self.instance is None and 'unit_price' not in attrs:
+            # Fall back to the price the person had set for this fuel type at that time.
+            vehicle = attrs.get('vehicle')
+            request = self.context.get('request')
+            fuel_type = attrs.get('fuel_type') or getattr(vehicle, 'fuel_type', None)
+            known = FuelPrice.price_at(
+                request.user, fuel_type, attrs.get('purchased_at')
+            ) if request and fuel_type else None
+            if known is not None:
+                attrs['unit_price'] = known
+                return attrs
             raise serializers.ValidationError({
                 'unit_price': 'Enter the unit price or the total cost.'
             })
