@@ -3,6 +3,8 @@ import {
   completeMaintenanceReminder,
   createMaintenanceRecord,
   createMaintenanceReminder,
+  deleteMaintenanceRecord,
+  updateMaintenanceRecord,
   deleteMaintenanceReminder,
   dismissMaintenanceReminder,
   fetchMaintenanceSummary,
@@ -104,6 +106,7 @@ export default function Services({ onBack, vehicle, access }) {
 
   const canAdd = Boolean(access?.can('maintenance.add'))
   const canEdit = Boolean(access?.can('maintenance.edit'))
+  const [editingId, setEditingId] = useState(null)
   const canDelete = Boolean(access?.can('maintenance.delete'))
 
   useEffect(() => {
@@ -259,6 +262,34 @@ export default function Services({ onBack, vehicle, access }) {
     setSummary(maintSummary)
   }
 
+  function startEdit(record) {
+    setEditingId(record.id)
+    setForm({
+      service_type: record.service_type || 'Other',
+      service_date: String(record.service_date || todayIso()).slice(0, 10),
+      odometer_km: record.odometer_km == null ? '' : String(record.odometer_km),
+      cost: record.cost == null ? '' : String(Number(record.cost)),
+      parts: Array.isArray(record.parts_replaced) ? record.parts_replaced.join(', ') : '',
+      notes: record.notes || '',
+    })
+    setSavedMessage('')
+    setFormError(null)
+    setIsFormOpen(true)
+  }
+
+  async function removeService(record) {
+    if (!window.confirm(`Delete the ${record.service_type || 'service'} record? This cannot be undone.`)) return
+    setFormError(null)
+    try {
+      await deleteMaintenanceRecord(record.id)
+      setHistory((current) => current.filter((item) => item.id !== record.id))
+      setSavedMessage(`${record.service_type || 'Service'} record deleted.`)
+      reload().catch(() => {})
+    } catch (err) {
+      setFormError(err.message)
+    }
+  }
+
   async function saveService(event) {
     event.preventDefault()
     setFormError(null)
@@ -278,12 +309,20 @@ export default function Services({ onBack, vehicle, access }) {
     if (form.notes.trim()) payload.notes = form.notes.trim()
     setSaving(true)
     try {
-      const created = await createMaintenanceRecord(payload)
+      const wasEditing = editingId
+      const saved = wasEditing
+        ? await updateMaintenanceRecord(wasEditing, payload)
+        : await createMaintenanceRecord(payload)
       // Show it straight away; the lists are refreshed in the background (a service can also
       // complete or roll forward a reminder, so those are re-read too).
-      setHistory((current) => [created, ...current.filter((item) => item.id !== created.id)])
-      setSavedMessage(`${form.service_type} on ${formatDate(form.service_date)} recorded.`)
+      setHistory((current) => (wasEditing
+        ? current.map((item) => (item.id === saved.id ? saved : item))
+        : [saved, ...current.filter((item) => item.id !== saved.id)]))
+      setSavedMessage(wasEditing
+        ? `${form.service_type} updated.`
+        : `${form.service_type} on ${formatDate(form.service_date)} recorded.`)
       setForm((current) => ({ ...current, cost: '', parts: '', notes: '' }))
+      setEditingId(null)
       setIsFormOpen(false)
       reload().catch(() => { /* the optimistic row stays; a refresh will correct it */ })
     } catch (err) {
@@ -508,15 +547,21 @@ export default function Services({ onBack, vehicle, access }) {
                   {record.notes && <small>{record.notes}</small>}
                 </div>
                 <strong className="history-cost">{formatCost(record.cost)}</strong>
+                {(canEdit || canDelete) && (
+                  <span className="history-actions">
+                    {canEdit && <button type="button" className="services-complete-button" onClick={() => startEdit(record)}>EDIT</button>}
+                    {canDelete && <button type="button" className="services-complete-button" onClick={() => removeService(record)}>DELETE</button>}
+                  </span>
+                )}
               </article>
             ))}
           </div>
         ) : (
           <p className="services-empty">No service records yet. Your completed services will appear here.</p>
         )}
-        {canAdd && (
+        {(canAdd || (editingId && canEdit)) && (
           <>
-            <button className="add-service-button" type="button" onClick={() => { setIsFormOpen((open) => !open); setSavedMessage(''); setFormError(null) }}>
+            <button className="add-service-button" type="button" onClick={() => { setIsFormOpen((open) => !open); setEditingId(null); setSavedMessage(''); setFormError(null) }}>
               <span aria-hidden="true">{isFormOpen ? '−' : '+'}</span> {isFormOpen ? 'CANCEL' : 'ADD SERVICE'}
             </button>
             {isFormOpen && (
@@ -531,6 +576,7 @@ export default function Services({ onBack, vehicle, access }) {
                       <option>Battery Service</option>
                       <option>Tyre Service</option>
                       <option>Other</option>
+                      {!['Oil Change', 'Brake Inspection', 'Air Filter Replacement', 'Battery Service', 'Tyre Service', 'Other'].includes(form.service_type) && <option>{form.service_type}</option>}
                     </select>
                   </label>
                   <label>
@@ -554,7 +600,7 @@ export default function Services({ onBack, vehicle, access }) {
                     <textarea name="notes" rows="3" placeholder="Add any notes about this service" value={form.notes} onChange={updateForm} />
                   </label>
                 </div>
-                <button className="save-service-button" type="submit" disabled={saving}>{saving ? 'SAVING… (can take a few seconds)' : 'SAVE SERVICE'}</button>
+                <button className="save-service-button" type="submit" disabled={saving}>{saving ? 'SAVING… (can take a few seconds)' : (editingId ? 'SAVE CHANGES' : 'SAVE SERVICE')}</button>
                 {saving && <p className="services-empty" role="status">Saving your service. Please keep this page open.</p>}
               </form>
             )}

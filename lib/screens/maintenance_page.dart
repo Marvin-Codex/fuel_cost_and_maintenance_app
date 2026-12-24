@@ -353,19 +353,62 @@ class _MaintenancePageState extends State<MaintenancePage> {
     }
   }
 
-  Future<void> _add() async {
-    if (!widget.access.canLogMaintenance) return;
-    final serviceTypeController = TextEditingController();
-    final odometerController = TextEditingController();
-    final costController = TextEditingController();
-    final notesController = TextEditingController();
-    String? vehicleId =
-        widget.vehicles.any((vehicle) => vehicle.id == widget.vehicleId)
+  Future<void> _add() => _openForm();
+
+  Future<void> _delete(MaintenanceRecord record) async {
+    if (!widget.access.can(Permission.maintenanceDelete)) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete service record?'),
+        content: Text('${record.serviceType} will be removed. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await widget.store.deleteRecord(record.id);
+    widget.onChanged();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Service record deleted.')));
+    final sync = widget.onSync;
+    if (sync != null) {
+      unawaited(sync().then((_) => _loadReminders(), onError: (_) {}));
+    }
+  }
+
+  /// Log a new service, or edit [editing].
+  Future<void> _openForm({MaintenanceRecord? editing}) async {
+    if (editing == null && !widget.access.canLogMaintenance) return;
+    if (editing != null && !widget.access.can(Permission.maintenanceEdit)) return;
+    final serviceTypeController =
+        TextEditingController(text: editing?.serviceType ?? '');
+    final odometerController = TextEditingController(
+        text: editing != null && editing.odometerKm > 0
+            ? editing.odometerKm.toString()
+            : '');
+    final costController = TextEditingController(
+        text: editing == null
+            ? ''
+            : (editing.cost == editing.cost.roundToDouble()
+                ? editing.cost.toStringAsFixed(0)
+                : editing.cost.toStringAsFixed(2)));
+    final notesController = TextEditingController(text: editing?.notes ?? '');
+    String? vehicleId = editing != null
+        ? editing.vehicleId
+        : widget.vehicles.any((vehicle) => vehicle.id == widget.vehicleId)
             ? widget.vehicleId
             : widget.vehicles.isNotEmpty
                 ? widget.vehicles.first.id
                 : null;
-    DateTime serviceDate = DateTime.now();
+    DateTime serviceDate = editing?.serviceDate ?? DateTime.now();
 
     String? serviceTypeError;
     String? odometerError;
@@ -383,7 +426,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
         ],
         child: StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Log service'),
+          title: Text(editing == null ? 'Log service' : 'Edit service'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -517,9 +560,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
                     setDialogState(
                         () => costError = 'Enter a valid cost amount.');
                     hasError = true;
-                  } else if (parsed > 100000) {
-                    setDialogState(
-                        () => costError = 'Cost seems too high (max 100,000).');
+                  } else if (!parsed.isFinite || parsed > 99999999999) {
+                    setDialogState(() => costError = 'Cost is too large.');
                     hasError = true;
                   } else {
                     cost = parsed;
@@ -529,18 +571,25 @@ class _MaintenancePageState extends State<MaintenancePage> {
                 if (hasError) return;
 
                 final record = MaintenanceRecord(
-                  id: 'maintenance-${DateTime.now().millisecondsSinceEpoch}',
+                  id: editing?.id ?? LocalMaintenanceStore.newId(),
                   vehicleId: vehicleId ?? '',
                   serviceType: serviceType,
                   serviceDate: serviceDate,
                   odometerKm: odo,
                   cost: cost,
+                  partsReplaced: editing?.partsReplaced ?? const [],
+                  technician: editing?.technician ?? '',
+                  serviceCenter: editing?.serviceCenter ?? '',
                   notes: notes.length > 500 ? notes.substring(0, 500) : notes,
                 );
                 setDialogState(() => saving = true);
                 try {
                   // Wait for the local save so the list is up to date when the dialog closes.
-                  await widget.store.addRecord(record);
+                  if (editing == null) {
+                    await widget.store.addRecord(record);
+                  } else {
+                    await widget.store.updateRecord(record);
+                  }
                 } catch (_) {
                   setDialogState(() => saving = false);
                   return;
@@ -549,8 +598,10 @@ class _MaintenancePageState extends State<MaintenancePage> {
                 if (context.mounted) Navigator.pop(context);
                 if (!mounted) return;
                 ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Service saved. Reminders update once it syncs.'),
+                  SnackBar(
+                    content: Text(editing == null
+                        ? 'Service saved. Reminders update once it syncs.'
+                        : 'Service updated.'),
                   ),
                 );
                 // A service can complete or roll forward a reminder on the server.
@@ -590,10 +641,19 @@ class _MaintenancePageState extends State<MaintenancePage> {
 
     final scheme = Theme.of(context).colorScheme;
 
-    return PullToRefresh(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: widget.access.canLogMaintenance
+          ? FloatingActionButton.extended(
+              onPressed: _add,
+              icon: const Icon(Icons.add),
+              label: const Text('Service'),
+            )
+          : null,
+      body: PullToRefresh(
       onRefresh: _refresh,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 88),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Header with title and description
@@ -640,10 +700,6 @@ class _MaintenancePageState extends State<MaintenancePage> {
                           title: 'No open reminders',
                           message:
                               'All scheduled service intervals are on track.',
-                          action: widget.access.canLogMaintenance ? _add : null,
-                          actionLabel: widget.access.canLogMaintenance
-                              ? 'Log service'
-                              : null,
                         )
                       : ListView.separated(
                           shrinkWrap: true,
@@ -727,14 +783,6 @@ class _MaintenancePageState extends State<MaintenancePage> {
                           },
                         ),
 
-          const SizedBox(height: 8),
-          if (widget.access.canLogMaintenance)
-            FilledButton.icon(
-              onPressed: _add,
-              icon: const Icon(Icons.build_outlined),
-              label: const Text('Log service'),
-            ),
-
           const SectionHeader('Service history'),
           Row(
             children: [
@@ -806,6 +854,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                 ),
         ],
       ),
+      ),
     );
   }
 
@@ -816,6 +865,8 @@ class _MaintenancePageState extends State<MaintenancePage> {
 
   Widget _buildRecordCard(BuildContext context, MaintenanceRecord record) {
     final scheme = Theme.of(context).colorScheme;
+    final canEdit = widget.access.can(Permission.maintenanceEdit);
+    final canDelete = widget.access.can(Permission.maintenanceDelete);
     return AppCard(
       padding: EdgeInsets.zero,
       child: ListTile(
@@ -835,6 +886,21 @@ class _MaintenancePageState extends State<MaintenancePage> {
           '${record.notes.isNotEmpty ? '\n${record.notes}' : ''}',
         ),
         isThreeLine: record.notes.isNotEmpty,
+        trailing: (canEdit || canDelete)
+            ? PopupMenuButton<String>(
+                tooltip: 'Edit or delete',
+                onSelected: (value) {
+                  if (value == 'edit') _openForm(editing: record);
+                  if (value == 'delete') _delete(record);
+                },
+                itemBuilder: (context) => [
+                  if (canEdit)
+                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  if (canDelete)
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              )
+            : null,
       ),
     );
   }

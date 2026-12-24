@@ -12,8 +12,27 @@ class FuelRecord {
   final String vehicleId;
   final double litres;
   final double cost;
+  /// Dashboard reading in km; 0 means it was not recorded (the reading is optional).
   final double odometer;
   final DateTime? filledAt;
+
+  bool get hasOdometer => odometer > 0;
+
+  FuelRecord copyWith({
+    String? vehicleId,
+    double? litres,
+    double? cost,
+    double? odometer,
+    DateTime? filledAt,
+  }) =>
+      FuelRecord(
+        id: id,
+        vehicleId: vehicleId ?? this.vehicleId,
+        litres: litres ?? this.litres,
+        cost: cost ?? this.cost,
+        odometer: odometer ?? this.odometer,
+        filledAt: filledAt ?? this.filledAt,
+      );
 
   double get costPerLitre => litres > 0 ? cost / litres : 0;
 

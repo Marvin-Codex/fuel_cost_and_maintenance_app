@@ -80,7 +80,7 @@ class MaintenanceAPITests(APITestCase):
         )
 
         self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
-        self.assertEqual(retry.status_code, status.HTTP_201_CREATED, retry.data)
+        self.assertEqual(retry.status_code, status.HTTP_200_OK, retry.data)
         self.assertEqual(retry.data['id'], first.data['id'])
         self.assertEqual(
             MaintenanceReminder.objects.filter(

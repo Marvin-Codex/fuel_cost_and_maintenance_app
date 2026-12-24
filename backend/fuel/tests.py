@@ -42,7 +42,6 @@ class FuelRecordAPITests(APITestCase):
                 'odometer_km': 10100,
                 'quantity_liters': '20.500',
                 'unit_price': '5200.00',
-                'total_cost': '1.00',
                 'fuel_type': 'petrol',
                 'is_full_tank': True,
             },
@@ -367,3 +366,77 @@ class FuelRecordAPITests(APITestCase):
             'unexpected_efficiency_drop',
             [alert['code'] for alert in efficiency.data['alerts']],
         )
+
+
+class FuelOptionalOdometerAndTotalTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username='fuel-total', password='test-pass-123')
+        self.vehicle = make_vehicle(self.owner, name='Hilux', license_plate='FT1', odometer_km=1000)
+        self.client.force_authenticate(user=self.owner)
+        self.url = reverse('fuel:fuel-record-list')
+
+    def _post(self, **extra):
+        body = {
+            'vehicle': str(self.vehicle.id),
+            'date': date.today().isoformat(),
+            'quantity_liters': '40.000',
+            'fuel_type': 'petrol',
+            **extra,
+        }
+        return self.client.post(self.url, body, format='json')
+
+    def test_odometer_is_optional(self):
+        response = self._post(unit_price='5000.00')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertIsNone(response.data['odometer_km'])
+        self.vehicle.refresh_from_db()
+        self.assertEqual(self.vehicle.odometer_km, 1000)
+
+    def test_total_only_derives_the_unit_price(self):
+        response = self._post(total_cost='200000.00')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['total_cost'], '200000.00')
+        self.assertEqual(response.data['unit_price'], '5000.00')
+
+    def test_typed_total_is_kept_even_when_it_differs_from_litres_times_price(self):
+        response = self._post(unit_price='5000.00', total_cost='199500.00')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['total_cost'], '199500.00')
+
+    def test_large_totals_are_accepted(self):
+        response = self._post(unit_price='5000.00', total_cost='25000000.00')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['total_cost'], '25000000.00')
+
+    def test_price_or_total_is_required(self):
+        self.assertEqual(self._post().status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_editing_litres_recomputes_the_total(self):
+        created = self._post(unit_price='5000.00').data
+        url = reverse('fuel:fuel-record-detail', args=[created['id']])
+        response = self.client.patch(url, {'quantity_liters': '10.000'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['total_cost'], '50000.00')
+
+    def test_edit_and_delete(self):
+        created = self._post(unit_price='5000.00').data
+        url = reverse('fuel:fuel-record-detail', args=[created['id']])
+        response = self.client.patch(url, {'total_cost': '190000.00'}, format='json')
+        self.assertEqual(response.data['total_cost'], '190000.00')
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(FuelRecord.objects.count(), 0)
+
+    def test_repeating_a_create_with_the_same_client_id_returns_the_same_record(self):
+        client_id = '5a6c1a2e-3f0b-4f77-9d2a-0f3b6c1d9e01'
+        first = self._post(unit_price='5000.00', client_id=client_id)
+        again = self._post(unit_price='5000.00', client_id=client_id)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(first.data['id'], again.data['id'])
+        self.assertEqual(FuelRecord.objects.count(), 1)
+
+    def test_records_without_odometer_are_skipped_by_efficiency_maths(self):
+        self._post(unit_price='5000.00', odometer_km=1000, is_full_tank=True)
+        self._post(unit_price='5000.00', is_full_tank=True)
+        response = self.client.get(reverse('fuel:fuel-record-list'))
+        self.assertEqual(response.status_code, 200)

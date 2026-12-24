@@ -70,7 +70,7 @@
 .component-status.warning i { background: var(--amber); }
 .service-history-heading { margin-bottom: 5px; }
 .service-history-list { display: grid; }
-.service-history-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 11px 0; border-bottom: 1px solid #27344d; }
+.service-history-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 11px 0; border-bottom: 1px solid #27344d; }
 .service-history-row:last-child { border-bottom: 0; }
 .history-date { color: #aebbd0; font-size: 8px; line-height: 1.4; }
 .history-service { display: grid; gap: 4px; min-width: 0; }
@@ -123,3 +123,6 @@
 @media (min-width: 1400px) {
   .service-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.history-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 640px) { .service-history-row { grid-template-columns: 48px minmax(0, 1fr) auto; } .history-actions { grid-column: 2 / -1; justify-content: flex-start; } }

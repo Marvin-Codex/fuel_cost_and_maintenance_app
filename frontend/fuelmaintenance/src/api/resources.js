@@ -148,6 +148,14 @@ export function createFuelRecord(payload, options = {}) {
   return request('/api/v1/fuel-records/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to log the fill-up.' })
 }
 
+export function updateFuelRecord(id, payload, options = {}) {
+  return request(`/api/v1/fuel-records/${id}/`, { ...options, method: 'PATCH', body: payload, errorMessage: 'Unable to update the fill-up.' })
+}
+
+export function deleteFuelRecord(id, options = {}) {
+  return request(`/api/v1/fuel-records/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to delete the fill-up.' })
+}
+
 /* Trips */
 
 export function listTrips(params = {}, options = {}) {
@@ -168,6 +176,14 @@ export function listMaintenanceRecords(params = {}, options = {}) {
 
 export function createMaintenanceRecord(payload, options = {}) {
   return request('/api/v1/maintenance-records/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to log the service.' })
+}
+
+export function updateMaintenanceRecord(id, payload, options = {}) {
+  return request(`/api/v1/maintenance-records/${id}/`, { ...options, method: 'PATCH', body: payload, errorMessage: 'Unable to update the service.' })
+}
+
+export function deleteMaintenanceRecord(id, options = {}) {
+  return request(`/api/v1/maintenance-records/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to delete the service.' })
 }
 
 export function listMaintenanceReminders(params = {}, options = {}) {

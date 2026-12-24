@@ -1569,7 +1569,16 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
-  void _showAddFuelDialog() {
+  static String _plain(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(2);
+
+  void _showAddFuelDialog() => _showFuelDialog();
+
+  /// Add (or, with [editing], change) a fuel purchase. Litres, price per litre and total are
+  /// linked: changing litres or price recalculates the total (previewed live); typing a total
+  /// works the price back out. The odometer reading is optional.
+  void _showFuelDialog({FuelRecord? editing}) {
     final vehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     if (vehicles.isEmpty) {
@@ -1578,152 +1587,251 @@ class _DashboardPageState extends State<DashboardPage> {
       );
       return;
     }
-    var selectedVehicleId =
-        vehicles.any((vehicle) => vehicle.id == _selectedVehicleId)
+    String? selectedVehicleId = editing != null
+        ? editing.vehicleId
+        : (vehicles.any((vehicle) => vehicle.id == _selectedVehicleId)
             ? _selectedVehicleId
-            : vehicles.first.id;
-    final litres = TextEditingController();
-    final cost = TextEditingController();
-    final odometer = TextEditingController();
+            : vehicles.first.id);
+    final litres = TextEditingController(
+        text: editing == null ? '' : _plain(editing.litres));
+    final price = TextEditingController(
+        text: editing != null
+            ? _plain(editing.costPerLitre)
+            : _plain(_fuelPricePerLitre));
+    final cost =
+        TextEditingController(text: editing == null ? '' : _plain(editing.cost));
+    final odometer = TextEditingController(
+        text: editing != null && editing.hasOdometer
+            ? editing.odometer.toStringAsFixed(0)
+            : '');
     String? litresError;
     String? costError;
+    String? priceError;
     String? odometerError;
+
+    void recalcTotal() {
+      final l = double.tryParse(litres.text.trim());
+      final p = double.tryParse(price.text.trim());
+      if (l != null && p != null && l > 0 && p >= 0) {
+        cost.text = _plain(l * p);
+      }
+    }
+
+    void recalcPrice() {
+      final l = double.tryParse(litres.text.trim());
+      final t = double.tryParse(cost.text.trim());
+      if (l != null && t != null && l > 0 && t >= 0) {
+        price.text = _plain(t / l);
+      }
+    }
+
     showDialog<void>(
       context: context,
       builder: (context) => _OwnsControllers(
-        controllers: [litres, cost, odometer],
+        controllers: [litres, price, cost, odometer],
         child: StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Log fuel purchase'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    value: selectedVehicleId,
-                    isExpanded: true,
-                    items: vehicles
-                        .map((vehicle) => DropdownMenuItem(
-                              value: vehicle.id,
-                              child: Text(vehicle.label),
-                            ))
-                        .toList(),
-                    onChanged: (id) =>
-                        setDialogState(() => selectedVehicleId = id),
-                    decoration: const InputDecoration(
-                      labelText: 'Vehicle',
-                      prefixIcon: Icon(Icons.directions_car_outlined),
+          builder: (context, setDialogState) {
+            final l = double.tryParse(litres.text.trim());
+            final t = double.tryParse(cost.text.trim());
+            final p = double.tryParse(price.text.trim());
+            final preview = (l != null && l > 0 && t != null)
+                ? '${l.toStringAsFixed(l == l.roundToDouble() ? 0 : 2)} L'
+                    ' × $_currency ${_plain(p ?? (t / l))}/L'
+                    ' = $_currency ${_plain(t)}'
+                : 'Enter the litres to see the total.';
+            return AlertDialog(
+              title: Text(editing == null ? 'Log fuel purchase' : 'Edit fuel purchase'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: selectedVehicleId,
+                      isExpanded: true,
+                      items: vehicles
+                          .map((vehicle) => DropdownMenuItem(
+                                value: vehicle.id,
+                                child: Text(vehicle.label),
+                              ))
+                          .toList(),
+                      onChanged: (id) =>
+                          setDialogState(() => selectedVehicleId = id),
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle',
+                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: litres,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Volume',
-                      suffixText: 'L',
-                      prefixIcon: const Icon(Icons.local_gas_station_outlined),
-                      errorText: litresError,
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: litres,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Volume',
+                        suffixText: 'L',
+                        prefixIcon: const Icon(Icons.local_gas_station_outlined),
+                        errorText: litresError,
+                      ),
+                      onChanged: (_) => setDialogState(() {
+                        litresError = null;
+                        costError = null;
+                        recalcTotal();
+                      }),
                     ),
-                    onChanged: (_) {
-                      setDialogState(() => litresError = null);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: cost,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Total cost',
-                      prefixText: '$_currency ',
-                      prefixIcon: const Icon(Icons.payments_outlined),
-                      errorText: costError,
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: price,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Price per litre',
+                        prefixText: '$_currency ',
+                        helperText: 'Starts from the price set in Settings',
+                        prefixIcon: const Icon(Icons.price_change_outlined),
+                        errorText: priceError,
+                      ),
+                      onChanged: (_) => setDialogState(() {
+                        priceError = null;
+                        costError = null;
+                        recalcTotal();
+                      }),
                     ),
-                    onChanged: (_) {
-                      setDialogState(() => costError = null);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: odometer,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Odometer reading',
-                      suffixText: 'km',
-                      prefixIcon: const Icon(Icons.speed_outlined),
-                      errorText: odometerError,
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: cost,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Total cost',
+                        prefixText: '$_currency ',
+                        helperText: 'Calculated for you. Change it if the receipt differs.',
+                        prefixIcon: const Icon(Icons.payments_outlined),
+                        errorText: costError,
+                      ),
+                      onChanged: (_) => setDialogState(() {
+                        costError = null;
+                        recalcPrice();
+                      }),
                     ),
-                    onChanged: (_) {
-                      setDialogState(() => odometerError = null);
-                    },
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(preview,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: odometer,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Odometer reading (optional)',
+                        suffixText: 'km',
+                        prefixIcon: const Icon(Icons.speed_outlined),
+                        errorText: odometerError,
+                      ),
+                      onChanged: (_) =>
+                          setDialogState(() => odometerError = null),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel')),
-              FilledButton(
-                onPressed: selectedVehicleId == null
-                    ? null
-                    : () async {
-                        // Sanitize and validate inputs
-                        final litresText = litres.text.trim();
-                        final costText = cost.text.trim();
-                        final odometerText = odometer.text.trim();
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel')),
+                FilledButton(
+                  onPressed: selectedVehicleId == null
+                      ? null
+                      : () async {
+                          final litresValue = double.tryParse(litres.text.trim());
+                          final costValue = double.tryParse(cost.text.trim());
+                          final odometerText = odometer.text.trim();
+                          final odometerValue = odometerText.isEmpty
+                              ? null
+                              : double.tryParse(odometerText);
 
-                        final litresValue = double.tryParse(litresText);
-                        final costValue = double.tryParse(costText);
-                        final odometerValue = double.tryParse(odometerText);
+                          var hasError = false;
+                          if (litresValue == null || litresValue <= 0) {
+                            litresError = 'Enter a valid volume greater than 0';
+                            hasError = true;
+                          } else if (litresValue > 5000) {
+                            litresError = 'Volume seems too high (max 5000 L)';
+                            hasError = true;
+                          }
+                          if (costValue == null || costValue < 0) {
+                            costError = 'Enter a valid cost (0 or greater)';
+                            hasError = true;
+                          } else if (!costValue.isFinite || costValue > 99999999999) {
+                            costError = 'Cost is too large';
+                            hasError = true;
+                          }
+                          if (odometerText.isNotEmpty &&
+                              (odometerValue == null || odometerValue < 0)) {
+                            odometerError = 'Enter a valid odometer reading';
+                            hasError = true;
+                          } else if (odometerValue != null && odometerValue > 9999999) {
+                            odometerError = 'Odometer reading seems too high';
+                            hasError = true;
+                          }
+                          if (hasError) {
+                            setDialogState(() {});
+                            return;
+                          }
 
-                        bool hasError = false;
-                        if (litresValue == null || litresValue <= 0) {
-                          litresError = 'Enter a valid volume greater than 0';
-                          hasError = true;
-                        } else if (litresValue > 1000) {
-                          litresError = 'Volume seems too high (max 1000 L)';
-                          hasError = true;
-                        }
-                        if (costValue == null || costValue < 0) {
-                          costError = 'Enter a valid cost (0 or greater)';
-                          hasError = true;
-                        } else if (costValue > 10000) {
-                          costError = 'Cost seems too high (max 10000)';
-                          hasError = true;
-                        }
-                        if (odometerValue == null || odometerValue < 0) {
-                          odometerError = 'Enter a valid odometer reading';
-                          hasError = true;
-                        } else if (odometerValue > 9999999) {
-                          odometerError = 'Odometer reading seems too high';
-                          hasError = true;
-                        }
-
-                        if (hasError) {
-                          setDialogState(() {});
-                          return;
-                        }
-
-                        await _fuelStore.addRecord(
-                          vehicleId: selectedVehicleId!,
-                          litres: litresValue!,
-                          cost: costValue!,
-                          odometer: odometerValue!,
-                        );
-                        if (!mounted || !context.mounted) return;
-                        setState(() {});
-                        Navigator.pop(context);
-                      },
-                child: const Text('Save'),
-              ),
-            ],
-          ),
+                          if (editing == null) {
+                            await _fuelStore.addRecord(
+                              vehicleId: selectedVehicleId!,
+                              litres: litresValue!,
+                              cost: costValue!,
+                              odometer: odometerValue,
+                            );
+                          } else {
+                            await _fuelStore.updateRecord(editing.copyWith(
+                              vehicleId: selectedVehicleId,
+                              litres: litresValue,
+                              cost: costValue,
+                              odometer: odometerValue ?? 0,
+                            ));
+                          }
+                          unawaited(_syncNow());
+                          if (!mounted || !context.mounted) return;
+                          setState(() {});
+                          Navigator.pop(context);
+                        },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteFuel(FuelRecord record) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete fuel purchase?'),
+        content: Text(
+            '${record.litres.toStringAsFixed(1)} L for $_currency ${_plain(record.cost)} will be removed. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _fuelStore.deleteRecord(record.id);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Fuel purchase deleted.')));
+    unawaited(_syncNow());
   }
 
   @override
@@ -1784,6 +1892,11 @@ class _DashboardPageState extends State<DashboardPage> {
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
         onAdd: _access.canLogFuel ? _showAddFuelDialog : null,
+        onEdit: _access.can(Permission.fuelEdit)
+            ? (record) => _showFuelDialog(editing: record)
+            : null,
+        onDelete:
+            _access.can(Permission.fuelDelete) ? _confirmDeleteFuel : null,
         onRefresh: _fuelStore.load,
       ),
       TripsPage(
@@ -2830,6 +2943,8 @@ class _FuelContent extends StatefulWidget {
     required this.selectedVehicleId,
     required this.currency,
     this.onAdd,
+    this.onEdit,
+    this.onDelete,
     this.onRefresh,
   });
   final List<FuelRecord> records;
@@ -2837,6 +2952,8 @@ class _FuelContent extends StatefulWidget {
   final String? selectedVehicleId;
   final String currency;
   final VoidCallback? onAdd;
+  final void Function(FuelRecord record)? onEdit;
+  final void Function(FuelRecord record)? onDelete;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -2976,10 +3093,27 @@ class _FuelContentState extends State<_FuelContent> {
                     subtitle: Text(
                       '${widget.vehicles.where((vehicle) => vehicle.id == record.vehicleId).firstOrNull?.name ?? 'Vehicle'} • '
                       '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'}\n'
-                      'Odometer: ${record.odometer.toStringAsFixed(0)} km • '
+                      '${record.hasOdometer ? 'Odometer: ${record.odometer.toStringAsFixed(0)} km • ' : ''}'
                       '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)}/L',
                     ),
                     isThreeLine: true,
+                    trailing: (widget.onEdit == null && widget.onDelete == null)
+                        ? null
+                        : PopupMenuButton<String>(
+                            tooltip: 'Edit or delete',
+                            onSelected: (value) {
+                              if (value == 'edit') widget.onEdit?.call(record);
+                              if (value == 'delete') widget.onDelete?.call(record);
+                            },
+                            itemBuilder: (context) => [
+                              if (widget.onEdit != null)
+                                const PopupMenuItem(
+                                    value: 'edit', child: Text('Edit')),
+                              if (widget.onDelete != null)
+                                const PopupMenuItem(
+                                    value: 'delete', child: Text('Delete')),
+                            ],
+                          ),
                   ),
                 );
               },

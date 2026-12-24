@@ -24,7 +24,8 @@ class FuelRecord(models.Model):
     )
     date = models.DateField()
     purchased_at = models.DateTimeField(null=True, blank=True)
-    odometer_km = models.PositiveIntegerField()
+    # Optional: a fill-up is useful without a dashboard reading.
+    odometer_km = models.PositiveIntegerField(null=True, blank=True)
     quantity_liters = models.DecimalField(
         max_digits=10, decimal_places=3,
         validators=[MinValueValidator(Decimal('0.001'))],
@@ -66,10 +67,17 @@ class FuelRecord(models.Model):
                     timezone.get_current_timezone(),
                 )
             self.date = timezone.localtime(self.purchased_at).date()
-        amount = Decimal(str(self.quantity_liters)) * Decimal(str(self.unit_price))
-        self.total_cost = amount.quantize(
-            Decimal('0.01'), rounding=ROUND_HALF_UP
-        )
+        explicit_total = getattr(self, '_explicit_total', None)
+        if explicit_total is not None:
+            # The person typed the total (e.g. the pump receipt): keep it exactly.
+            self.total_cost = Decimal(str(explicit_total)).quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )
+        else:
+            amount = Decimal(str(self.quantity_liters)) * Decimal(str(self.unit_price))
+            self.total_cost = amount.quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )
         super().save(*args, **kwargs)
 
     def __str__(self):

@@ -301,7 +301,10 @@ class FuelRecordViewSet(VehicleScopedViewSet):
         latest_purchase = scoped_records.order_by(
             '-date', '-purchased_at'
         ).first()
-        if latest_purchase and latest_purchase.odometer_km > vehicle.odometer_km:
+        if (
+            latest_purchase and latest_purchase.odometer_km is not None
+            and latest_purchase.odometer_km > vehicle.odometer_km
+        ):
             response['alerts'].append({
                 'code': 'refueling_odometer_inconsistent',
                 'severity': 'warning',
@@ -363,7 +366,7 @@ class FuelRecordViewSet(VehicleScopedViewSet):
         )
         full_tank_indices = [
             index for index, purchase in enumerate(purchases)
-            if purchase.is_full_tank
+            if purchase.is_full_tank and purchase.odometer_km is not None
         ]
         refill_efficiency = []
         for previous_index, current_index in zip(

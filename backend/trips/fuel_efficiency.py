@@ -9,7 +9,7 @@ TRIP_SAMPLE = 20
 def _refill_baseline(vehicle):
     from fuel.models import FuelRecord
     purchases = list(FuelRecord.objects.filter(vehicle=vehicle).order_by('date', 'purchased_at')[:200])
-    full = [i for i, p in enumerate(purchases) if p.is_full_tank]
+    full = [i for i, p in enumerate(purchases) if p.is_full_tank and p.odometer_km is not None]
     liters, km = Decimal('0'), 0
     for a, b in list(zip(full, full[1:]))[-REFILL_INTERVALS:]:
         distance = purchases[b].odometer_km - purchases[a].odometer_km

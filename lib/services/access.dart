@@ -17,6 +17,8 @@ class Permission {
   static const assign = Permission('vehicles.assign', 'Assign vehicles');
   static const fuelView = Permission('fuel.view', 'View fuel records');
   static const fuelAdd = Permission('fuel.add', 'Log fuel purchases');
+  static const fuelEdit = Permission('fuel.edit', 'Edit fuel records');
+  static const fuelDelete = Permission('fuel.delete', 'Delete fuel records');
   static const maintenanceView =
       Permission('maintenance.view', 'View service records');
   static const maintenanceAdd = Permission('maintenance.add', 'Log service');

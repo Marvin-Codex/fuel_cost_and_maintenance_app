@@ -12,6 +12,7 @@ import '../models/maintenance_record.dart' as model;
 import '../models/trip.dart' as model;
 import '../models/vehicle.dart' as model;
 import 'api_service.dart';
+import 'record_ids.dart';
 
 class SyncService {
   SyncService(this.api, this.db);
@@ -92,25 +93,9 @@ class SyncService {
       // Offline: keep local data.
     }
 
-    // Pull fuel records.
+    // Pull fuel records (all pages), merging with what is on this phone.
     try {
-      final rows = await api.listFuel();
-      final existingFuel = fuelStore.records;
-      final existingFuelIds = existingFuel.map((r) => r.id).toSet();
-      for (final row in rows) {
-        final id = row['id']?.toString();
-        if (id == null || existingFuelIds.contains(id)) continue;
-        final r = model.FuelRecord(
-          id: id,
-          vehicleId: (row['vehicle'] ?? '').toString(),
-          litres: double.tryParse('${row['quantity_liters']}') ?? 0,
-          cost: double.tryParse('${row['total_cost']}') ?? 0,
-          odometer: double.tryParse('${row['odometer_km']}') ?? 0,
-          filledAt: DateTime.tryParse('${row['date']}')?.toLocal(),
-        );
-        await fuelStore.upsertRecord(r);
-        existingFuelIds.add(id);
-      }
+      await _pullFuel(fuelStore);
     } catch (_) {
       // Offline: keep local data.
     }
@@ -130,19 +115,9 @@ class SyncService {
       // Offline: keep local data.
     }
 
-    // Pull maintenance records.
+    // Pull maintenance records (all pages).
     try {
-      final rows = await api.listMaintenance();
-      final existingMaintenance = maintenanceStore.records;
-      final existingMaintenanceIds =
-          existingMaintenance.map((r) => r.id).toSet();
-      for (final row in rows) {
-        final id = row['id']?.toString();
-        if (id == null || existingMaintenanceIds.contains(id)) continue;
-        await maintenanceStore
-            .upsertRecord(model.MaintenanceRecord.fromJson(id, row));
-        existingMaintenanceIds.add(id);
-      }
+      await _pullMaintenance(maintenanceStore);
     } catch (_) {
       // Offline: keep local data.
     }
@@ -183,7 +158,7 @@ class SyncService {
             success = await _syncVehicle(payload, operation, recordId);
             break;
           case 'fuel_records':
-            success = await _syncFuelRecord(payload, operation, recordId);
+            success = await _syncFuelRecord(fuelStore, payload, operation, recordId);
             break;
           case 'trips':
             success = await _syncTrip(payload, operation, recordId);
@@ -192,7 +167,8 @@ class SyncService {
             success = await _syncGpsPoints(payload, operation, recordId);
             break;
           case 'maintenance_records':
-            success = await _syncMaintenanceRecord(payload, operation, recordId);
+            success = await _syncMaintenanceRecord(
+                maintenanceStore, payload, operation, recordId);
             break;
           case 'odometer_readings':
             success = await api.confirmOdometer(
@@ -230,27 +206,49 @@ class SyncService {
   }
 
   Future<bool> _syncFuelRecord(
+    LocalFuelStore store,
     Map<String, dynamic> payload,
     String operation,
     String recordId,
   ) async {
+    final rawOdometer = (payload['odometer'] as num?)?.round();
+    // 0 (or missing) means "not recorded".
+    final odometer = rawOdometer == null || rawOdometer <= 0 ? null : rawOdometer;
+    final body = <String, dynamic>{
+      'vehicle': payload['vehicle_id'],
+      'purchased_at': payload['filled_at'],
+      'quantity_liters': (payload['litres'] as num?)?.toDouble() ?? 0,
+      // The exact total paid; the server derives the unit price from it.
+      'total_cost': (payload['cost'] as num?)?.toDouble() ?? 0,
+      'odometer_km': odometer, // null clears it
+      'fuel_type': 'petrol',
+    };
     switch (operation) {
-      case 'create':
       case 'update':
-        final created = await api.createFuel({
-          'vehicle': payload['vehicle_id'],
-          'date': payload['filled_at']?.split('T').first ??
-              DateTime.now().toIso8601String().split('T').first,
-          'odometer_km': (payload['odometer'] as num?)?.round() ?? 0,
-          'quantity_liters': (payload['litres'] as num?)?.toDouble() ?? 0,
-          'unit_price': (payload['cost'] as num?)?.toDouble() ?? 0,
-          'fuel_type': 'petrol',
+        if (isUuid(recordId)) {
+          final status = await api.updateFuelStatus(recordId, body);
+          // 2xx done; 404 the server no longer has it; 400 it refused the edit for good (the
+          // next pull restores the server's version). Anything else: retry later.
+          return (status >= 200 && status < 300) || status == 404 || status == 400;
+        }
+        continue create;
+      create:
+      case 'create':
+        final createBody = {
+          ...body,
+          if (payload['client_id'] != null) 'client_id': payload['client_id'],
           'is_full_tank': false,
-        });
-        return created != null;
-      case 'delete':
-        // Note: API may not have delete endpoint
+        };
+        if (odometer == null) createBody.remove('odometer_km');
+        final created = await api.createFuel(createBody);
+        if (created == null) return false;
+        final serverId = created['id']?.toString();
+        if (serverId != null) await store.rekey(recordId, serverId);
         return true;
+      case 'delete':
+        if (!isUuid(recordId)) return true;
+        final status = await api.deleteFuelStatus(recordId);
+        return (status >= 200 && status < 300) || status == 404;
       default:
         return false;
     }
@@ -308,30 +306,173 @@ class SyncService {
   }
 
   Future<bool> _syncMaintenanceRecord(
+    LocalMaintenanceStore store,
     Map<String, dynamic> payload,
     String operation,
     String recordId,
   ) async {
+    final body = <String, dynamic>{
+      'vehicle': payload['vehicle_id'],
+      'service_type': payload['service_type'],
+      'service_date': payload['service_date']?.toString().split('T').first,
+      'odometer_km': payload['odometer_km'],
+      'cost': payload['cost'],
+      'parts_replaced': payload['parts_replaced'],
+      'technician': payload['technician'],
+      'service_center': payload['service_center'],
+      'notes': payload['notes'],
+    };
     switch (operation) {
-      case 'create':
       case 'update':
+        if (isUuid(recordId)) {
+          final status = await api.updateMaintenanceStatus(recordId, body);
+          return (status >= 200 && status < 300) || status == 404 || status == 400;
+        }
+        continue create;
+      create:
+      case 'create':
         final created = await api.createMaintenance({
-          'vehicle': payload['vehicle_id'],
-          'service_type': payload['service_type'],
-          'service_date': payload['service_date'],
-          'odometer_km': payload['odometer_km'],
-          'cost': payload['cost'],
-          'parts_replaced': payload['parts_replaced'],
-          'technician': payload['technician'],
-          'service_center': payload['service_center'],
-          'notes': payload['notes'],
+          ...body,
+          if (payload['client_id'] != null) 'client_id': payload['client_id'],
         });
-        return created != null;
-      case 'delete':
-        // Note: API may not have delete endpoint
+        if (created == null) return false;
+        final serverId = created['id']?.toString();
+        if (serverId != null) await store.rekey(recordId, serverId);
         return true;
+      case 'delete':
+        if (!isUuid(recordId)) return true;
+        final status = await api.deleteMaintenanceStatus(recordId);
+        return (status >= 200 && status < 300) || status == 404;
       default:
         return false;
+    }
+  }
+
+  // ---- pulling fuel and service records -------------------------------------------------
+
+  bool _sameDay(DateTime? a, DateTime b) =>
+      a != null && a.toLocal().year == b.year && a.toLocal().month == b.month && a.toLocal().day == b.day;
+
+  model.FuelRecord _fuelFromServer(String id, Map<String, dynamic> row) => model.FuelRecord(
+        id: id,
+        vehicleId: (row['vehicle'] ?? '').toString(),
+        litres: double.tryParse('${row['quantity_liters']}') ?? 0,
+        cost: double.tryParse('${row['total_cost']}') ?? 0,
+        odometer: double.tryParse('${row['odometer_km']}') ?? 0,
+        filledAt: DateTime.tryParse('${row['purchased_at'] ?? row['date']}')?.toLocal(),
+      );
+
+  Future<void> _pullFuel(LocalFuelStore store) async {
+    final rows = await api.listFuelAll();
+    if (rows == null) return; // could not load: change nothing
+    final local = {for (final r in store.records) r.id: r};
+    final pending = await store.queue.pendingIds();
+    final serverIds = <String>{};
+    for (final row in rows) {
+      final id = row['id']?.toString();
+      if (id == null) continue;
+      serverIds.add(id);
+      if (pending.contains(id)) continue; // a change of ours is still on its way
+      final incoming = _fuelFromServer(id, row);
+      final existing = local[id];
+      if (existing != null) {
+        if (existing.litres != incoming.litres ||
+            existing.cost != incoming.cost ||
+            existing.odometer != incoming.odometer ||
+            existing.vehicleId != incoming.vehicleId ||
+            existing.filledAt != incoming.filledAt) {
+          await store.saveFromServer(incoming);
+        }
+        continue;
+      }
+      // Our own record, uploaded earlier: same record under its new server id.
+      final clientId = row['client_id']?.toString();
+      if (clientId != null && local.containsKey(clientId) && !serverIds.contains(clientId)) {
+        await store.rekey(clientId, id);
+        await store.saveFromServer(incoming);
+        local.remove(clientId);
+        continue;
+      }
+      // Records made before ids were shared: match on vehicle, litres and day.
+      final legacy = local.values.where((r) =>
+          !isUuid(r.id) &&
+          r.vehicleId == incoming.vehicleId &&
+          (r.litres - incoming.litres).abs() < 0.05 &&
+          incoming.filledAt != null &&
+          _sameDay(r.filledAt, incoming.filledAt!.toLocal()));
+      if (legacy.isNotEmpty) {
+        final old = legacy.first;
+        await store.rekey(old.id, id);
+        await store.saveFromServer(incoming);
+        local.remove(old.id);
+        continue;
+      }
+      await store.saveFromServer(incoming);
+    }
+    // Deleted elsewhere (e.g. on the web): drop what we hold that the server no longer has.
+    for (final r in local.values) {
+      if (isUuid(r.id) && !serverIds.contains(r.id) && !pending.contains(r.id)) {
+        await store.removeLocal(r.id);
+      }
+    }
+  }
+
+  Future<void> _pullMaintenance(LocalMaintenanceStore store) async {
+    final rows = await api.listMaintenanceAll();
+    if (rows == null) return;
+    final local = {for (final r in store.records) r.id: r};
+    final pending = await store.queue.pendingIds();
+    final serverIds = <String>{};
+    bool same(model.MaintenanceRecord a, model.MaintenanceRecord b) =>
+        a.vehicleId == b.vehicleId &&
+        a.serviceType == b.serviceType &&
+        a.odometerKm == b.odometerKm &&
+        a.cost == b.cost &&
+        a.notes == b.notes &&
+        a.technician == b.technician &&
+        a.serviceCenter == b.serviceCenter &&
+        a.serviceDate.year == b.serviceDate.year &&
+        a.serviceDate.month == b.serviceDate.month &&
+        a.serviceDate.day == b.serviceDate.day &&
+        a.partsReplaced.join('|') == b.partsReplaced.join('|');
+    for (final row in rows) {
+      final id = row['id']?.toString();
+      if (id == null) continue;
+      serverIds.add(id);
+      if (pending.contains(id)) continue;
+      final incoming = model.MaintenanceRecord.fromJson(id, row);
+      final existing = local[id];
+      if (existing != null) {
+        if (!same(existing, incoming)) await store.saveFromServer(incoming);
+        continue;
+      }
+      final clientId = row['client_id']?.toString();
+      if (clientId != null && local.containsKey(clientId) && !serverIds.contains(clientId)) {
+        await store.rekey(clientId, id);
+        await store.saveFromServer(incoming);
+        local.remove(clientId);
+        continue;
+      }
+      final legacy = local.values.where((r) =>
+          !isUuid(r.id) &&
+          r.vehicleId == incoming.vehicleId &&
+          r.serviceType.toLowerCase() == incoming.serviceType.toLowerCase() &&
+          r.serviceDate.year == incoming.serviceDate.year &&
+          r.serviceDate.month == incoming.serviceDate.month &&
+          r.serviceDate.day == incoming.serviceDate.day);
+      if (legacy.isNotEmpty) {
+        final old = legacy.first;
+        await store.rekey(old.id, id);
+        await store.saveFromServer(incoming);
+        local.remove(old.id);
+        continue;
+      }
+      await store.saveFromServer(incoming);
+    }
+    for (final r in local.values) {
+      if (isUuid(r.id) && !serverIds.contains(r.id) && !pending.contains(r.id)) {
+        await store.removeLocal(r.id);
+      }
     }
   }
 

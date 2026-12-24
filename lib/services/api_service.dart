@@ -356,6 +356,24 @@ class ApiService {
     return _create('/api/v1/fuel/', body);
   }
 
+  /// All fuel records, or null if they could not be loaded.
+  Future<List<Map<String, dynamic>>?> listFuelAll() => _listAll('/api/v1/fuel/');
+
+  /// HTTP status of the edit (so the sync queue can tell "rejected" from "offline").
+  Future<int> updateFuelStatus(String id, Map<String, dynamic> body) =>
+      _patchStatus('/api/v1/fuel/$id/', body);
+
+  Future<int> deleteFuelStatus(String id) => _deleteStatus('/api/v1/fuel/$id/');
+
+  Future<List<Map<String, dynamic>>?> listMaintenanceAll() =>
+      _listAll('/api/v1/maintenance-records/');
+
+  Future<int> updateMaintenanceStatus(String id, Map<String, dynamic> body) =>
+      _patchStatus('/api/v1/maintenance-records/$id/', body);
+
+  Future<int> deleteMaintenanceStatus(String id) =>
+      _deleteStatus('/api/v1/maintenance-records/$id/');
+
   Future<List<Map<String, dynamic>>> listTrips({String? vehicle}) async {
     return _list(
         '/api/v1/trips/', vehicle == null ? null : {'vehicle': vehicle});
@@ -504,21 +522,52 @@ class ApiService {
   }
 
   Future<List<Map<String, dynamic>>> _list(String path,
+          [Map<String, String>? query]) async =>
+      await _listAll(path, query) ?? const [];
+
+  /// Every page of a list endpoint, or null if any request failed (so callers can tell "empty"
+  /// from "could not load"). The server pages at 20 rows.
+  Future<List<Map<String, dynamic>>?> _listAll(String path,
       [Map<String, String>? query]) async {
-    final res = await _send(
-      (headers) => http.get(_uri(path, query), headers: headers),
-      json: false,
-    );
-    if (res.statusCode >= 200 && res.statusCode < 300) {
+    final out = <Map<String, dynamic>>[];
+    Uri? uri = _uri(path, query);
+    for (var page = 0; uri != null && page < 200; page++) {
+      final current = uri;
+      final res = await _send(
+        (headers) => http.get(current, headers: headers),
+        json: false,
+      );
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
       final data = jsonDecode(res.body);
       if (data is List) {
-        return data.cast<Map<String, dynamic>>();
+        return [...out, ...data.cast<Map<String, dynamic>>()];
       }
       if (data is Map<String, dynamic> && data['results'] is List) {
-        return (data['results'] as List).cast<Map<String, dynamic>>();
+        out.addAll((data['results'] as List).cast<Map<String, dynamic>>());
+        // Rebuild the next URL from our own base (a proxy may report http:// in `next`).
+        final next = data['next'];
+        final nextPage =
+            next is String && next.isNotEmpty ? Uri.tryParse(next)?.queryParameters['page'] : null;
+        uri = nextPage == null ? null : _uri(path, {...?query, 'page': nextPage});
+      } else {
+        return null;
       }
     }
-    return const [];
+    return out;
+  }
+
+  Future<int> _patchStatus(String path, Map<String, dynamic> body) async {
+    final encoded = jsonEncode(body);
+    final res = await _send(
+      (headers) => http.patch(_uri(path), headers: headers, body: encoded),
+    );
+    return res.statusCode;
+  }
+
+  /// Status code of a DELETE (2xx and 404 both mean "gone").
+  Future<int> _deleteStatus(String path) async {
+    final res = await _send((headers) => http.delete(_uri(path), headers: headers));
+    return res.statusCode;
   }
 
   Future<Map<String, dynamic>?> _getObject(String path,

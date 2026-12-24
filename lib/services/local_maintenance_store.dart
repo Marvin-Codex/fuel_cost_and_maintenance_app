@@ -4,15 +4,20 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../models/maintenance_record.dart' as domain;
+import 'record_ids.dart';
+import 'record_queue.dart';
 
 /// Drift-backed persistent store for maintenance records. All operations are
 /// asynchronous and survive app restarts.
 class LocalMaintenanceStore {
-  LocalMaintenanceStore(this._db) : _initialized = Future<void>.value();
+  LocalMaintenanceStore(this._db)
+      : _initialized = Future<void>.value(),
+        queue = RecordQueue(_db, 'maintenance_records');
 
   final AppDatabase _db;
   final Future<void> _initialized;
   final List<domain.MaintenanceRecord> _cache = [];
+  final RecordQueue queue;
 
   Future<void> _loadCache() async {
     await _initialized;
@@ -69,68 +74,81 @@ class LocalMaintenanceStore {
     return rows.map(_recordFromRow).toList();
   }
 
-  /// Inserts or replaces a maintenance record by id.
-  Future<void> upsertRecord(domain.MaintenanceRecord record) async {
-    await _initialized;
-    await _db.transaction(() async {
-      await _db.into(_db.maintenanceRecords).insert(
-        _recordCompanion(record),
-        mode: InsertMode.replace,
-      );
-      // Add to sync queue if this is a local record (not from server)
-      if (!record.id.startsWith('server-')) {
-        await _db.into(_db.syncQueue).insert(
-              SyncQueueCompanion(
-                targetTable: const Value('maintenance_records'),
-                recordId: Value(record.id),
-                operation: const Value('update'),
-                payload: Value(jsonEncode({
-                  'id': record.id,
-                  'vehicle_id': record.vehicleId,
-                  'service_type': record.serviceType,
-                  'service_date': record.serviceDate.toIso8601String(),
-                  'odometer_km': record.odometerKm,
-                  'cost': record.cost,
-                  'parts_replaced': record.partsReplaced,
-                  'technician': record.technician,
-                  'service_center': record.serviceCenter,
-                  'notes': record.notes,
-                })),
-                createdAt: Value(DateTime.now()),
-              ),
-            );
-      }
-    });
-    await _loadCache();
-  }
+  Map<String, dynamic> _payload(domain.MaintenanceRecord record) => {
+        'id': record.id,
+        if (isUuid(record.id)) 'client_id': record.id,
+        'vehicle_id': record.vehicleId,
+        'service_type': record.serviceType,
+        'service_date': record.serviceDate.toIso8601String(),
+        'odometer_km': record.odometerKm,
+        'cost': record.cost,
+        'parts_replaced': record.partsReplaced,
+        'technician': record.technician,
+        'service_center': record.serviceCenter,
+        'notes': record.notes,
+      };
 
-  /// Adds a new maintenance record.
+  /// Adds a new record locally and queues it for upload. Pass a record whose id came from
+  /// [newUuid] (see [newId]).
   Future<void> addRecord(domain.MaintenanceRecord record) async {
     await _initialized;
     await _db.transaction(() async {
       await _db.into(_db.maintenanceRecords).insert(_recordCompanion(record));
-      // Add to sync queue for new local records
-      await _db.into(_db.syncQueue).insert(
-            SyncQueueCompanion(
-              targetTable: const Value('maintenance_records'),
-              recordId: Value(record.id),
-              operation: const Value('create'),
-              payload: Value(jsonEncode({
-                'id': record.id,
-                'vehicle_id': record.vehicleId,
-                'service_type': record.serviceType,
-                'service_date': record.serviceDate.toIso8601String(),
-                'odometer_km': record.odometerKm,
-                'cost': record.cost,
-                'parts_replaced': record.partsReplaced,
-                'technician': record.technician,
-                'service_center': record.serviceCenter,
-                'notes': record.notes,
-              })),
-              createdAt: Value(DateTime.now()),
-            ),
-          );
+      await queue.enqueueCreate(record.id, _payload(record));
     });
     await _loadCache();
   }
+
+  static String newId() => newUuid();
+
+  /// Saves an edit locally and queues it for upload.
+  Future<void> updateRecord(domain.MaintenanceRecord record) async {
+    await _initialized;
+    await _db.transaction(() async {
+      await _db.into(_db.maintenanceRecords).insert(_recordCompanion(record),
+          mode: InsertMode.replace);
+      await queue.enqueueUpdate(record.id, _payload(record));
+    });
+    await _loadCache();
+  }
+
+  /// Deletes locally; the server is told on the next sync if it ever had the record.
+  Future<void> deleteRecord(String id) async {
+    await _initialized;
+    await _db.transaction(() async {
+      await (_db.delete(_db.maintenanceRecords)..where((r) => r.id.equals(id))).go();
+      await queue.enqueueDelete(id);
+    });
+    await _loadCache();
+  }
+
+  /// Stores a record as the server has it: nothing is queued.
+  Future<void> saveFromServer(domain.MaintenanceRecord record) async {
+    await _initialized;
+    await _db.into(_db.maintenanceRecords).insert(_recordCompanion(record),
+        mode: InsertMode.replace);
+    await _loadCache();
+  }
+
+  /// Removes a record the server no longer has: nothing is queued.
+  Future<void> removeLocal(String id) async {
+    await _initialized;
+    await (_db.delete(_db.maintenanceRecords)..where((r) => r.id.equals(id))).go();
+    await _loadCache();
+  }
+
+  /// A record that was uploaded now has its server id.
+  Future<void> rekey(String oldId, String newId) async {
+    await _initialized;
+    if (oldId == newId) return;
+    await _db.transaction(() async {
+      await (_db.update(_db.maintenanceRecords)..where((r) => r.id.equals(oldId)))
+          .write(MaintenanceRecordsCompanion(id: Value(newId)));
+      await queue.rekey(oldId, newId);
+    });
+    await _loadCache();
+  }
+
+  /// Compatibility: pulled records are stored without queueing an upload.
+  Future<void> upsertRecord(domain.MaintenanceRecord record) => saveFromServer(record);
 }
