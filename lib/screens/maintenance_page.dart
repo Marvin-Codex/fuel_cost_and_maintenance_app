@@ -234,7 +234,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                     TextField(
                       controller: dueKm,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                           labelText:
                               'Due at odometer (${Units.current.distanceUnit})',
                           hintText: 'e.g. 50000'),
@@ -269,7 +269,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                     TextField(
                       controller: repeatKm,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                           labelText:
                               'Repeat every (${Units.current.distanceUnit}, optional)',
                           hintText: 'e.g. 5000'),
