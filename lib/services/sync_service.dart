@@ -13,12 +13,14 @@ import '../models/trip.dart' as model;
 import '../models/vehicle.dart' as model;
 import 'api_service.dart';
 import 'record_ids.dart';
+import 'trip_fuel_links.dart';
 
 class SyncService {
   SyncService(this.api, this.db);
 
   final ApiService api;
   final AppDatabase db;
+  TripFuelLinks? _links;
 
   Future<void> sync({
     required void Function(Map<String, dynamic>) onAccess,
@@ -139,6 +141,7 @@ class SyncService {
     required LocalGpsStore gpsStore,
     required LocalMaintenanceStore maintenanceStore,
   }) async {
+    _links = TripFuelLinks(vehicleStore);
     // Get pending items from sync queue, ordered by creation time
     final pendingItems = await (db.select(db.syncQueue)
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
@@ -183,6 +186,37 @@ class SyncService {
       } catch (e) {
         // Log error but continue with other items
         // Item stays in queue for retry
+      }
+    }
+    await _attachFuelToTrips(vehicleStore);
+  }
+
+  /// Attaches refills logged for a trip once the trip itself is on the server. The server finds
+  /// the trip by the client id the phone gave it, and silently ignores one it has not seen, so
+  /// this only runs when no trip upload is still waiting.
+  Future<void> _attachFuelToTrips(LocalVehicleStore vehicleStore) async {
+    final links = TripFuelLinks(vehicleStore);
+    final pending = await links.all();
+    if (pending.isEmpty) return;
+    final waiting = await (db.select(db.syncQueue)
+          ..where((row) => row.targetTable.equals('trips')))
+        .get();
+    if (waiting.isNotEmpty) return;
+    for (final entry in pending.entries) {
+      // Only a refill already on the server (a uuid it has been re-keyed to) can be patched.
+      if (!isUuid(entry.key)) continue;
+      final stillQueued = await (db.select(db.syncQueue)
+            ..where((row) => row.recordId.equals(entry.key)))
+          .get();
+      if (stillQueued.isNotEmpty) continue;
+      try {
+        final status = await api.updateFuelStatus(
+            entry.key, {'trip_client_id': entry.value});
+        if ((status >= 200 && status < 300) || status == 404 || status == 400) {
+          await links.remove(entry.key);
+        }
+      } catch (_) {
+        // Retry on the next sync.
       }
     }
   }
@@ -243,7 +277,10 @@ class SyncService {
         final created = await api.createFuel(createBody);
         if (created == null) return false;
         final serverId = created['id']?.toString();
-        if (serverId != null) await store.rekey(recordId, serverId);
+        if (serverId != null) {
+          await store.rekey(recordId, serverId);
+          await _links?.rekey(recordId, serverId);
+        }
         return true;
       case 'delete':
         if (!isUuid(recordId)) return true;

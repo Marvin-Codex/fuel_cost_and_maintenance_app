@@ -2050,6 +2050,8 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         api: _api,
         vehicleStore: _vehicleStore,
+        fuelStore: _fuelStore,
+        priceFor: _priceFor,
         onChanged: () => setState(() {}),
       ),
       MaintenancePage(
