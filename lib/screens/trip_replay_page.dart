@@ -62,7 +62,10 @@ class _TripReplayPageState extends State<TripReplayPage> {
 
   double get _total => _points.length < 2
       ? 0
-      : _points.last.timestamp.difference(_points.first.timestamp).inMilliseconds.toDouble();
+      : _points.last.timestamp
+          .difference(_points.first.timestamp)
+          .inMilliseconds
+          .toDouble();
 
   @override
   void initState() {
@@ -112,11 +115,14 @@ class _TripReplayPageState extends State<TripReplayPage> {
         for (final g in _snapped)
           InkWell(
             onTap: () => _map.fitCamera(CameraFit.coordinates(
-                coordinates: g.path, padding: const EdgeInsets.all(40), maxZoom: 17)),
+                coordinates: g.path,
+                padding: const EdgeInsets.all(40),
+                maxZoom: 17)),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
-                const Icon(Icons.alt_route_rounded, size: 14, color: Colors.orange),
+                const Icon(Icons.alt_route_rounded,
+                    size: 14, color: Colors.orange),
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(_gapLabel(g),
@@ -131,7 +137,8 @@ class _TripReplayPageState extends State<TripReplayPage> {
 
   Future<void> _load() async {
     try {
-      var pts = sortByTime(await widget.gpsStore.getPointsForTrip(widget.trip.id));
+      var pts =
+          sortByTime(await widget.gpsStore.getPointsForTrip(widget.trip.id));
       TripInsights? insights;
       TripFuel? fuel;
       if (widget.api != null) {
@@ -161,7 +168,8 @@ class _TripReplayPageState extends State<TripReplayPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not load the trail. Check your connection and try again.';
+        _error =
+            'Could not load the trail. Check your connection and try again.';
         _loading = false;
       });
     }
@@ -208,7 +216,11 @@ class _TripReplayPageState extends State<TripReplayPage> {
 
   void _jumpToRow(int i) {
     _setDir(0);
-    _seek(_points[i].timestamp.difference(_points.first.timestamp).inMilliseconds.toDouble());
+    _seek(_points[i]
+        .timestamp
+        .difference(_points.first.timestamp)
+        .inMilliseconds
+        .toDouble());
   }
 
   String _clock(DateTime d) {
@@ -250,7 +262,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Wrap(children: [
         _stat(f.estimated ? 'Fuel (estimated)' : 'Fuel used',
-            '${Units.current.volume(f.liters!)}'),
+            Units.current.volume(f.liters!)),
         _stat('Efficiency',
             '${Units.current.consumption(f.lPer100Km!)}${f.kmPerL == null || Units.current.imperial ? '' : ' · ${f.kmPerL!.toStringAsFixed(1)} km/L'}'),
         if (f.cost != null) _stat('Fuel cost', 'UGX ${f.cost!.round()}'),
@@ -271,11 +283,13 @@ class _TripReplayPageState extends State<TripReplayPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(children: [
-            _stat('Driving score', ins.score == null ? '—' : '${ins.score}/100'),
+            _stat(
+                'Driving score', ins.score == null ? '—' : '${ins.score}/100'),
             _stat('Harsh braking', '${ins.harshBraking}'),
             _stat('Harsh accel.', '${ins.harshAcceleration}'),
             _stat('Speeding', '${ins.speeding}'),
-            _stat('Idling', '${_dur(Duration(seconds: ins.idleSeconds))} (${ins.idleStops})'),
+            _stat('Idling',
+                '${_dur(Duration(seconds: ins.idleSeconds))} (${ins.idleStops})'),
           ]),
           if (ins.events.isNotEmpty)
             SizedBox(
@@ -354,10 +368,14 @@ class _TripReplayPageState extends State<TripReplayPage> {
               _stat('Started', _clock(_stats.startedAt!)),
               _stat('Ended', _clock(_stats.endedAt!)),
               _stat('Duration', _dur(_stats.duration)),
-              _stat('Distance', Units.current.distance(_stats.distanceKm, digits: 2)),
-              _stat('Avg speed', Units.current.speed(_stats.avgSpeedKmh, digits: 1)),
-              _stat('Moving avg', Units.current.speed(_stats.movingSpeedKmh, digits: 1)),
-              _stat('Top speed', Units.current.speed(_stats.maxSpeedKmh, digits: 1)),
+              _stat('Distance',
+                  Units.current.distance(_stats.distanceKm, digits: 2)),
+              _stat('Avg speed',
+                  Units.current.speed(_stats.avgSpeedKmh, digits: 1)),
+              _stat('Moving avg',
+                  Units.current.speed(_stats.movingSpeedKmh, digits: 1)),
+              _stat('Top speed',
+                  Units.current.speed(_stats.maxSpeedKmh, digits: 1)),
               _stat('Stopped', _dur(_stats.stopped)),
               _stat('Points', '${_stats.pointCount}'),
             ]),
@@ -390,7 +408,8 @@ class _TripReplayPageState extends State<TripReplayPage> {
                 Polyline(points: all, strokeWidth: 4, color: Colors.grey),
                 Polyline(points: walked, strokeWidth: 5, color: primary),
                 for (final g in _snapped)
-                  Polyline(points: g.path, strokeWidth: 5, color: Colors.orange),
+                  Polyline(
+                      points: g.path, strokeWidth: 5, color: Colors.orange),
               ]),
               MarkerLayer(markers: [
                 for (final e in _insights?.events ?? const <TripEvent>[])
@@ -411,7 +430,8 @@ class _TripReplayPageState extends State<TripReplayPage> {
                   point: all.first,
                   width: 28,
                   height: 28,
-                  child: const Icon(Icons.trip_origin, color: Colors.green, size: 22),
+                  child: const Icon(Icons.trip_origin,
+                      color: Colors.green, size: 22),
                 ),
                 Marker(
                   point: all.last,
