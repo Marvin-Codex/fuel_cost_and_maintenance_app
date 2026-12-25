@@ -23,6 +23,7 @@ import { useAccess } from '../hooks/useAccess'
 import { TAB_PERMISSIONS } from '../utils/permissions'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import Tracking from './Tracking'
+import Analytics from './Analytics'
 import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
@@ -513,6 +514,7 @@ function DashboardContent() {
     { id: 'services', label: 'SERVICE', allowed: access.tabs.services, icon: <Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6" /></Icon> },
     { id: 'trips', label: 'TRIPS', allowed: access.tabs.trips, icon: <Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /></Icon> },
     { id: 'tracking', label: 'TRACKING', allowed: access.tabs.tracking, icon: <Icon><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></Icon> },
+    { id: 'analytics', label: 'ANALYTICS', allowed: access.tabs.analytics, icon: <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon> },
     // Community map: open to every signed-in user (global community data, not workspace data).
     { id: 'map', label: 'MAP', allowed: true, icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
     // Moderation queue: staff/superuser only. Built conditionally so the item is never even
@@ -863,6 +865,8 @@ function DashboardContent() {
           <Trips onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'tracking' ? (
           <Tracking onBack={() => setActiveTab('overview')} vehicles={vehicles} access={access} />
+        ) : visibleTab === 'analytics' ? (
+          <Analytics onBack={() => setActiveTab('overview')} vehicles={vehicles} access={access} />
         ) : visibleTab === 'map' ? (
           <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'map-moderation' && isModerator ? (

@@ -9,6 +9,7 @@ import 'features/map/map_api.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
 import 'features/tracking/tracker_api.dart';
+import 'screens/analytics_page.dart';
 import 'features/tracking/tracking_page.dart';
 import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
@@ -459,6 +460,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   bool get _canModerateMap => _hasSession && _access.isMapModerator;
+  bool get _canViewAnalytics => _access.can(Permission.analyticsView);
   bool get _canViewTracking => _hasSession && _access.can(Permission.analyticsView);
 
   void _showMoreDestinations() {
@@ -528,6 +530,18 @@ class _DashboardPageState extends State<DashboardPage> {
                   setState(() => _selectedIndex = 7);
                 },
               ),
+              if (_canViewAnalytics)
+                _MoreSheetTile(
+                  icon: Icons.insights_rounded,
+                  title: 'Analytics',
+                  subtitle: 'Expenses, trips, distance & more with filters',
+                  selected: _selectedIndex == 10,
+                  scheme: scheme,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _selectedIndex = 10);
+                  },
+                ),
               if (_canViewTracking)
                 _MoreSheetTile(
                   icon: Icons.satellite_alt_rounded,
@@ -647,7 +661,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _buildCenterMoreDestination() {
     final isMoreRoute =
-        const {3, 5, 6, 7, 8, 9}.contains(_selectedIndex);
+        const {3, 5, 6, 7, 8, 9, 10}.contains(_selectedIndex);
     final active = _moreSheetOpen || isMoreRoute;
     final scheme = Theme.of(context).colorScheme;
 
@@ -2067,10 +2081,20 @@ class _DashboardPageState extends State<DashboardPage> {
       _canViewTracking
           ? TrackingPage(api: TrackerApi(MapApi(_api)))
           : const SizedBox.shrink(),
+      _canViewAnalytics
+          ? AnalyticsPage(
+              fuel: _fuelStore.records,
+              services: _maintenanceStore.records,
+              trips: _tripStore.trips,
+              vehicles: _vehicleStore.vehicles,
+              currency: _currency,
+            )
+          : const SizedBox.shrink(),
     ];
     // A staff-only page index is never shown to a non-moderator (e.g. after sign-out).
     final safeIndex = ((_selectedIndex == 8 && !_canModerateMap) ||
-            (_selectedIndex == 9 && !_canViewTracking))
+            (_selectedIndex == 9 && !_canViewTracking) ||
+            (_selectedIndex == 10 && !_canViewAnalytics))
         ? 0
         : _selectedIndex;
 

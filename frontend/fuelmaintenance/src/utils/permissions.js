@@ -18,6 +18,7 @@ export const TAB_PERMISSIONS = {
   services: ['maintenance.view'],
   trips: ['trips.view'],
   tracking: ['analytics.view'],
+  analytics: ['analytics.view'],
   system: ['workspace.manage'],
 }
 

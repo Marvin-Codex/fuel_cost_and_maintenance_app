@@ -285,6 +285,10 @@ export async function downloadDataExport() {
   URL.revokeObjectURL(url)
 }
 
+export function fetchAnalyticsReport(params = {}, options = {}) {
+  return request(`/api/v1/dashboard/analytics/${query(params)}`, { ...options, errorMessage: 'Unable to load analytics.' })
+}
+
 export function fetchCurrentFuelPrices(options = {}) {
   return request('/api/v1/fuel-prices/current/', { ...options, errorMessage: 'Unable to load fuel prices.' })
 }
