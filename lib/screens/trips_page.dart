@@ -63,7 +63,9 @@ class TripsPage extends StatefulWidget {
   State<TripsPage> createState() => _TripsPageState();
 }
 
-class _TripsPageState extends State<TripsPage> {
+class _TripsPageState extends State<TripsPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 3, vsync: this);
   bool _tracking = false;
   bool _usingTracker = false;
   bool _saving = false;
@@ -100,6 +102,7 @@ class _TripsPageState extends State<TripsPage> {
 
   @override
   void dispose() {
+    _tabs.dispose();
     _subscription?.cancel();
     _elapsedTimer?.cancel();
     _originController.dispose();
@@ -648,25 +651,50 @@ class _TripsPageState extends State<TripsPage> {
       );
     }
 
-    return PullToRefresh(
-      onRefresh: () async {
-        // Trigger a refresh of the trip store
-        widget.onChanged();
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          Text(
-            'Trips',
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(fontWeight: FontWeight.bold),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Trips',
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                const Text('Record journeys with GPS, or by odometer, and review history.'),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          const Text('Record journeys with GPS, or by odometer, and review history.'),
-          const SizedBox(height: 12),
+        ),
+        TabBar(
+          controller: _tabs,
+          tabs: [
+            Tab(
+              icon: Icon(_tracking ? Icons.fiber_manual_record : Icons.sensors,
+                  color: _tracking ? Colors.red : null),
+              text: _tracking ? 'Live • recording' : 'Live trip',
+            ),
+            const Tab(icon: Icon(Icons.speed_outlined), text: 'No GPS'),
+            const Tab(icon: Icon(Icons.history), text: 'History'),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              PullToRefresh(
+                  onRefresh: () async => widget.onChanged(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
           SectionHeader('Live Trip', action: TextButton(
             onPressed: _tracking ? _stop : _start,
             child: Text(_tracking ? 'Stop trip' : 'Start trip'),
@@ -861,6 +889,15 @@ class _TripsPageState extends State<TripsPage> {
                         : 'Start trip'),
           ),
           const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+              PullToRefresh(
+                  onRefresh: () async => widget.onChanged(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
           if (widget.access.canRecordTrip && widget.vehicles.isNotEmpty)
             Builder(builder: (context) {
               final vehicle = widget.vehicles.firstWhere(
@@ -876,6 +913,21 @@ class _TripsPageState extends State<TripsPage> {
                 onChanged: widget.onChanged,
               );
             }),
+          if (!(widget.access.canRecordTrip && widget.vehicles.isNotEmpty))
+            const EmptyState(
+              icon: Icons.speed_outlined,
+              title: 'Not available',
+              message: 'Trips by odometer need a vehicle and permission to record trips.',
+            ),
+                    ],
+                  ),
+                ),
+              PullToRefresh(
+                  onRefresh: () async => widget.onChanged(),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
           SectionHeader('History', action: DropdownButton<String>(
             value: _historyRange,
             onChanged: (value) {
@@ -890,8 +942,13 @@ class _TripsPageState extends State<TripsPage> {
           )),
           const SizedBox(height: 8),
           buildHistoryList(),
-        ],
-      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
