@@ -40,6 +40,12 @@ class FuelRecord(models.Model):
     receipt_reference = models.CharField(max_length=120, blank=True)
     notes = models.TextField(blank=True)
     is_full_tank = models.BooleanField(default=False)
+    # The trip this refill was bought for / during (optional). Lets the system tie litres to
+    # distance covered; deleting the trip keeps the refill.
+    trip = models.ForeignKey(
+        'trips.Trip', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='fuel_records',
+    )
     client_id = models.UUIDField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

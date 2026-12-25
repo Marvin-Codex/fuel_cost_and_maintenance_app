@@ -215,6 +215,32 @@ class TripViewSet(VehicleScopedViewSet):
             share.save(update_fields=['revoked_at'])
         return Response(status=204)
 
+    @action(detail=True, methods=['get'], url_path='fuel-status')
+    def fuel_status(self, request, pk=None):
+        """Refills attached to the trip, refills that could be attached, and what the system
+        expects right now (fuel used for `distance_km` so far, cost, tank level)."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from fuel.models import FuelRecord
+        from . import fuel_model
+        trip = self.get_object()
+        try:
+            distance = float(request.query_params.get('distance_km') or trip.distance_km or 0)
+        except ValueError:
+            return Response({'detail': 'distance_km must be a number.'}, status=400)
+
+        def row(r):
+            return {'id': str(r.id), 'purchased_at': fuel_model.purchase_time(r), 'liters': float(r.quantity_liters),
+                    'unit_price': float(r.unit_price), 'total_cost': float(r.total_cost), 'is_full_tank': r.is_full_tank}
+
+        since = (trip.started_at or timezone.now()) - timedelta(days=3)
+        candidates = FuelRecord.objects.filter(vehicle=trip.vehicle, trip__isnull=True, date__gte=since.date()).order_by('-date', '-created_at')[:10]
+        return Response({
+            'attached': [row(r) for r in trip.fuel_records.order_by('purchased_at', 'created_at')],
+            'attachable': [row(r) for r in candidates],
+            'estimate': fuel_model.estimate_live(trip, distance),
+        })
+
     @action(detail=True, methods=['get'], url_path='track')
     def track(self, request, pk=None):
         """The recorded trail of a trip (every point, oldest first) with its statistics."""

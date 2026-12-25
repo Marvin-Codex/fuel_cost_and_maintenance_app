@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from vehicles.models import Vehicle
 from vehicles.resource_api import VehicleScopedSerializerMixin
+from trips.models import Trip
 from vehicles.scoping import vehicles_for
 
 from .models import FuelPrice, FuelRecord
@@ -21,20 +22,38 @@ class FuelRecordSerializer(VehicleScopedSerializerMixin, serializers.ModelSerial
         max_digits=12, decimal_places=2, required=False, min_value=0
     )
     odometer_km = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    trip = serializers.PrimaryKeyRelatedField(queryset=Trip.objects.all(), required=False, allow_null=True)
+    # Offline apps know a trip only by the client id they gave it.
+    trip_client_id = serializers.UUIDField(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = FuelRecord
         fields = [
             'id', 'vehicle', 'date', 'purchased_at', 'odometer_km', 'quantity_liters',
             'unit_price', 'total_cost', 'fuel_type', 'station', 'notes',
-            'receipt_reference', 'is_full_tank', 'client_id', 'created_at',
+            'receipt_reference', 'is_full_tank', 'trip', 'trip_client_id', 'client_id', 'created_at',
             'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def validate(self, attrs):
+        attrs = self._resolve_trip(attrs)
         attrs = self._resolve_price_and_total(attrs)
         return self._validate_record(attrs)
+
+    def _resolve_trip(self, attrs):
+        request = self.context.get('request')
+        client_trip = attrs.pop('trip_client_id', None)
+        if client_trip and not attrs.get('trip') and request:
+            attrs['trip'] = Trip.objects.filter(owner=request.user, client_id=client_trip).first()
+        trip = attrs.get('trip')
+        if trip is not None:
+            vehicle = attrs.get('vehicle', getattr(self.instance, 'vehicle', None))
+            if vehicle is not None and trip.vehicle_id != vehicle.pk:
+                raise serializers.ValidationError({'trip': 'That trip belongs to a different vehicle.'})
+            if request and not vehicles_for(request.access).filter(pk=trip.vehicle_id).exists():
+                raise serializers.ValidationError({'trip': 'Trip not found.'})
+        return attrs
 
     def _resolve_price_and_total(self, attrs):
         """Accept a unit price, a total, or both; keep the total the person typed."""

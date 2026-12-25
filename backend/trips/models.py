@@ -51,6 +51,17 @@ class Trip(models.Model):
     fuel_cost = models.DecimalField(max_digits=14, decimal_places=2, editable=False)
     notes = models.TextField(blank=True)
     client_id = models.UUIDField(null=True, blank=True)
+    # System estimates, recomputed whenever the trip or its refills change and kept as a
+    # record of what the system believed (training data for the models). Never overwrite
+    # the measured fields above.
+    est_fuel_used_liters = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True, editable=False)
+    est_fuel_cost = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
+    est_price_per_liter = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, editable=False)
+    est_consumption_l100 = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, editable=False)
+    est_tank_start_liters = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, editable=False)
+    est_tank_end_liters = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, editable=False)
+    est_basis = models.CharField(max_length=20, blank=True, editable=False)  # refills|trips|vehicle|default
+    est_updated_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
