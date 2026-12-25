@@ -1,0 +1,9 @@
+.odo-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(2, 6, 23, .6); }
+.odo-dialog { width: min(420px, 100%); display: grid; gap: 10px; padding: 18px; border-radius: 14px; background: var(--surface, #0f172a); color: inherit; border: 1px solid rgba(148, 163, 184, .35); }
+.odo-dialog h3 { margin: 0; }
+.odo-dialog p { margin: 0; font-size: 13px; opacity: .85; }
+.odo-dialog label { display: grid; gap: 4px; font-size: 13px; }
+.odo-dialog input[type=number] { padding: 8px; font-size: 18px; }
+.odo-check { display: flex !important; gap: 8px; align-items: center; opacity: .8; }
+.odo-error { color: #f87171; opacity: 1 !important; }
+.odo-actions { display: flex; justify-content: flex-end; gap: 8px; }

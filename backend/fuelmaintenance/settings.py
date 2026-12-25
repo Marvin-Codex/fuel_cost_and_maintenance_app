@@ -35,6 +35,8 @@ SECRET_KEY = os.environ.get('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+# Where the web app lives; used to build links people can open (shared trips).
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -68,6 +70,7 @@ INSTALLED_APPS = [
     'routing',
     'telemetry',
     'places',
+    'trackers',
 ]
 
 MIDDLEWARE = [
@@ -157,6 +160,10 @@ REST_FRAMEWORK = {
         'places_read': os.environ.get('PLACES_READ_RATE', '120/minute'),
         'places_write': os.environ.get('PLACES_WRITE_RATE', '30/hour'),
         'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
+        # One gateway sends for many trackers, so this is high; direct devices share it per IP.
+        # Public shared-trip links, per IP.
+        'shared_trip': os.environ.get('SHARED_TRIP_RATE', '60/minute'),
+        'tracker_ingest': os.environ.get('TRACKER_INGEST_RATE', '1200/minute'),
     },
 }
 
@@ -242,3 +249,6 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Shared secret for the tracker TCP gateway (Authorization: Gateway <key>). Empty disables it.
+TRACKER_GATEWAY_KEY = os.environ.get('TRACKER_GATEWAY_KEY', '')

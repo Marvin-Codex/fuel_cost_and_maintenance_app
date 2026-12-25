@@ -1,4 +1,6 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from rest_framework.response import Response
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError
@@ -35,6 +37,11 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
         'summary': 'view',
         'upcoming': 'view',
         'complete': 'edit',
+        'dismiss': 'edit',
+        'track': 'view',
+        'gps_points_batch': 'add',
+        'shares': 'edit',
+        'revoke_share': 'edit',
     }
     # Resource name as it appears in the permission catalog.
     catalog_resource = ''
@@ -70,6 +77,21 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
         reading = serializer.validated_data.get('odometer_km')
         if reading is not None:
             advance_odometer(vehicle, reading)
+
+    def create(self, request, *args, **kwargs):
+        # A phone that retries a push must not create the record twice.
+        client_id = request.data.get('client_id')
+        model = self.queryset.model
+        if client_id and hasattr(model, 'client_id'):
+            try:
+                existing = self.get_queryset().filter(
+                    owner=request.user, client_id=client_id
+                ).first()
+            except (DjangoValidationError, ValueError):
+                existing = None
+            if existing is not None:
+                return Response(self.get_serializer(existing).data, status=200)
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         self.save_record(serializer)

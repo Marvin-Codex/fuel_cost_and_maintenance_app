@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../features/trips/odometer_trip.dart';
 import '../models/trip.dart' as domain;
 
 /// Drift-backed persistent store for trips. All operations are asynchronous
@@ -104,6 +105,67 @@ class LocalTripStore {
       }
     });
     await _loadCache();
+  }
+
+  // A trip started by odometer stays open until it is finished, across app restarts. Kept in its own
+  // small table (raw SQL) so the generated Drift schema does not change.
+  Future<void> _ensureDraftTable() => _db.customStatement(
+      'CREATE TABLE IF NOT EXISTS odometer_trip_draft (vehicle_id TEXT PRIMARY KEY, '
+      'start_location TEXT NOT NULL, destination TEXT NOT NULL, started_at TEXT NOT NULL, '
+      'start_odometer INTEGER NOT NULL)');
+
+  Future<OdometerTripDraft?> activeOdometerTrip(String vehicleId) async {
+    await _ensureDraftTable();
+    final rows = await _db.customSelect(
+      'SELECT * FROM odometer_trip_draft WHERE vehicle_id = ?',
+      variables: [Variable.withString(vehicleId)],
+    ).get();
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    final started = DateTime.tryParse(r.read<String>('started_at'));
+    if (started == null) return null;
+    return OdometerTripDraft(
+      vehicleId: vehicleId,
+      startLocation: r.read<String>('start_location'),
+      destination: r.read<String>('destination'),
+      startedAt: started.toLocal(),
+      startOdometerKm: r.read<int>('start_odometer'),
+    );
+  }
+
+  Future<void> startOdometerTrip(OdometerTripDraft d) async {
+    await _ensureDraftTable();
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO odometer_trip_draft '
+      '(vehicle_id, start_location, destination, started_at, start_odometer) VALUES (?, ?, ?, ?, ?)',
+      [d.vehicleId, d.startLocation, d.destination,
+        d.startedAt.toUtc().toIso8601String(), d.startOdometerKm],
+    );
+  }
+
+  Future<void> discardOdometerTrip(String vehicleId) async {
+    await _ensureDraftTable();
+    await _db.customStatement(
+        'DELETE FROM odometer_trip_draft WHERE vehicle_id = ?', [vehicleId]);
+  }
+
+  /// Completes the open odometer trip: saves the trip (queued for sync) and closes the draft.
+  Future<domain.Trip> finishOdometerTripFor(
+      OdometerTripDraft draft, int endOdometerKm) async {
+    final trip = finishOdometerTrip(draft, endOdometerKm, DateTime.now());
+    await addTrip(trip);
+    await discardOdometerTrip(draft.vehicleId);
+    return trip;
+  }
+
+  /// Last odometer reading we know for a vehicle (from its latest trip), to pre-fill the next start.
+  int? lastKnownOdometer(String vehicleId) {
+    final mine = _cache.where((t) => t.vehicleId == vehicleId).toList()
+      ..sort((a, b) => b.endedAt.compareTo(a.endedAt));
+    for (final t in mine) {
+      if (t.endOdometerKm != null) return t.endOdometerKm;
+    }
+    return null;
   }
 
   /// Adds a new trip.

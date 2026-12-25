@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -85,15 +86,48 @@ class GpsService {
     // side; the finer "whichever first" filter runs in [_handlePosition].
     await _subscription?.cancel();
     _subscription = Geolocator.getPositionStream(
-      locationSettings: LocationSettings(
-        accuracy: LocationAccuracy.medium,
-        distanceFilter: _filter.distanceIntervalMeters,
-      ),
+      locationSettings: tripSettings(distanceFilterMeters: _filter.distanceIntervalMeters),
     ).listen(
       _handlePosition,
       onError: (Object error) => _pointsController.addError(error),
       cancelOnError: false,
     );
+  }
+
+  /// Location settings for recording a trip, shared by every screen that records one.
+  /// High accuracy (real GPS, not cell/Wi-Fi guesses) so the trail follows the road, and the
+  /// stream keeps running when the app is minimised or the screen is off: Android runs it in a
+  /// foreground service (ongoing notification + wake lock); iOS gets background updates.
+  static LocationSettings tripSettings({int distanceFilterMeters = 10}) {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: distanceFilterMeters,
+          intervalDuration: const Duration(seconds: 3),
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'Recording your trip',
+            notificationText:
+                'Fuel & Maintenance is tracking this trip in the background.',
+            notificationChannelName: 'Trip recording',
+            enableWakeLock: true,
+            setOngoing: true,
+          ),
+        );
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        return AppleSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: distanceFilterMeters,
+          activityType: ActivityType.automotiveNavigation,
+          pauseLocationUpdatesAutomatically: false,
+          showBackgroundLocationIndicator: true,
+          allowBackgroundLocationUpdates: true,
+        );
+      default:
+        return LocationSettings(
+            accuracy: LocationAccuracy.high, distanceFilter: distanceFilterMeters);
+    }
   }
 
   /// Odometer reading stamped onto all subsequently captured points.

@@ -24,7 +24,8 @@ class FuelRecord(models.Model):
     )
     date = models.DateField()
     purchased_at = models.DateTimeField(null=True, blank=True)
-    odometer_km = models.PositiveIntegerField()
+    # Optional: a fill-up is useful without a dashboard reading.
+    odometer_km = models.PositiveIntegerField(null=True, blank=True)
     quantity_liters = models.DecimalField(
         max_digits=10, decimal_places=3,
         validators=[MinValueValidator(Decimal('0.001'))],
@@ -39,6 +40,12 @@ class FuelRecord(models.Model):
     receipt_reference = models.CharField(max_length=120, blank=True)
     notes = models.TextField(blank=True)
     is_full_tank = models.BooleanField(default=False)
+    # The trip this refill was bought for / during (optional). Lets the system tie litres to
+    # distance covered; deleting the trip keeps the refill.
+    trip = models.ForeignKey(
+        'trips.Trip', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='fuel_records',
+    )
     client_id = models.UUIDField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -66,11 +73,49 @@ class FuelRecord(models.Model):
                     timezone.get_current_timezone(),
                 )
             self.date = timezone.localtime(self.purchased_at).date()
-        amount = Decimal(str(self.quantity_liters)) * Decimal(str(self.unit_price))
-        self.total_cost = amount.quantize(
-            Decimal('0.01'), rounding=ROUND_HALF_UP
-        )
+        explicit_total = getattr(self, '_explicit_total', None)
+        if explicit_total is not None:
+            # The person typed the total (e.g. the pump receipt): keep it exactly.
+            self.total_cost = Decimal(str(explicit_total)).quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )
+        else:
+            amount = Decimal(str(self.quantity_liters)) * Decimal(str(self.unit_price))
+            self.total_cost = amount.quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )
         super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.vehicle} fuel on {self.date}'
+
+
+class FuelPrice(models.Model):
+    """A person's own price per litre for one fuel type, effective from a moment on.
+
+    Rows are never rewritten: a new price is a new row, so history is kept and old
+    fuel records (which store their own unit price) are never touched.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='fuel_prices'
+    )
+    fuel_type = models.CharField(max_length=10, choices=Vehicle.FUEL_TYPES)
+    price_per_litre = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))]
+    )
+    effective_from = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-effective_from', '-created_at']
+        indexes = [models.Index(fields=['owner', 'fuel_type', '-effective_from'],
+                                name='myfuelprice_lookup_idx')]
+
+    @classmethod
+    def price_at(cls, owner, fuel_type, moment=None):
+        moment = moment or timezone.now()
+        row = cls.objects.filter(
+            owner=owner, fuel_type=fuel_type, effective_from__lte=moment
+        ).first()
+        return row.price_per_litre if row else None

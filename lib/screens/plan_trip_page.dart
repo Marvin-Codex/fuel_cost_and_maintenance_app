@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../core/app_theme.dart';
 import '../features/map/map_api.dart';
 import '../services/api_service.dart';
+import '../services/units.dart';
 import '../widgets/place_search_field.dart';
 import '../widgets/pull_to_refresh.dart';
 
@@ -21,9 +22,11 @@ class _PlanTripPageState extends State<PlanTripPage> {
   final TextEditingController _originController = TextEditingController();
   final TextEditingController _destinationController = TextEditingController();
   final TextEditingController _consumptionController =
-      TextEditingController(text: '6.7');
+      TextEditingController(
+          text: Units.current.consumptionValue(6.7)!.toStringAsFixed(1));
   final TextEditingController _priceController =
-      TextEditingController(text: '1.50');
+      TextEditingController(
+          text: Units.current.pricePerVolumeValue(1.5).toStringAsFixed(2));
   bool _loading = false;
   bool _selectingOrigin = true;
   bool _locatingOrigin = false;
@@ -157,9 +160,10 @@ class _PlanTripPageState extends State<PlanTripPage> {
         final distanceKm =
             ((route['distance'] as num?)?.toDouble() ?? 0) / 1000;
         final durationMin = ((route['duration'] as num?)?.toDouble() ?? 0) / 60;
-        final consumption =
-            double.tryParse(_consumptionController.text.trim()) ?? 0;
-        final price = double.tryParse(_priceController.text.trim()) ?? 0;
+        final consumption = Units.current.toLPer100Km(
+            double.tryParse(_consumptionController.text.trim()) ?? 0);
+        final price = Units.current.toPricePerLitre(
+            double.tryParse(_priceController.text.trim()) ?? 0);
         final fuelCost = consumption > 0 && price > 0
             ? distanceKm * (consumption / 100.0) * price
             : null;
@@ -301,9 +305,9 @@ class _PlanTripPageState extends State<PlanTripPage> {
                 controller: _consumptionController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Consumption',
-                  suffixText: 'L/100km',
+                  suffixText: Units.current.consumptionUnit,
                 ),
               ),
             ),
@@ -313,9 +317,9 @@ class _PlanTripPageState extends State<PlanTripPage> {
                 controller: _priceController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Fuel price',
-                  suffixText: '/L',
+                  suffixText: Units.current.pricePerVolumeUnit,
                 ),
               ),
             ),
@@ -475,7 +479,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
                   ),
                 ),
                 subtitle: Text(
-                  '${_routes[i].distanceKm.toStringAsFixed(1)} km • '
+                  '${Units.current.distance(_routes[i].distanceKm, digits: 1)} • '
                   '${_routes[i].durationMin.toStringAsFixed(0)} min'
                   '${_routes[i].fuelCost != null ? ' • ${_routes[i].fuelCost!.toStringAsFixed(2)} est. cost' : ''}',
                   style: TextStyle(

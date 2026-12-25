@@ -158,7 +158,13 @@ class Vehicle(models.Model):
         validators=[MinValueValidator(Decimal('0.01'))],
     )
     electric_range_km = models.PositiveIntegerField(null=True, blank=True)
+    # Best current figure: the last real reading plus the distance driven since (an estimate).
     odometer_km = models.PositiveIntegerField(default=0)
+    # The last reading a person actually read off the dashboard. The estimate can never be below it.
+    odometer_confirmed_km = models.PositiveIntegerField(default=0)
+    odometer_updated_at = models.DateTimeField(null=True, blank=True)
+    # Learned from each new reading: real distance / distance we had estimated (GPS usually under-reads).
+    distance_factor = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal('1.0000'))
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default='simulation'
     )
@@ -180,6 +186,12 @@ class Vehicle(models.Model):
                 name='unique_owner_license_plate',
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        # A reading typed in when the vehicle is created came from a person: it is the first confirmed one.
+        if self._state.adding and not self.odometer_confirmed_km:
+            self.odometer_confirmed_km = self.odometer_km
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

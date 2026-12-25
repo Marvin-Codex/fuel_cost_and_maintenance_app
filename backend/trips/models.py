@@ -51,6 +51,17 @@ class Trip(models.Model):
     fuel_cost = models.DecimalField(max_digits=14, decimal_places=2, editable=False)
     notes = models.TextField(blank=True)
     client_id = models.UUIDField(null=True, blank=True)
+    # System estimates, recomputed whenever the trip or its refills change and kept as a
+    # record of what the system believed (training data for the models). Never overwrite
+    # the measured fields above.
+    est_fuel_used_liters = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True, editable=False)
+    est_fuel_cost = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
+    est_price_per_liter = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, editable=False)
+    est_consumption_l100 = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, editable=False)
+    est_tank_start_liters = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, editable=False)
+    est_tank_end_liters = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, editable=False)
+    est_basis = models.CharField(max_length=20, blank=True, editable=False)  # refills|trips|vehicle|default
+    est_updated_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -210,3 +221,26 @@ class GpsPoint(models.Model):
     def __str__(self):
         return f'GPS {self.latitude},{self.longitude} [{self.timestamp:%H:%M:%S}]'
 
+
+
+class TripShare(models.Model):
+    """A read-only, expiring public link to one trip's trail. Only a hash of the token is stored."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='shares')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    # Privacy: trim the start/end of the path (home, office) and hide the place names by default.
+    trim_ends = models.BooleanField(default=True)
+    show_places = models.BooleanField(default=False)
+    view_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None and self.expires_at > timezone.now()

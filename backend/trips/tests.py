@@ -49,7 +49,25 @@ class TripAPITests(APITestCase):
         self.vehicle.refresh_from_db()
         self.assertEqual(self.vehicle.odometer_km, 10032)
 
-    def test_manual_distance_without_end_reading_does_not_change_vehicle_odometer(self):
+    def _odo_trip(self, start, end):
+        started_at = timezone.now() - timedelta(hours=1)
+        return self.client.post(reverse('trips:trip-list'), {
+            'vehicle': str(self.vehicle.id), 'start_location': 'A', 'destination': 'B',
+            'started_at': started_at.isoformat(), 'ended_at': (started_at + timedelta(minutes=30)).isoformat(),
+            'distance_km': str(end - start) + '.00', 'start_odometer_km': start, 'end_odometer_km': end,
+        }, format='json')
+
+    def test_offline_odometer_trip_keeps_the_start_reading_its_driver_noted(self):
+        res = self._odo_trip(9980, 10030)  # the server's odometer is 10000; the driver noted 9980
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data['start_odometer_km'], 9980)
+        self.assertEqual(res.data['distance_km'], '50.00')
+
+    def test_a_noted_start_at_or_above_the_end_is_not_honoured(self):
+        res = self._odo_trip(10040, 10030)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+
+    def test_distance_without_end_reading_moves_the_odometer_as_an_estimate(self):
         started_at = timezone.now() - timedelta(hours=1)
         response = self.client.post(
             reverse('trips:trip-list'),
@@ -66,7 +84,8 @@ class TripAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.vehicle.refresh_from_db()
-        self.assertEqual(self.vehicle.odometer_km, 10000)
+        self.assertEqual(self.vehicle.odometer_km, 10032)
+        self.assertEqual(self.vehicle.odometer_confirmed_km, 10000)
 
     def test_start_and_complete_trip_derive_distance_from_odometer(self):
         response = self.client.post(
@@ -125,8 +144,8 @@ class TripAPITests(APITestCase):
             format='json',
         )
         self.assertEqual(started.status_code, status.HTTP_201_CREATED, started.data)
-        self.vehicle.odometer_km = 10050
-        self.vehicle.save(update_fields=['odometer_km'])
+        self.vehicle.odometer_km = self.vehicle.odometer_confirmed_km = 10050
+        self.vehicle.save(update_fields=['odometer_km', 'odometer_confirmed_km'])
         response = self.client.patch(
             reverse('trips:trip-detail', args=[started.data['id']]),
             {'end_odometer_km': 10040},
@@ -369,3 +388,73 @@ class GpsPointAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         point = GpsPoint.objects.first()
         self.assertEqual(point.vehicle.id, self.vehicle.id)
+
+
+class TripTrackTests(APITestCase):
+    """The saved trail: every point with its time, plus statistics."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username='track-owner', password='test-pass-123')
+        self.vehicle = make_vehicle(self.owner, name='Hilux', license_plate='TRK1', odometer_km=1000)
+        self.start = timezone.now() - timedelta(hours=1)
+        self.trip = Trip.objects.create(
+            owner=self.owner, vehicle=self.vehicle, start_location='A', destination='B',
+            started_at=self.start, ended_at=self.start + timedelta(minutes=10),
+            distance_km=Decimal('1.00'), end_odometer_km=1001)
+        self.client.force_authenticate(self.owner)
+
+    def upload(self, points, trip=None):
+        return self.client.post(
+            reverse('trips:trip-gps-points-batch', args=[(trip or self.trip).id]),
+            {'points': points}, format='json')
+
+    def pt(self, seconds, lat, lng=32.58, **extra):
+        return {'latitude': lat, 'longitude': lng,
+                'timestamp': (self.start + timedelta(seconds=seconds)).isoformat(), **extra}
+
+    def test_track_includes_driving_insights(self):
+        self.upload([self.pt(0, 0.300, speed_kmh='0'), self.pt(2, 0.3003, speed_kmh='36'),
+                     self.pt(4, 0.3006, speed_kmh='0')])
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 200, res.data)
+        ins = res.data['insights']
+        self.assertEqual((ins['harsh_acceleration'], ins['harsh_braking']), (1, 1))
+        self.assertEqual({e['type'] for e in ins['events']}, {'harsh_acceleration', 'harsh_braking'})
+
+    def test_track_returns_ordered_points_and_stats(self):
+        # ~111 m north per 0.001 deg, 60 s each => ~6.7 km/h; then a stop.
+        self.upload([self.pt(120, 0.302, speed_kmh='7.0'), self.pt(0, 0.300, speed_kmh='0.0'),
+                     self.pt(60, 0.301, speed_kmh='6.0'), self.pt(180, 0.302)])
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 200, res.data)
+        times = [p['timestamp'] for p in res.data['points']]
+        self.assertEqual(times, sorted(times))
+        stats = res.data['stats']
+        self.assertEqual(stats['point_count'], 4)
+        self.assertAlmostEqual(stats['distance_km'], 0.222, delta=0.005)
+        self.assertEqual(stats['duration_seconds'], 180)
+        self.assertAlmostEqual(stats['avg_speed_kmh'], 4.4, delta=0.2)
+        self.assertEqual(stats['max_speed_kmh'], 7.0)  # the device's own reading wins
+        self.assertEqual(stats['stopped_seconds'], 60)  # the last minute did not move
+        self.assertEqual(res.data['trip']['id'], str(self.trip.id))
+
+    def test_track_of_a_trip_without_points_is_empty_not_an_error(self):
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['points'], [])
+        self.assertEqual(res.data['stats']['point_count'], 0)
+
+    def test_resending_points_does_not_double_the_trail(self):
+        batch = [self.pt(0, 0.300), self.pt(60, 0.301)]
+        self.assertEqual(self.upload(batch).data['created_count'], 2)
+        again = self.upload(batch)
+        self.assertEqual((again.data['created_count'], again.data['duplicate_count']), (0, 2))
+        self.assertEqual(self.trip.gps_points.count(), 2)
+
+    def test_someone_elses_trip_trail_is_not_visible(self):
+        self.upload([self.pt(0, 0.300), self.pt(60, 0.301)])
+        stranger = User.objects.create_user(username='track-stranger', password='test-pass-123')
+        self.client.force_authenticate(stranger)
+        res = self.client.get(reverse('trips:trip-track', args=[self.trip.id]))
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(self.upload([self.pt(120, 0.5)]).status_code, 404)

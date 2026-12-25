@@ -48,6 +48,11 @@ class FuelRecordViewSet(VehicleScopedViewSet):
                     'date_to': 'End date must be on or after the start date.'
                 })
 
+        trip_id = self.request.query_params.get('trip')
+        if trip_id:
+            queryset = queryset.filter(trip_id=trip_id)
+        if self.request.query_params.get('unattached') in ('1', 'true'):
+            queryset = queryset.filter(trip__isnull=True)
         fuel_type = self.request.query_params.get('fuel_type')
         if fuel_type and fuel_type not in dict(Vehicle.FUEL_TYPES):
             raise ValidationError({'fuel_type': 'Select a valid fuel type.'})
@@ -158,7 +163,9 @@ class FuelRecordViewSet(VehicleScopedViewSet):
                 'Fuel use cannot be estimated while a trip is still in progress.'
             )
             return result, []
-        if trips_since_refill.filter(fuel_consumed_liters__isnull=True).exists():
+        if trips_since_refill.filter(
+            fuel_consumed_liters__isnull=True, est_fuel_used_liters__isnull=True
+        ).exists():
             result['unavailable_reason'] = (
                 'Fuel use is missing for one or more trips since the last full tank.'
             )
@@ -172,9 +179,12 @@ class FuelRecordViewSet(VehicleScopedViewSet):
         purchased_after = sum(
             (record.quantity_liters for record in later_purchases), ZERO_LITERS
         )
-        consumed_after = trips_since_refill.aggregate(
-            value=Sum('fuel_consumed_liters')
-        )['value'] or ZERO_LITERS
+        # Measured fuel where the trip has it, otherwise the system's own estimate.
+        consumed_after = sum(
+            (t.fuel_consumed_liters if t.fuel_consumed_liters is not None else t.est_fuel_used_liters
+             for t in trips_since_refill),
+            ZERO_LITERS,
+        )
         capacity = Decimal(vehicle.tank_capacity_liters)
         remaining = capacity + purchased_after - consumed_after
         if remaining < 0 or remaining > capacity:
@@ -301,7 +311,10 @@ class FuelRecordViewSet(VehicleScopedViewSet):
         latest_purchase = scoped_records.order_by(
             '-date', '-purchased_at'
         ).first()
-        if latest_purchase and latest_purchase.odometer_km > vehicle.odometer_km:
+        if (
+            latest_purchase and latest_purchase.odometer_km is not None
+            and latest_purchase.odometer_km > vehicle.odometer_km
+        ):
             response['alerts'].append({
                 'code': 'refueling_odometer_inconsistent',
                 'severity': 'warning',
@@ -363,7 +376,7 @@ class FuelRecordViewSet(VehicleScopedViewSet):
         )
         full_tank_indices = [
             index for index, purchase in enumerate(purchases)
-            if purchase.is_full_tank
+            if purchase.is_full_tank and purchase.odometer_km is not None
         ]
         refill_efficiency = []
         for previous_index, current_index in zip(

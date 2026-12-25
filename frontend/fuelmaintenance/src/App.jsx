@@ -9,6 +9,7 @@ import { SkeletonCard } from './components/ui/Feedback'
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const SharedTrip = lazy(() => import('./pages/SharedTrip'))
 const SuperAdminManage = lazy(() => import('./pages/SuperAdminManage'))
 
 /** Placeholder shown while a lazy route chunk downloads. */
@@ -34,7 +35,7 @@ function UseAuthRedirect() {
 
   useEffect(() => {
     // Never redirect users already on a public page.
-    if (PUBLIC_PATHS.includes(location.pathname)) return
+    if (PUBLIC_PATHS.includes(location.pathname) || location.pathname.startsWith('/shared/')) return
     if (!hasSession()) {
       // Store the intended destination so we can redirect after login
       const intended = location.pathname + (location.search ? location.search : '')
@@ -96,6 +97,9 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+
+        {/* Public, read-only trip link. No login. */}
+        <Route path="/shared/trip/:token" element={<SharedTrip />} />
 
         {/* Protected dashboard route - redirects to login if no session */}
         <Route path="/dashboard" element={<PrivateRoute element={<Dashboard />} />} />

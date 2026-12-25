@@ -148,6 +148,14 @@ export function createFuelRecord(payload, options = {}) {
   return request('/api/v1/fuel-records/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to log the fill-up.' })
 }
 
+export function updateFuelRecord(id, payload, options = {}) {
+  return request(`/api/v1/fuel-records/${id}/`, { ...options, method: 'PATCH', body: payload, errorMessage: 'Unable to update the fill-up.' })
+}
+
+export function deleteFuelRecord(id, options = {}) {
+  return request(`/api/v1/fuel-records/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to delete the fill-up.' })
+}
+
 /* Trips */
 
 export function listTrips(params = {}, options = {}) {
@@ -170,6 +178,14 @@ export function createMaintenanceRecord(payload, options = {}) {
   return request('/api/v1/maintenance-records/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to log the service.' })
 }
 
+export function updateMaintenanceRecord(id, payload, options = {}) {
+  return request(`/api/v1/maintenance-records/${id}/`, { ...options, method: 'PATCH', body: payload, errorMessage: 'Unable to update the service.' })
+}
+
+export function deleteMaintenanceRecord(id, options = {}) {
+  return request(`/api/v1/maintenance-records/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to delete the service.' })
+}
+
 export function listMaintenanceReminders(params = {}, options = {}) {
   return request(`/api/v1/maintenance-reminders/${query(params)}`, { ...options, errorMessage: 'Unable to load reminders.' })
     .then(unwrapList)
@@ -186,6 +202,18 @@ export function completeMaintenanceReminder(id, options = {}) {
     method: 'POST',
     errorMessage: 'Unable to complete the reminder.',
   })
+}
+
+export function createMaintenanceReminder(payload, options = {}) {
+  return request('/api/v1/maintenance-reminders/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to create the reminder.' })
+}
+
+export function deleteMaintenanceReminder(id, options = {}) {
+  return request(`/api/v1/maintenance-reminders/${id}/`, { ...options, method: 'DELETE', errorMessage: 'Unable to delete the reminder.' })
+}
+
+export function dismissMaintenanceReminder(id, options = {}) {
+  return request(`/api/v1/maintenance-reminders/${id}/dismiss/`, { ...options, method: 'POST', errorMessage: 'Unable to dismiss the reminder.' })
 }
 
 /* Server-side summaries (same aggregates the overview cards use) */
@@ -255,4 +283,59 @@ export async function downloadDataExport() {
   link.download = 'vehicle-data-export.csv'
   link.click()
   URL.revokeObjectURL(url)
+}
+
+/** Download the analytics report (same filters as the page) as a PDF (needs `analytics.export`). */
+export async function downloadAnalyticsPdf(params = {}) {
+  async function doFetch() {
+    const headers = {}
+    const accessToken = auth.readToken()
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+    const workspace = getActiveWorkspaceId()
+    if (workspace) headers['X-Workspace'] = String(workspace)
+    try {
+      return await fetch(`${API_BASE_URL}/api/v1/dashboard/analytics/pdf/${query(params)}`, { headers })
+    } catch {
+      throw new Error('Cannot reach the server. The PDF export is unavailable right now.')
+    }
+  }
+  let response = await doFetch()
+  if (response.status === 401 && (await auth.refresh())) response = await doFetch()
+  if (response.status === 401) {
+    auth.logout()
+    if (typeof window !== 'undefined') window.location.assign('/login')
+    throw new Error('Your session expired. Please sign in again.')
+  }
+  if (response.status === 403) throw new Error('Your plan or role does not include report exports.')
+  if (!response.ok) throw new Error('The PDF export failed. Please try again.')
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'analytics-report.pdf'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export function fetchAnalyticsReport(params = {}, options = {}) {
+  return request(`/api/v1/dashboard/analytics/${query(params)}`, { ...options, errorMessage: 'Unable to load analytics.' })
+}
+
+export function fetchCurrentFuelPrices(options = {}) {
+  return request('/api/v1/fuel-prices/current/', { ...options, errorMessage: 'Unable to load fuel prices.' })
+}
+
+export function setFuelPrice(payload, options = {}) {
+  return request('/api/v1/fuel-prices/', { ...options, method: 'POST', body: payload, errorMessage: 'Unable to save the fuel price.' })
+}
+
+export function listFuelPriceHistory(params = {}, options = {}) {
+  return request(`/api/v1/fuel-prices/${query(params)}`, { ...options, errorMessage: 'Unable to load price history.' }).then(unwrapList)
+}
+
+/* Trip fuel: refills attached to a trip and the system's stored estimates */
+
+export function fetchTripFuelStatus(tripId, distanceKm, options = {}) {
+  return request(`/api/v1/trips/${tripId}/fuel-status/${query(distanceKm ? { distance_km: distanceKm } : {})}`, {
+    ...options, errorMessage: 'Unable to load the trip fuel estimate.',
+  })
 }

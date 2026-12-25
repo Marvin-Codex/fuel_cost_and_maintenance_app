@@ -27,7 +27,7 @@ function firstMessage(body) {
   return null
 }
 
-async function request(path, { method = 'GET', body, signal, params } = {}) {
+export async function request(path, { method = 'GET', body, signal, params } = {}) {
   const query = params
     ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
     : ''

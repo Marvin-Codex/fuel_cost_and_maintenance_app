@@ -1,0 +1,12 @@
+.sh-panel { margin: 8px 0; padding: 12px; border: 1px solid rgba(148,163,184,.35); border-radius: 10px; font-size: 13px; }
+.sh-panel header { display: flex; justify-content: space-between; align-items: center; }
+.sh-panel header button { background: none; border: 0; color: inherit; cursor: pointer; }
+.sh-hint { margin: 6px 0; opacity: .75; }
+.sh-form { display: grid; gap: 6px; }
+.sh-form label { display: flex; gap: 8px; align-items: center; }
+.sh-fresh { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sh-fresh input { flex: 1 1 260px; min-width: 0; padding: 6px; }
+.sh-fresh small { flex-basis: 100%; opacity: .75; }
+.sh-note { margin: 6px 0 0; }
+.sh-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.sh-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }

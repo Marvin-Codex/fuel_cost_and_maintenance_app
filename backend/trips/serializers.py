@@ -32,6 +32,15 @@ class TripSerializer(VehicleScopedSerializerMixin, serializers.ModelSerializer):
     average_speed_kmh = serializers.FloatField(read_only=True)
     fuel_economy_l_per_100km = serializers.FloatField(read_only=True)
     fuel_cost = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    refuelled = serializers.SerializerMethodField()
+
+    def get_refuelled(self, trip):
+        rows = list(trip.fuel_records.all())
+        return {
+            'count': len(rows),
+            'liters': float(sum((r.quantity_liters for r in rows), 0)),
+            'cost': float(sum((r.total_cost for r in rows), 0)),
+        }
 
     class Meta:
         model = Trip
@@ -42,10 +51,14 @@ class TripSerializer(VehicleScopedSerializerMixin, serializers.ModelSerializer):
             'fuel_consumed_liters', 'fuel_price_per_liter', 'fuel_cost',
             'max_speed_kmh', 'overspeed_events', 'hard_braking_events',
             'excessive_idling_seconds', 'notes', 'client_id',
+            'est_fuel_used_liters', 'est_fuel_cost', 'est_price_per_liter', 'est_consumption_l100',
+            'est_tank_start_liters', 'est_tank_end_liters', 'est_basis', 'est_updated_at', 'refuelled',
             'created_at', 'updated_at',
         ]
         read_only_fields = [
-            'id', 'start_odometer_km', 'created_at', 'updated_at'
+            'id', 'start_odometer_km', 'created_at', 'updated_at',
+            'est_fuel_used_liters', 'est_fuel_cost', 'est_price_per_liter', 'est_consumption_l100',
+            'est_tank_start_liters', 'est_tank_end_liters', 'est_basis', 'est_updated_at',
         ]
 
     def validate(self, attrs):
@@ -68,6 +81,16 @@ class TripSerializer(VehicleScopedSerializerMixin, serializers.ModelSerializer):
 
         if self.instance is None and vehicle is not None:
             start_odometer = vehicle.odometer_km
+            # A finished odometer trip logged offline carries the reading its driver noted at the start.
+            # Only honoured together with an end reading, so it cannot open a trip with a made-up start.
+            noted = self.initial_data.get('start_odometer_km') if hasattr(self, 'initial_data') else None
+            if end_odometer is not None and noted not in (None, ''):
+                try:
+                    noted = int(noted)
+                except (TypeError, ValueError):
+                    noted = None
+                if noted is not None and 0 <= noted < end_odometer:
+                    start_odometer = noted
             attrs['start_odometer_km'] = start_odometer
 
         finishing_open_trip = (

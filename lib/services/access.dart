@@ -9,6 +9,8 @@ class Permission {
 
   static const view = Permission('vehicles.view', 'View vehicles');
   static const analyticsView = Permission('analytics.view', 'View analytics');
+  static const analyticsExport =
+      Permission('analytics.export', 'Export analytics reports');
   static const telemetryManage =
       Permission('telemetry.manage', 'Manage vehicle gateways');
   static const add = Permission('vehicles.add', 'Add vehicles');
@@ -17,13 +19,18 @@ class Permission {
   static const assign = Permission('vehicles.assign', 'Assign vehicles');
   static const fuelView = Permission('fuel.view', 'View fuel records');
   static const fuelAdd = Permission('fuel.add', 'Log fuel purchases');
+  static const fuelEdit = Permission('fuel.edit', 'Edit fuel records');
+  static const fuelDelete = Permission('fuel.delete', 'Delete fuel records');
   static const maintenanceView =
       Permission('maintenance.view', 'View service records');
   static const maintenanceAdd = Permission('maintenance.add', 'Log service');
+  static const maintenanceDelete =
+      Permission('maintenance.delete', 'Delete service records');
   static const maintenanceEdit =
       Permission('maintenance.edit', 'Edit service records');
   static const tripsView = Permission('trips.view', 'View trips');
   static const tripsAdd = Permission('trips.add', 'Record trips');
+  static const tripsEdit = Permission('trips.edit', 'Edit and share trips');
   static const membersManage =
       Permission('members.manage', 'Invite and remove members');
   static const workspaceManage =
@@ -66,6 +73,7 @@ const _memberRole = RolePreset('member', 'Member', [
   Permission.maintenanceAdd,
   Permission.tripsView,
   Permission.tripsAdd,
+  Permission.tripsEdit,
 ]);
 
 const _adminPermissions = <Permission>[
@@ -81,6 +89,7 @@ const _adminPermissions = <Permission>[
   Permission.maintenanceEdit,
   Permission.tripsView,
   Permission.tripsAdd,
+  Permission.tripsEdit,
   Permission.membersManage,
 ];
 
@@ -141,8 +150,12 @@ class Access {
           'vehicles.delete',
           'fuel.view',
           'fuel.add',
+          'fuel.edit',
+          'fuel.delete',
           'maintenance.view',
           'maintenance.add',
+          'maintenance.edit',
+          'maintenance.delete',
           'trips.view',
           'trips.add',
         },

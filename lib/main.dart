@@ -5,8 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'features/map/map_api.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
+import 'features/tracking/tracker_api.dart';
+import 'screens/analytics_page.dart';
+import 'features/tracking/tracking_page.dart';
 import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
@@ -15,6 +19,9 @@ import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
 import 'screens/telemetry_page.dart';
 import 'screens/trips_page.dart';
+import 'services/background_sync.dart';
+import 'services/fuel_price_book.dart';
+import 'services/units.dart';
 import 'services/access.dart';
 import 'services/api_service.dart';
 import 'services/local_fuel_store.dart';
@@ -22,6 +29,7 @@ import 'services/local_gps_store.dart';
 import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
+import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
 import 'widgets/pull_to_refresh.dart';
 
@@ -44,7 +52,11 @@ String? _displayName(Map<String, dynamic>? profile) {
   return username == null || username.isEmpty ? null : username;
 }
 
-void main() => runApp(const FuelMaintenanceApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(scheduleBackgroundSync());
+  runApp(const FuelMaintenanceApp());
+}
 
 class FuelMaintenanceApp extends StatefulWidget {
   const FuelMaintenanceApp({super.key});
@@ -92,6 +104,24 @@ class _DashboardPageState extends State<DashboardPage> {
   int _selectedIndex = 0;
   bool _moreSheetOpen = false;
   double _fuelPricePerLitre = 1.50;
+  FuelPriceBook _priceBook = FuelPriceBook();
+
+  /// Going price per litre for a vehicle's own fuel type (petrol and diesel differ).
+  /// Number as typed in forms: up to 3 decimals, no trailing zeros.
+  String _shown(double v) {
+    final t = v.toStringAsFixed(3);
+    return t.contains('.') ? t.replaceFirst(RegExp(r'\.?0+$'), '') : t;
+  }
+
+  double _priceFor(Vehicle vehicle) =>
+      _priceBook.current(vehicle.fuelType) ?? _fuelPricePerLitre;
+
+  Future<void> _rememberFuelPrice(String fuelType, double price) async {
+    if (!_priceBook.set(fuelType, price)) return;
+    await _vehicleStore.putSetting(
+        FuelPriceBook.storageKey, _priceBook.toJsonString());
+    if (_hasSession) unawaited(_api.setFuelPrice(fuelType, price));
+  }
   String _currency = 'UGX';
   String _units = 'metric';
   String _language = 'en';
@@ -114,6 +144,8 @@ class _DashboardPageState extends State<DashboardPage> {
   final AppDatabase _appDatabase = AppDatabase();
   late final MapCache _mapCache = MapCache(_appDatabase);
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
+  late final ReminderNotifications _reminderNotifications =
+      ReminderNotifications(_vehicleStore);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
   late final LocalTripStore _tripStore = LocalTripStore(_appDatabase);
   late final LocalGpsStore _gpsStore = LocalGpsStore(_appDatabase);
@@ -257,6 +289,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         _currency = (preferences['currency'] ?? _currency).toString();
         _units = (preferences['units'] ?? _units).toString();
+        Units.current = Units.fromName(_units);
         _language = (preferences['language'] ?? _language).toString();
         _notificationsEnabled = preferences['notifications_enabled'] != false;
         if (preferences['alert_settings'] is Map) {
@@ -283,6 +316,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _loadStores() async {
     await _vehicleStore.load();
+    _priceBook = FuelPriceBook.fromJsonString(
+        await _vehicleStore.setting(FuelPriceBook.storageKey));
     await _fuelStore.load();
     await _tripStore.load();
     await _maintenanceStore.load();
@@ -324,9 +359,26 @@ class _DashboardPageState extends State<DashboardPage> {
             ?.id;
       }
       unawaited(_loadDashboardOverview());
+      unawaited(_refreshReminderNotifications());
     } catch (_) {
     } finally {
       if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  /// Phone notifications for service reminders (scheduled for dates, shown when distance is due).
+  Future<void> _refreshReminderNotifications() async {
+    if (!_hasSession || !_access.can(Permission.maintenanceView)) return;
+    try {
+      final reminders = await _api.listMaintenanceReminders();
+      await _reminderNotifications.refresh(
+        reminders,
+        enabled: _notificationsEnabled,
+        labelFor: (id) =>
+            _vehicleStore.vehicles.where((v) => v.id == id).firstOrNull?.label ?? '',
+      );
+    } catch (_) {
+      // Offline: the notifications already scheduled stay as they are.
     }
   }
 
@@ -338,6 +390,7 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() {
         _currency = (preferences['currency'] ?? _currency).toString();
         _units = (preferences['units'] ?? _units).toString();
+        Units.current = Units.fromName(_units);
         _language = (preferences['language'] ?? _language).toString();
         _notificationsEnabled = preferences['notifications_enabled'] != false;
         if (preferences['alert_settings'] is Map) {
@@ -407,6 +460,8 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   bool get _canModerateMap => _hasSession && _access.isMapModerator;
+  bool get _canViewAnalytics => _access.can(Permission.analyticsView);
+  bool get _canViewTracking => _hasSession && _access.can(Permission.analyticsView);
 
   void _showMoreDestinations() {
     HapticFeedback.lightImpact();
@@ -415,8 +470,9 @@ class _DashboardPageState extends State<DashboardPage> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -474,6 +530,30 @@ class _DashboardPageState extends State<DashboardPage> {
                   setState(() => _selectedIndex = 7);
                 },
               ),
+              if (_canViewAnalytics)
+                _MoreSheetTile(
+                  icon: Icons.insights_rounded,
+                  title: 'Analytics',
+                  subtitle: 'Expenses, trips, distance & more with filters',
+                  selected: _selectedIndex == 10,
+                  scheme: scheme,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _selectedIndex = 10);
+                  },
+                ),
+              if (_canViewTracking)
+                _MoreSheetTile(
+                  icon: Icons.satellite_alt_rounded,
+                  title: 'Vehicle tracking',
+                  subtitle: 'Live GPS tracker positions & routes',
+                  selected: _selectedIndex == 9,
+                  scheme: scheme,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _selectedIndex = 9);
+                  },
+                ),
               // Staff only: never even listed for regular users.
               if (_canModerateMap)
                 _MoreSheetTile(
@@ -581,7 +661,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _buildCenterMoreDestination() {
     final isMoreRoute =
-        const {3, 5, 6, 7, 8}.contains(_selectedIndex);
+        const {3, 5, 6, 7, 8, 9, 10}.contains(_selectedIndex);
     final active = _moreSheetOpen || isMoreRoute;
     final scheme = Theme.of(context).colorScheme;
 
@@ -720,12 +800,48 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  /// Overview shortcuts, most-used first. Each one is offered only if the role may do it.
+  List<_QuickAction> _quickActions() {
+    void go(int index) => setState(() => _selectedIndex = index);
+    return [
+      if (_access.canRecordTrip)
+        _QuickAction(Icons.play_circle_outline_rounded, 'Record a trip',
+            'Start GPS or odometer trip', () => go(3)),
+      _QuickAction(Icons.route_rounded, 'Plan a trip',
+          'Compare routes, estimate fuel', () => go(5)),
+      if (_access.canLogFuel)
+        _QuickAction(Icons.local_gas_station_outlined, 'Log fuel',
+            'Keep consumption accurate', _showAddFuelDialog),
+      if (_access.can(Permission.maintenanceView))
+        _QuickAction(Icons.build_outlined, 'Service',
+            'Reminders and history', () => go(4)),
+      if (!_access.canRecordTrip && _access.can(Permission.tripsView))
+        _QuickAction(Icons.history_rounded, 'Trip history',
+            'Trails, replay, share', () => go(3)),
+      _QuickAction(Icons.map_rounded, 'Community map',
+          'Stations, garages, places', () => go(7)),
+    ];
+  }
+
   Future<void> _showSettingsDialog() async {
     final alerts = Map<String, dynamic>.from(_alertSettings);
     final thresholds = Map<String, dynamic>.from(_thresholds);
-    final controller = TextEditingController(
-      text: _fuelPricePerLitre.toStringAsFixed(2),
-    );
+    // One price per fuel type the person's vehicles use (petrol and diesel differ).
+    final fuelTypes = {
+      for (final v in _vehicleStore.vehicles.where((v) => v.isActive))
+        v.fuelType.trim().toLowerCase(),
+      ..._priceBook.knownTypes,
+    }.toList()
+      ..sort();
+    if (fuelTypes.isEmpty) fuelTypes.add('petrol');
+    final priceControllers = {
+      for (final t in fuelTypes)
+        t: TextEditingController(
+            text: _priceBook.current(t) == null
+                ? ''
+                : _plain(Units.current
+                    .pricePerVolumeValue(_priceBook.current(t)!))),
+    };
     final lowFuelController = TextEditingController(
       text: '${thresholds['low_fuel_percent'] ?? 20}',
     );
@@ -733,7 +849,10 @@ class _DashboardPageState extends State<DashboardPage> {
       text: '${thresholds['engine_temperature_c'] ?? 105}',
     );
     final overspeedController = TextEditingController(
-      text: '${thresholds['overspeed_kmh'] ?? 100}',
+      text: Units.current
+          .speedValue(((thresholds['overspeed_kmh'] ?? 100) as num).toDouble())
+          .round()
+          .toString(),
     );
     var selectedCurrency = _currency;
     var selectedUnits = _units;
@@ -741,20 +860,25 @@ class _DashboardPageState extends State<DashboardPage> {
     var notificationsEnabled = _notificationsEnabled;
     var selectedThemeMode = widget.themeMode;
 
+    var askOdometer = await _vehicleStore.askForOdometer;
+    if (!mounted) return;
+
     showDialog<void>(
       context: context,
       builder: (context) => _OwnsControllers(
         controllers: [
-          controller,
+          ...priceControllers.values,
           lowFuelController,
           temperatureController,
           overspeedController,
         ],
         child: StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
             title: const Text('Settings'),
             content: SizedBox(
-              width: 420,
+              width: double.maxFinite,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -768,22 +892,22 @@ class _DashboardPageState extends State<DashboardPage> {
                     SizedBox(
                       width: double.infinity,
                       child: SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
                         segments: const [
                           ButtonSegment(
                             value: ThemeMode.system,
-                            icon:
-                                Icon(Icons.brightness_auto_outlined, size: 18),
-                            label: Text('Auto'),
+                            icon: Icon(Icons.brightness_auto_outlined),
+                            tooltip: 'Auto',
                           ),
                           ButtonSegment(
                             value: ThemeMode.light,
-                            icon: Icon(Icons.light_mode_outlined, size: 18),
-                            label: Text('Light'),
+                            icon: Icon(Icons.light_mode_outlined),
+                            tooltip: 'Light',
                           ),
                           ButtonSegment(
                             value: ThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_outlined, size: 18),
-                            label: Text('Dark'),
+                            icon: Icon(Icons.dark_mode_outlined),
+                            tooltip: 'Dark',
                           ),
                         ],
                         selected: {selectedThemeMode},
@@ -796,6 +920,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: supportedCurrencies.contains(selectedCurrency)
                           ? selectedCurrency
                           : 'UGX',
@@ -817,6 +942,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: selectedUnits,
                       decoration: const InputDecoration(
                         labelText: 'Units',
@@ -824,19 +950,40 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                       items: const [
                         DropdownMenuItem(
-                            value: 'metric', child: Text('Metric (km, L)')),
+                            value: 'metric', child: Text('Metric (km, L, km/h)')),
                         DropdownMenuItem(
                             value: 'imperial',
-                            child: Text('Imperial (mi, gal)')),
+                            child: Text('Imperial (mi, gal, mph)')),
                       ],
                       onChanged: (units) {
                         if (units != null) {
-                          setDialogState(() => selectedUnits = units);
+                          setDialogState(() {
+                            // Re-express the figures already typed in the new units.
+                            final from = Units.fromName(selectedUnits);
+                            final to = Units.fromName(units);
+                            priceControllers.forEach((_, c) {
+                              final v = double.tryParse(c.text.trim());
+                              if (v != null) {
+                                c.text = _plain(to.pricePerVolumeValue(
+                                    from.toPricePerLitre(v)));
+                              }
+                            });
+                            final sp =
+                                double.tryParse(overspeedController.text.trim());
+                            if (sp != null) {
+                              overspeedController.text = to
+                                  .speedValue(from.toKmh(sp))
+                                  .round()
+                                  .toString();
+                            }
+                            selectedUnits = units;
+                          });
                         }
                       },
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: selectedLanguage,
                       decoration: const InputDecoration(
                         labelText: 'Language',
@@ -853,17 +1000,29 @@ class _DashboardPageState extends State<DashboardPage> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: controller,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: 'Default fuel price per litre',
-                        prefixText: '$selectedCurrency ',
-                        prefixIcon:
-                            const Icon(Icons.local_gas_station_outlined),
-                      ),
+                    Text(
+                        'Fuel price per ${Units.fromName(selectedUnits).imperial ? 'gallon' : 'litre'}',
+                        style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Changing a price only affects new logs. Earlier logs keep the price they were saved with.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    for (final type in fuelTypes) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: priceControllers[type],
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
+                          labelText:
+                              '${type[0].toUpperCase()}${type.substring(1)} price',
+                          prefixText: '$selectedCurrency ',
+                          prefixIcon:
+                              const Icon(Icons.local_gas_station_outlined),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -871,6 +1030,15 @@ class _DashboardPageState extends State<DashboardPage> {
                       value: notificationsEnabled,
                       onChanged: (value) =>
                           setDialogState(() => notificationsEnabled = value),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Odometer check around trips'),
+                      subtitle: const Text(
+                          'Optional prompt that keeps service reminders accurate.'),
+                      value: askOdometer,
+                      onChanged: (value) =>
+                          setDialogState(() => askOdometer = value),
                     ),
                     for (final entry in alerts.entries)
                       SwitchListTile(
@@ -903,9 +1071,9 @@ class _DashboardPageState extends State<DashboardPage> {
                     TextField(
                       controller: overspeedController,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Overspeed threshold',
-                        suffixText: 'km/h',
+                        suffixText: Units.fromName(selectedUnits).speedUnit,
                       ),
                     ),
                   ],
@@ -919,14 +1087,28 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               FilledButton(
                 onPressed: () {
-                  final price = double.tryParse(controller.text.trim());
+                  final newPrices = <String, double>{};
+                  var pricesValid = true;
+                  priceControllers.forEach((type, c) {
+                    final text = c.text.trim();
+                    if (text.isEmpty) return;
+                    final value = double.tryParse(text);
+                    if (value == null || value <= 0) {
+                      pricesValid = false;
+                    } else {
+                      newPrices[type] =
+                          Units.fromName(selectedUnits).toPricePerLitre(value);
+                    }
+                  });
                   final lowFuel = int.tryParse(lowFuelController.text.trim());
                   final temperature =
                       int.tryParse(temperatureController.text.trim());
-                  final overspeed =
+                  final shownSpeed =
                       int.tryParse(overspeedController.text.trim());
-                  if (price == null ||
-                      price <= 0 ||
+                  final overspeed = shownSpeed == null
+                      ? null
+                      : Units.fromName(selectedUnits).toKmh(shownSpeed.toDouble()).round();
+                  if (!pricesValid ||
                       lowFuel == null ||
                       temperature == null ||
                       overspeed == null) {
@@ -950,11 +1132,17 @@ class _DashboardPageState extends State<DashboardPage> {
                     },
                   };
                   unawaited(_api.cachePreferences(patch));
+                  unawaited(_vehicleStore.setAskForOdometer(askOdometer));
                   widget.onThemeModeChanged(selectedThemeMode);
+                  newPrices.forEach(
+                      (type, value) => unawaited(_rememberFuelPrice(type, value)));
                   setState(() {
-                    _fuelPricePerLitre = price;
+                    if (newPrices.isNotEmpty) {
+                      _fuelPricePerLitre = newPrices.values.first;
+                    }
                     _currency = selectedCurrency;
                     _units = selectedUnits;
+                    Units.current = Units.fromName(selectedUnits);
                     _language = selectedLanguage;
                     _notificationsEnabled = notificationsEnabled;
                     _alertSettings = alerts;
@@ -1210,7 +1398,7 @@ class _DashboardPageState extends State<DashboardPage> {
                             Expanded(
                               child: Text(
                                 '${selectedPreset!.engine} • ${selectedPreset!.fuelType} • '
-                                '${selectedPreset!.tankCapacityLitres.toStringAsFixed(0)} L tank',
+                                '${Units.current.volume(selectedPreset!.tankCapacityLitres, digits: 0)} tank',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
@@ -1306,6 +1494,7 @@ class _DashboardPageState extends State<DashboardPage> {
           'combined_fuel_consumption_l_100km': vehicle.referenceConsumption,
           'seats': vehicle.seatingCapacity,
           'gross_weight_kg': vehicle.payloadCapacityKg,
+          if (vehicle.licensePlate != null) 'license_plate': vehicle.licensePlate,
         });
         if (response == null) {
           notice = 'Saved on this device. Server update was not accepted.';
@@ -1495,7 +1684,16 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
-  void _showAddFuelDialog() {
+  static String _plain(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(2);
+
+  void _showAddFuelDialog() => _showFuelDialog();
+
+  /// Add (or, with [editing], change) a fuel purchase. Litres, price per litre and total are
+  /// linked: changing litres or price recalculates the total (previewed live); typing a total
+  /// works the price back out. The odometer reading is optional.
+  void _showFuelDialog({FuelRecord? editing}) {
     final vehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     if (vehicles.isEmpty) {
@@ -1504,152 +1702,284 @@ class _DashboardPageState extends State<DashboardPage> {
       );
       return;
     }
-    var selectedVehicleId =
-        vehicles.any((vehicle) => vehicle.id == _selectedVehicleId)
+    String? selectedVehicleId = editing != null
+        ? editing.vehicleId
+        : (vehicles.any((vehicle) => vehicle.id == _selectedVehicleId)
             ? _selectedVehicleId
-            : vehicles.first.id;
-    final litres = TextEditingController();
-    final cost = TextEditingController();
-    final odometer = TextEditingController();
+            : vehicles.first.id);
+    final litres = TextEditingController(
+        text: editing == null ? '' : _shown(Units.current.volumeValue(editing.litres)));
+    double priceForSelected() {
+      final v = vehicles.firstWhere((v) => v.id == selectedVehicleId,
+          orElse: () => vehicles.first);
+      return _priceFor(v);
+    }
+
+    final price = TextEditingController(
+        text: editing != null
+            ? _plain(Units.current.pricePerVolumeValue(editing.costPerLitre))
+            : _plain(Units.current.pricePerVolumeValue(priceForSelected())));
+    final cost =
+        TextEditingController(text: editing == null ? '' : _plain(editing.cost));
+    final odometer = TextEditingController(
+        text: editing != null && editing.hasOdometer
+            ? Units.current.distanceValue(editing.odometer).toStringAsFixed(0)
+            : '');
     String? litresError;
     String? costError;
+    String? priceError;
     String? odometerError;
+
+    void recalcTotal() {
+      final l = double.tryParse(litres.text.trim());
+      final p = double.tryParse(price.text.trim());
+      if (l != null && p != null && l > 0 && p >= 0) {
+        cost.text = _plain(l * p);
+      }
+    }
+
+    void recalcPrice() {
+      final l = double.tryParse(litres.text.trim());
+      final t = double.tryParse(cost.text.trim());
+      if (l != null && t != null && l > 0 && t >= 0) {
+        price.text = _plain(t / l);
+      }
+    }
+
     showDialog<void>(
       context: context,
       builder: (context) => _OwnsControllers(
-        controllers: [litres, cost, odometer],
+        controllers: [litres, price, cost, odometer],
         child: StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Log fuel purchase'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButtonFormField<String>(
-                    value: selectedVehicleId,
-                    isExpanded: true,
-                    items: vehicles
-                        .map((vehicle) => DropdownMenuItem(
-                              value: vehicle.id,
-                              child: Text(vehicle.name),
-                            ))
-                        .toList(),
-                    onChanged: (id) =>
-                        setDialogState(() => selectedVehicleId = id),
-                    decoration: const InputDecoration(
-                      labelText: 'Vehicle',
-                      prefixIcon: Icon(Icons.directions_car_outlined),
+          builder: (context, setDialogState) {
+            final l = double.tryParse(litres.text.trim());
+            final t = double.tryParse(cost.text.trim());
+            final p = double.tryParse(price.text.trim());
+            final preview = (l != null && l > 0 && t != null)
+                ? '${l.toStringAsFixed(l == l.roundToDouble() ? 0 : 2)} ${Units.current.volumeUnit}'
+                    ' × $_currency ${_plain(p ?? (t / l))}${Units.current.pricePerVolumeUnit}'
+                    ' = $_currency ${_plain(t)}'
+                : 'Enter the litres to see the total.';
+            return AlertDialog(
+              title: Text(editing == null ? 'Log fuel purchase' : 'Edit fuel purchase'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: selectedVehicleId,
+                      isExpanded: true,
+                      items: vehicles
+                          .map((vehicle) => DropdownMenuItem(
+                                value: vehicle.id,
+                                child: Text(vehicle.label),
+                              ))
+                          .toList(),
+                      onChanged: (id) => setDialogState(() {
+                        selectedVehicleId = id;
+                        // A new log follows the chosen vehicle's fuel price; an edit
+                        // keeps the price it was saved with.
+                        if (editing == null) {
+                          price.text = _plain(Units.current
+                              .pricePerVolumeValue(priceForSelected()));
+                          recalcTotal();
+                        }
+                      }),
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle',
+                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: litres,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Volume',
-                      suffixText: 'L',
-                      prefixIcon: const Icon(Icons.local_gas_station_outlined),
-                      errorText: litresError,
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: litres,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Volume',
+                        suffixText: Units.current.volumeUnit,
+                        prefixIcon: const Icon(Icons.local_gas_station_outlined),
+                        errorText: litresError,
+                      ),
+                      onChanged: (_) => setDialogState(() {
+                        litresError = null;
+                        costError = null;
+                        recalcTotal();
+                      }),
                     ),
-                    onChanged: (_) {
-                      setDialogState(() => litresError = null);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: cost,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: 'Total cost',
-                      prefixText: '$_currency ',
-                      prefixIcon: const Icon(Icons.payments_outlined),
-                      errorText: costError,
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: price,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText:
+                            'Price per ${Units.current.imperial ? 'gallon' : 'litre'}',
+                        prefixText: '$_currency ',
+                        helperText: 'Starts from this fuel\'s price in Settings',
+                        prefixIcon: const Icon(Icons.price_change_outlined),
+                        errorText: priceError,
+                      ),
+                      onChanged: (_) => setDialogState(() {
+                        priceError = null;
+                        costError = null;
+                        recalcTotal();
+                      }),
                     ),
-                    onChanged: (_) {
-                      setDialogState(() => costError = null);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: odometer,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Odometer reading',
-                      suffixText: 'km',
-                      prefixIcon: const Icon(Icons.speed_outlined),
-                      errorText: odometerError,
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: cost,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Total cost',
+                        prefixText: '$_currency ',
+                        helperText: 'Calculated for you. Change it if the receipt differs.',
+                        prefixIcon: const Icon(Icons.payments_outlined),
+                        errorText: costError,
+                      ),
+                      onChanged: (_) => setDialogState(() {
+                        costError = null;
+                        recalcPrice();
+                      }),
                     ),
-                    onChanged: (_) {
-                      setDialogState(() => odometerError = null);
-                    },
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(preview,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: odometer,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Odometer reading (optional)',
+                        suffixText: Units.current.distanceUnit,
+                        prefixIcon: const Icon(Icons.speed_outlined),
+                        errorText: odometerError,
+                      ),
+                      onChanged: (_) =>
+                          setDialogState(() => odometerError = null),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel')),
-              FilledButton(
-                onPressed: selectedVehicleId == null
-                    ? null
-                    : () async {
-                        // Sanitize and validate inputs
-                        final litresText = litres.text.trim();
-                        final costText = cost.text.trim();
-                        final odometerText = odometer.text.trim();
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel')),
+                FilledButton(
+                  onPressed: selectedVehicleId == null
+                      ? null
+                      : () async {
+                          final shownLitres = double.tryParse(litres.text.trim());
+                          final litresValue = shownLitres == null
+                              ? null
+                              : Units.current.toLitres(shownLitres);
+                          final costValue = double.tryParse(cost.text.trim());
+                          final odometerText = odometer.text.trim();
+                          final shownOdo = odometerText.isEmpty
+                              ? null
+                              : double.tryParse(odometerText);
+                          final odometerValue =
+                              shownOdo == null ? null : Units.current.toKm(shownOdo).roundToDouble();
 
-                        final litresValue = double.tryParse(litresText);
-                        final costValue = double.tryParse(costText);
-                        final odometerValue = double.tryParse(odometerText);
+                          var hasError = false;
+                          if (litresValue == null || litresValue <= 0) {
+                            litresError = 'Enter a valid volume greater than 0';
+                            hasError = true;
+                          } else if (litresValue > 5000) {
+                            litresError = 'Volume seems too high';
+                            hasError = true;
+                          }
+                          if (costValue == null || costValue < 0) {
+                            costError = 'Enter a valid cost (0 or greater)';
+                            hasError = true;
+                          } else if (!costValue.isFinite || costValue > 99999999999) {
+                            costError = 'Cost is too large';
+                            hasError = true;
+                          }
+                          if (odometerText.isNotEmpty &&
+                              (odometerValue == null || odometerValue < 0)) {
+                            odometerError = 'Enter a valid odometer reading';
+                            hasError = true;
+                          } else if (odometerValue != null && odometerValue > 9999999) {
+                            odometerError = 'Odometer reading seems too high';
+                            hasError = true;
+                          }
+                          if (hasError) {
+                            setDialogState(() {});
+                            return;
+                          }
 
-                        bool hasError = false;
-                        if (litresValue == null || litresValue <= 0) {
-                          litresError = 'Enter a valid volume greater than 0';
-                          hasError = true;
-                        } else if (litresValue > 1000) {
-                          litresError = 'Volume seems too high (max 1000 L)';
-                          hasError = true;
-                        }
-                        if (costValue == null || costValue < 0) {
-                          costError = 'Enter a valid cost (0 or greater)';
-                          hasError = true;
-                        } else if (costValue > 10000) {
-                          costError = 'Cost seems too high (max 10000)';
-                          hasError = true;
-                        }
-                        if (odometerValue == null || odometerValue < 0) {
-                          odometerError = 'Enter a valid odometer reading';
-                          hasError = true;
-                        } else if (odometerValue > 9999999) {
-                          odometerError = 'Odometer reading seems too high';
-                          hasError = true;
-                        }
-
-                        if (hasError) {
-                          setDialogState(() {});
-                          return;
-                        }
-
-                        await _fuelStore.addRecord(
-                          vehicleId: selectedVehicleId!,
-                          litres: litresValue!,
-                          cost: costValue!,
-                          odometer: odometerValue!,
-                        );
-                        if (!mounted || !context.mounted) return;
-                        setState(() {});
-                        Navigator.pop(context);
-                      },
-                child: const Text('Save'),
-              ),
-            ],
-          ),
+                          if (editing == null) {
+                            await _fuelStore.addRecord(
+                              vehicleId: selectedVehicleId!,
+                              litres: litresValue!,
+                              cost: costValue!,
+                              odometer: odometerValue,
+                            );
+                            // The price used becomes this fuel's going price from now on;
+                            // earlier logs keep their own.
+                            final shownPrice = double.tryParse(price.text.trim());
+                            final usedPrice = shownPrice == null
+                                ? null
+                                : Units.current.toPricePerLitre(shownPrice);
+                            final chosen = vehicles.firstWhere(
+                                (v) => v.id == selectedVehicleId,
+                                orElse: () => vehicles.first);
+                            if (usedPrice != null && usedPrice > 0) {
+                              unawaited(
+                                  _rememberFuelPrice(chosen.fuelType, usedPrice));
+                            }
+                          } else {
+                            await _fuelStore.updateRecord(editing.copyWith(
+                              vehicleId: selectedVehicleId,
+                              litres: litresValue,
+                              cost: costValue,
+                              odometer: odometerValue ?? 0,
+                            ));
+                          }
+                          unawaited(_syncNow());
+                          if (!mounted || !context.mounted) return;
+                          setState(() {});
+                          Navigator.pop(context);
+                        },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteFuel(FuelRecord record) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete fuel purchase?'),
+        content: Text(
+            '${Units.current.volume(record.litres)} for $_currency ${_plain(record.cost)} will be removed. This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _fuelStore.deleteRecord(record.id);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Fuel purchase deleted.')));
+    unawaited(_syncNow());
   }
 
   @override
@@ -1658,6 +1988,10 @@ class _DashboardPageState extends State<DashboardPage> {
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final pages = [
       _DashboardContent(
+        actions: _quickActions(),
+        onOpenService: _access.can(Permission.maintenanceView)
+            ? () => setState(() => _selectedIndex = 4)
+            : null,
         vehicleCount: activeVehicles.length,
         fuelCount: _fuelStore.records
             .where((record) => record.vehicleId == _selectedVehicleId)
@@ -1683,7 +2017,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       _VehiclesContent(
         vehicles: _vehicleStore.vehicles,
-        fuelPricePerLitre: _fuelPricePerLitre,
+        priceFor: _priceFor,
         currency: _currency,
         onAdd: _access.canAddVehicle ? _showAddVehicleDialog : null,
         onEdit: _access.can(Permission.edit)
@@ -1706,6 +2040,11 @@ class _DashboardPageState extends State<DashboardPage> {
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
         onAdd: _access.canLogFuel ? _showAddFuelDialog : null,
+        onEdit: _access.can(Permission.fuelEdit)
+            ? (record) => _showFuelDialog(editing: record)
+            : null,
+        onDelete:
+            _access.can(Permission.fuelDelete) ? _confirmDeleteFuel : null,
         onRefresh: _fuelStore.load,
       ),
       TripsPage(
@@ -1714,6 +2053,10 @@ class _DashboardPageState extends State<DashboardPage> {
         vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         access: _access,
+        api: _api,
+        vehicleStore: _vehicleStore,
+        fuelStore: _fuelStore,
+        priceFor: _priceFor,
         onChanged: () => setState(() {}),
       ),
       MaintenancePage(
@@ -1722,6 +2065,7 @@ class _DashboardPageState extends State<DashboardPage> {
         vehicleId: _selectedVehicleId,
         api: _api,
         access: _access,
+        onSync: _syncNow,
         onChanged: () => setState(() {}),
       ),
       PlanTripPage(api: _api),
@@ -1741,10 +2085,27 @@ class _DashboardPageState extends State<DashboardPage> {
       _canModerateMap
           ? MapModerationPage(api: _api, isModerator: true)
           : const SizedBox.shrink(),
+      _canViewTracking
+          ? TrackingPage(api: TrackerApi(MapApi(_api)))
+          : const SizedBox.shrink(),
+      _canViewAnalytics
+          ? AnalyticsPage(
+              fuel: _fuelStore.records,
+              services: _maintenanceStore.records,
+              trips: _tripStore.trips,
+              vehicles: _vehicleStore.vehicles,
+              currency: _currency,
+              api: _hasSession ? _api : null,
+              canExport: _access.can(Permission.analyticsExport),
+            )
+          : const SizedBox.shrink(),
     ];
     // A staff-only page index is never shown to a non-moderator (e.g. after sign-out).
-    final safeIndex =
-        (_selectedIndex == 8 && !_canModerateMap) ? 0 : _selectedIndex;
+    final safeIndex = ((_selectedIndex == 8 && !_canModerateMap) ||
+            (_selectedIndex == 9 && !_canViewTracking) ||
+            (_selectedIndex == 10 && !_canViewAnalytics))
+        ? 0
+        : _selectedIndex;
 
     final scheme = Theme.of(context).colorScheme;
 
@@ -2145,6 +2506,7 @@ class _VehicleEditorDialog extends StatefulWidget {
 
 class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   late final TextEditingController _nameController;
+  late final TextEditingController _plateController;
   late final TextEditingController _makeController;
   late final TextEditingController _modelController;
   late final TextEditingController _yearController;
@@ -2173,6 +2535,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     super.initState();
     final vehicle = widget.vehicle;
     _nameController = TextEditingController(text: vehicle?.name ?? '');
+    _plateController = TextEditingController(text: vehicle?.licensePlate ?? '');
     _makeController = TextEditingController(text: vehicle?.manufacturer ?? '');
     _modelController = TextEditingController(text: vehicle?.model ?? '');
     _yearController = TextEditingController(
@@ -2180,10 +2543,10 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     );
     _engineController = TextEditingController(text: vehicle?.engine ?? '');
     _tankController = TextEditingController(
-      text: '${vehicle?.tankCapacityLitres ?? 50}',
+      text: _unitText(Units.current.volumeValue(vehicle?.tankCapacityLitres ?? 50)),
     );
     _consumptionController = TextEditingController(
-      text: '${vehicle?.referenceConsumption ?? 8}',
+      text: _unitText(Units.current.consumptionValue(vehicle?.referenceConsumption ?? 8) ?? 0),
     );
     _seatsController = TextEditingController(
       text: vehicle?.seatingCapacity?.toString() ?? '',
@@ -2199,6 +2562,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _plateController.dispose();
     _makeController.dispose();
     _modelController.dispose();
     _yearController.dispose();
@@ -2213,6 +2577,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   Future<void> _save() async {
     // Sanitize and validate all inputs
     final name = _nameController.text.trim();
+    final plate = LocalVehicleStore.normalizePlate(_plateController.text);
     final make = _makeController.text.trim();
     final model = _modelController.text.trim();
     final yearText = _yearController.text.trim();
@@ -2244,19 +2609,23 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     }
 
     // Tank validation
-    final tank = double.tryParse(tankText);
+    final shownTank = double.tryParse(tankText);
+    final tank = shownTank == null ? null : Units.current.toLitres(shownTank);
     if (tank == null || tank <= 0) {
       error = 'Tank capacity must be greater than 0.';
     } else if (tank > 500) {
-      error = 'Tank capacity seems too high (max 500 L).';
+      error = 'Tank capacity seems too high.';
     }
 
     // Consumption validation
-    final consumption = double.tryParse(consumptionText);
+    final shownConsumption = double.tryParse(consumptionText);
+    final consumption = shownConsumption == null
+        ? null
+        : Units.current.toLPer100Km(shownConsumption);
     if (consumption == null || consumption <= 0) {
       error = 'Reference consumption must be greater than 0.';
     } else if (consumption > 100) {
-      error = 'Consumption seems too high (max 100 L/100km).';
+      error = 'Consumption seems too high.';
     }
 
     // Seats validation
@@ -2304,6 +2673,8 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
       referenceConsumption: consumption!,
       seatingCapacity: seats,
       payloadCapacityKg: payload,
+      isActive: existing?.isActive ?? true,
+      licensePlate: plate,
     );
     setState(() {
       _saving = true;
@@ -2341,6 +2712,16 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                   decoration: const InputDecoration(labelText: 'Vehicle name'),
                   textCapitalization: TextCapitalization.words,
                   maxLength: 100,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _plateController,
+                  decoration: const InputDecoration(
+                    labelText: 'Number plate',
+                    hintText: 'e.g. UAA 001A',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                  maxLength: 20,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<VehicleType>(
@@ -2411,9 +2792,9 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                       controller: _tankController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Tank capacity',
-                        suffixText: 'L',
+                        suffixText: Units.current.volumeUnit,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -2421,9 +2802,9 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
                       controller: _consumptionController,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Reference consumption',
-                        suffixText: 'L/100 km',
+                        suffixText: Units.current.consumptionUnit,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -2479,8 +2860,20 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
       );
 }
 
+/// A one-tap shortcut on the Overview. Built from the user's rights, so a role that cannot do
+/// something never sees a tile for it.
+class _QuickAction {
+  const _QuickAction(this.icon, this.title, this.subtitle, this.onTap);
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+}
+
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent({
+    required this.actions,
+    required this.onOpenService,
     required this.vehicleCount,
     required this.fuelCount,
     required this.totalFuelCost,
@@ -2497,6 +2890,8 @@ class _DashboardContent extends StatelessWidget {
     required this.onRefresh,
   });
 
+  final List<_QuickAction> actions;
+  final VoidCallback? onOpenService;
   final int vehicleCount;
   final int fuelCount;
   final double totalFuelCost;
@@ -2564,7 +2959,7 @@ class _DashboardContent extends StatelessWidget {
               items: vehicles
                   .map((vehicle) => DropdownMenuItem(
                         value: vehicle.id,
-                        child: Text(vehicle.name, overflow: TextOverflow.ellipsis),
+                        child: Text(vehicle.label, overflow: TextOverflow.ellipsis),
                       ))
                   .toList(),
               onChanged: onVehicleSelected,
@@ -2596,10 +2991,10 @@ class _DashboardContent extends StatelessWidget {
             children: [
               Expanded(
                 child: StatTile(
-                  label: 'Average cost / L',
+                  label: 'Average cost ${Units.current.pricePerVolumeUnit}',
                   value: averageFuelCostPerLitre == 0
                       ? '--'
-                      : '$currency ${averageFuelCostPerLitre.toStringAsFixed(2)}',
+                      : '$currency ${Units.current.pricePerVolumeValue(averageFuelCostPerLitre).toStringAsFixed(2)}',
                   icon: Icons.local_gas_station_outlined,
                 ),
               ),
@@ -2626,40 +3021,76 @@ class _DashboardContent extends StatelessWidget {
               tint: AppColors.warn,
             ),
           ],
-          const SectionHeader('Next actions'),
-          const AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(Icons.local_gas_station_outlined),
-              title: Text('Log a fuel purchase'),
-              subtitle: Text('Keep your consumption history accurate.'),
-            ),
-          ),
-          if (reminders.isEmpty)
-            const AppCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                leading: Icon(Icons.event_available_outlined),
-                title: Text('Schedule maintenance'),
-                subtitle: Text('No open reminders for this vehicle.'),
+          if (actions.isNotEmpty) ...[
+            const SectionHeader('Next actions'),
+            SizedBox(
+              height: 124,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                itemCount: actions.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final action = actions[index];
+                  return SizedBox(
+                    width: 148,
+                    child: AppCard(
+                      padding: const EdgeInsets.all(12),
+                      onTap: action.onTap,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Icon(action.icon,
+                              color: Theme.of(context).colorScheme.primary),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(action.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700)),
+                              Text(action.subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
-            )
-          else
+            ),
+          ],
+          if (reminders.isNotEmpty) ...[
+            const SectionHeader('Service reminders'),
             for (final reminder in reminders)
               AppCard(
                 padding: EdgeInsets.zero,
+                onTap: onOpenService,
                 child: ListTile(
                   leading: const Icon(Icons.event_note_outlined),
                   title: Text(
                       (reminder['service_type'] ?? 'Service reminder').toString()),
                   subtitle: Text(_reminderSummary(reminder)),
+                  trailing:
+                      onOpenService == null ? null : const Icon(Icons.chevron_right),
                 ),
               ),
+          ],
         ],
       ),
     );
   }
 }
+
+String _unitText(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
 double _summaryNumber(dynamic value, double fallback) =>
     double.tryParse('$value') ?? fallback;
@@ -2669,7 +3100,7 @@ String _reminderSummary(Map<String, dynamic> reminder) {
       (reminder['computed_status'] ?? reminder['status'] ?? 'upcoming')
           .toString();
   final remainingKm = reminder['km_remaining'];
-  if (remainingKm != null) return '$status • $remainingKm km remaining';
+  if (remainingKm != null) return '$status • ${Units.current.distance(num.tryParse('$remainingKm') ?? 0)} remaining';
   final dueDate = reminder['due_date'];
   return dueDate == null ? status : '$status • due $dueDate';
 }
@@ -2681,6 +3112,8 @@ class _FuelContent extends StatefulWidget {
     required this.selectedVehicleId,
     required this.currency,
     this.onAdd,
+    this.onEdit,
+    this.onDelete,
     this.onRefresh,
   });
   final List<FuelRecord> records;
@@ -2688,6 +3121,8 @@ class _FuelContent extends StatefulWidget {
   final String? selectedVehicleId;
   final String currency;
   final VoidCallback? onAdd;
+  final void Function(FuelRecord record)? onEdit;
+  final void Function(FuelRecord record)? onDelete;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -2762,7 +3197,7 @@ class _FuelContentState extends State<_FuelContent> {
                     ),
                     ...widget.vehicles.map((vehicle) => DropdownMenuItem(
                           value: vehicle.id,
-                          child: Text(vehicle.name,
+                          child: Text(vehicle.label,
                               overflow: TextOverflow.ellipsis),
                         )),
                   ],
@@ -2822,15 +3257,32 @@ class _FuelContentState extends State<_FuelContent> {
                           color: scheme.primary),
                     ),
                     title: Text(
-                      '${record.litres.toStringAsFixed(1)} L • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
+                      '${Units.current.volume(record.litres)} • ${widget.currency} ${record.cost.toStringAsFixed(2)}',
                     ),
                     subtitle: Text(
                       '${widget.vehicles.where((vehicle) => vehicle.id == record.vehicleId).firstOrNull?.name ?? 'Vehicle'} • '
                       '${record.filledAt?.toLocal().toString().split('.').first ?? 'Date unavailable'}\n'
-                      'Odometer: ${record.odometer.toStringAsFixed(0)} km • '
-                      '${widget.currency} ${record.costPerLitre.toStringAsFixed(2)}/L',
+                      '${record.hasOdometer ? 'Odometer: ${Units.current.distance(record.odometer)} • ' : ''}'
+                      '${widget.currency} ${Units.current.pricePerVolume(record.costPerLitre)}',
                     ),
                     isThreeLine: true,
+                    trailing: (widget.onEdit == null && widget.onDelete == null)
+                        ? null
+                        : PopupMenuButton<String>(
+                            tooltip: 'Edit or delete',
+                            onSelected: (value) {
+                              if (value == 'edit') widget.onEdit?.call(record);
+                              if (value == 'delete') widget.onDelete?.call(record);
+                            },
+                            itemBuilder: (context) => [
+                              if (widget.onEdit != null)
+                                const PopupMenuItem(
+                                    value: 'edit', child: Text('Edit')),
+                              if (widget.onDelete != null)
+                                const PopupMenuItem(
+                                    value: 'delete', child: Text('Delete')),
+                            ],
+                          ),
                   ),
                 );
               },
@@ -2854,7 +3306,7 @@ class _FuelContentState extends State<_FuelContent> {
 class _VehiclesContent extends StatelessWidget {
   const _VehiclesContent({
     required this.vehicles,
-    required this.fuelPricePerLitre,
+    required this.priceFor,
     required this.currency,
     this.onAdd,
     this.onEdit,
@@ -2864,7 +3316,7 @@ class _VehiclesContent extends StatelessWidget {
     this.onRefresh,
   });
   final List<Vehicle> vehicles;
-  final double fuelPricePerLitre;
+  final double Function(Vehicle) priceFor;
   final String currency;
   final VoidCallback? onAdd;
   final ValueChanged<Vehicle>? onEdit;
@@ -2926,10 +3378,12 @@ class _VehiclesContent extends StatelessWidget {
                         ),
                         title: Text(vehicle.name),
                         subtitle: Text(
+                          '${vehicle.licensePlate == null ? '' : 'Plate: ${vehicle.licensePlate}\n'}'
                           '${vehicle.type.label} • ${vehicle.engine}\n'
+                          '${vehicle.odometerKm == null ? '' : 'Odometer: ${Units.current.distance(vehicle.odometerKm!)}${vehicle.odometerIsEstimated ? ' (estimated)' : ''}\n'}'
                           '${vehicle.specificationSummary}\n'
-                          'Range: ${vehicle.estimatedRangeKm.toStringAsFixed(0)} km '
-                          '• Full tank: $currency ${vehicle.fullTankCost(fuelPricePerLitre).toStringAsFixed(2)}',
+                          'Range: ${Units.current.distance(vehicle.estimatedRangeKm)} '
+                          '• Full tank: $currency ${vehicle.fullTankCost(priceFor(vehicle)).toStringAsFixed(2)}',
                         ),
                         isThreeLine: true,
                         trailing: onEdit == null && onDeactivate == null
@@ -3003,6 +3457,7 @@ class _VehiclesContent extends StatelessWidget {
                           ),
                           title: Text(vehicle.name),
                           subtitle: Text(
+                            '${vehicle.licensePlate == null ? '' : '${vehicle.licensePlate} • '}'
                             '${vehicle.type.label} • Inactive • history preserved',
                           ),
                           trailing: PopupMenuButton<String>(

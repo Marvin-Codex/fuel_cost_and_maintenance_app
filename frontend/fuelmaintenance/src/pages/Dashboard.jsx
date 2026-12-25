@@ -1,3 +1,4 @@
+import { consumptionUnit, distanceUnit, distanceValue, fmtConsumption, fmtDistance, setUnits, useUnits } from '../utils/units'
 import { useCallback, useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import { PLATFORM_ROLE_LABEL, platformNavItems, platformRoute } from '../components/platformNav'
@@ -13,6 +14,7 @@ import {
   createVehicle,
   activateVehicle,
   fetchDashboardSummary,
+  fetchPreferences,
   listMaintenanceReminders,
   listTrips,
   listVehicles,
@@ -20,6 +22,8 @@ import {
 import { useAccess } from '../hooks/useAccess'
 import { TAB_PERMISSIONS } from '../utils/permissions'
 import { useSyncStatus } from '../hooks/useSyncStatus'
+import Tracking from './Tracking'
+import Analytics from './Analytics'
 import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
@@ -94,6 +98,11 @@ function consumptionChart(trips) {
 }
 
 export default function Dashboard() {
+  useUnits()
+  // Apply the saved Units setting everywhere as soon as the dashboard opens.
+  useEffect(() => {
+    fetchPreferences().then((prefs) => { if (prefs?.units) setUnits(prefs.units) }).catch(() => {})
+  }, [])
   const navigate = useNavigate()
   const hasSession = auth.hasSession()
 
@@ -197,12 +206,12 @@ function DashboardContent() {
   const monthlyDistance = Number(summary?.trips?.month_distance_km ?? 0)
   const monthlyFuel = Number(summary?.trips?.month_fuel_liters ?? 0)
   const efficiency = monthlyDistance > 0 && monthlyFuel > 0
-    ? (monthlyFuel / monthlyDistance * 100).toFixed(1)
+    ? fmtConsumption(monthlyFuel / monthlyDistance * 100).replace(` ${consumptionUnit()}`, '')
     : '—'
   const nextReminder = reminders[0] ?? null
   const reminderDueLabel = nextReminder
     ? (nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined
-        ? `${formatNumber(nextReminder.km_remaining)} KM`
+        ? `${formatNumber(distanceValue(nextReminder.km_remaining))} ${distanceUnit().toUpperCase()}`
         : nextReminder.days_remaining !== null && nextReminder.days_remaining !== undefined
           ? `${nextReminder.days_remaining} DAYS`
           : nextReminder.due_date ? String(nextReminder.due_date) : 'DUE')
@@ -504,6 +513,8 @@ function DashboardContent() {
     { id: 'fuel', label: 'FUEL', allowed: access.tabs.fuel, icon: <Icon><path d="M6 4v16M18 4v16M6 7h8M6 12h12M6 17h8" /><path d="M18 9l2 2v5" /></Icon> },
     { id: 'services', label: 'SERVICE', allowed: access.tabs.services, icon: <Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6" /></Icon> },
     { id: 'trips', label: 'TRIPS', allowed: access.tabs.trips, icon: <Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /></Icon> },
+    { id: 'tracking', label: 'TRACKING', allowed: access.tabs.tracking, icon: <Icon><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></Icon> },
+    { id: 'analytics', label: 'ANALYTICS', allowed: access.tabs.analytics, icon: <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon> },
     // Community map: open to every signed-in user (global community data, not workspace data).
     { id: 'map', label: 'MAP', allowed: true, icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
     // Moderation queue: staff/superuser only. Built conditionally so the item is never even
@@ -791,7 +802,7 @@ function DashboardContent() {
                 <div className="vehicle-picker" role="listbox" aria-label="Select a vehicle">{ownedVehicles.map((vehicle) => <button className={String(vehicle.id) === String(selectedVehicleId) ? 'current' : ''} type="button" role="option" aria-selected={String(vehicle.id) === String(selectedVehicleId)} key={vehicle.id} onClick={() => selectVehicle(vehicle)}><strong>{vehicle.name ?? `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim()}</strong><span>{vehicle.registration} · {vehicle.year}</span></button>)}{presetVehicles.length > 0 && <><small className="vehicle-picker-heading">ADD FROM A PRESET</small>{presetVehicles.map((vehicle) => <button type="button" key={vehicle.id} onClick={() => { const isBike = ['bike','scooter','atv','tricycle'].includes(vehicle.category); setVehicleForm({ name: vehicle.name || (vehicle.registration && vehicle.registration !== vehicle.make ? vehicle.registration : `${vehicle.make} ${vehicle.model}`), make: vehicle.make === '—' ? '' : vehicle.make || '', model: vehicle.model === '—' ? '' : vehicle.model || '', year: vehicle.year === '—' ? '' : vehicle.year || '', license_plate: '', fuel_type: vehicle.fuel_type || 'petrol', transmission: vehicle.transmission || (isBike ? 'manual' : 'automatic'), drive_type: vehicle.drive_type || '', body_type: vehicle.body_type || '', color: vehicle.color || '', doors: vehicle.doors || '', seats: vehicle.seats || '', engine: vehicle.engine || vehicle.engine_type || '', engine_capacity_cc: vehicle.engine_capacity_cc || vehicle.displacement_cc || '', cylinders: vehicle.cylinders || '', power_hp: vehicle.power_hp || '', power_kw: vehicle.power_kw || '', torque_nm: vehicle.torque_nm || '', top_speed_kmh: vehicle.top_speed_kmh || '', curb_weight_kg: vehicle.curb_weight_kg || vehicle.dry_weight_kg || '', tank_capacity_liters: vehicle.tank_capacity_liters || vehicle.tank_capacity_l || vehicle.fuel_capacity_liters || '', combined_fuel_consumption_l_100km: vehicle.combined_fuel_consumption_l_100km || '', city_fuel_consumption_l_100km: vehicle.city_fuel_consumption_l_100km || '', highway_fuel_consumption_l_100km: vehicle.highway_fuel_consumption_l_100km || '', battery_capacity_kwh: vehicle.battery_capacity_kwh || '', electric_range_km: vehicle.electric_range_km || '', odometer_km: '' }); setShowAddVehicle(true); setIsVehiclePickerOpen(false) }}><strong>{vehicle.make} {vehicle.model}</strong><span>{[vehicle.category, vehicle.year, vehicle.engine_capacity_cc ? `${vehicle.engine_capacity_cc}cc` : vehicle.displacement_cc ? `${vehicle.displacement_cc}cc` : vehicle.engine].filter(Boolean).join(' · ')}</span></button>)}</>}</div>
                 )}</div>
             </div>
-            <div className="health-bars masonry"><div><span>ODOMETER <b>{formatNumber(selectedVehicle.odometer)} KM</b></span><div className="bar"><i style={{ width: '100%' }} /></div><small>Current reading</small></div><div><span>MONTH FUEL <b>{summary ? `${formatNumber(summary.fuel.this_month_liters)} L` : '—'}</b></span><div className="bar green"><i style={{ width: summary && Number(summary.fuel.this_month_liters) > 0 ? '100%' : '0%' }} /></div><small>{summary ? `${summary.fuel.record_count} fill-ups logged` : 'No summary yet'}</small></div></div>
+            <div className="health-bars masonry"><div><span>ODOMETER <b>{formatNumber(distanceValue(Number(selectedVehicle.odometer)))} {distanceUnit().toUpperCase()}</b></span><div className="bar"><i style={{ width: '100%' }} /></div><small>Current reading</small></div><div><span>MONTH FUEL <b>{summary ? `${formatNumber(summary.fuel.this_month_liters)} L` : '—'}</b></span><div className="bar green"><i style={{ width: summary && Number(summary.fuel.this_month_liters) > 0 ? '100%' : '0%' }} /></div><small>{summary ? `${summary.fuel.record_count} fill-ups logged` : 'No summary yet'}</small></div></div>
           </>
           )}
         </section>
@@ -852,6 +863,10 @@ function DashboardContent() {
           <Services onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
         ) : visibleTab === 'trips' ? (
           <Trips onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} access={access} />
+        ) : visibleTab === 'tracking' ? (
+          <Tracking onBack={() => setActiveTab('overview')} vehicles={vehicles} access={access} />
+        ) : visibleTab === 'analytics' ? (
+          <Analytics onBack={() => setActiveTab('overview')} vehicles={vehicles} access={access} />
         ) : visibleTab === 'map' ? (
           <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'map-moderation' && isModerator ? (
@@ -861,10 +876,10 @@ function DashboardContent() {
         ) : (
           <div className="masonry">
         <section className="metric-grid">
-          <Metric label="ODOMETER" value={selectedVehicle ? formatNumber(selectedVehicle.odometer) : '\u2014'} detail={summaryLoading ? 'LOADING\u2026' : 'KM CURRENT'} accent="cyan" icon={<Icon><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 14 3-3M4 18h16" /></Icon>} />
+          <Metric label="ODOMETER" value={selectedVehicle ? formatNumber(distanceValue(Number(selectedVehicle.odometer))) : '\u2014'} detail={summaryLoading ? 'LOADING\u2026' : `${distanceUnit().toUpperCase()} CURRENT`} accent="cyan" icon={<Icon><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 14 3-3M4 18h16" /></Icon>} />
           <Metric label="FUEL COST" value={summary ? formatUgxShort(summary.fuel.this_month_cost) : summaryLoading ? '\u2026' : '\u2014'} detail="UGX THIS MONTH" accent="white" icon={<Icon><rect x="3" y="6" width="17" height="12" rx="2" /><path d="M7 10h6v4H7zM20 9l2 2v5" /></Icon>} />
-          <Metric label="DISTANCE" value={summary ? formatNumber(summary.trips.month_distance_km) : summaryLoading ? '\u2026' : '\u2014'} detail={summary ? `KM THIS MONTH  \u25c9 ${summary.trips.month_count} TRIPS` : 'NO TRIPS YET'} accent="white" icon={<Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /><circle cx="6" cy="4" r="2" /><circle cx="18" cy="4" r="2" /></Icon>} />
-          <Metric label="EFFICIENCY" value={efficiency} detail="MONTHLY TRIP FUEL / DISTANCE · L/100 KM" accent="amber" icon={<Icon><path d="M12 3a9 9 0 1 1-9 9" /><path d="M12 7v5l3 2" /></Icon>} />
+          <Metric label="DISTANCE" value={summary ? formatNumber(distanceValue(Number(summary.trips.month_distance_km))) : summaryLoading ? '\u2026' : '\u2014'} detail={summary ? `${distanceUnit().toUpperCase()} THIS MONTH  \u25c9 ${summary.trips.month_count} TRIPS` : 'NO TRIPS YET'} accent="white" icon={<Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /><circle cx="6" cy="4" r="2" /><circle cx="18" cy="4" r="2" /></Icon>} />
+          <Metric label="EFFICIENCY" value={efficiency} detail={`MONTHLY TRIP FUEL / DISTANCE · ${consumptionUnit().toUpperCase()}`} accent="amber" icon={<Icon><path d="M12 3a9 9 0 1 1-9 9" /><path d="M12 7v5l3 2" /></Icon>} />
           <Metric label="SERVICE SPEND" value={summary ? formatUgxShort(summary.maintenance.this_month_cost) : summaryLoading ? '\u2026' : '\u2014'} detail={summary ? `UGX THIS MONTH \u00b7 ${summary.maintenance.record_count} RECORDS` : 'NO RECORDS YET'} accent="amber" icon={<Icon><path d="M12 3a9 9 0 1 1-9 9" /><path d="M12 7v5l3 2" /></Icon>} />
           {(summaryError || vehiclesError) && <p className="dashboard-notice" role="alert">{summaryError ?? vehiclesError} <button type="button" className="dashboard-retry" onClick={() => refreshOverview()}>Try again</button></p>}
         </section>
@@ -872,7 +887,7 @@ function DashboardContent() {
 
         <section className="panel telemetry-panel">
           <div className="panel-title"><h2><span className="trend-icon">⌁</span> TELEMETRY CURVES</h2></div>
-          <div className="chart-meta"><span>TRIP CONSUMPTION (L/100 KM)</span><strong>{consumptionAvg !== null ? `Avg ${consumptionAvg.toFixed(1)} L/100km` : 'No data yet'}</strong></div>
+          <div className="chart-meta"><span>TRIP CONSUMPTION ({consumptionUnit().toUpperCase()})</span><strong>{consumptionAvg !== null ? `Avg ${fmtConsumption(consumptionAvg)}` : 'No data yet'}</strong></div>
           {consumption ? (
             <div className="chart">
               <div className="chart-grid" />
@@ -896,9 +911,9 @@ function DashboardContent() {
           <div className="card-top"><span className="service-icon"><Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6M3 16l5 5 3-3-5-5z" /></Icon></span><div><small>NEXT SERVICE ALERT</small><h2>{nextReminder ? (nextReminder.service_type || 'Service due') : 'No open reminders'}</h2></div><b>{reminderDueLabel}</b></div>
           {nextReminder && (
             <div className="service-meter">
-              <span>Maintenance threshold <b>{nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined ? `${formatNumber(nextReminder.km_remaining)} km remaining` : nextReminder.due_date ? `Due ${nextReminder.due_date}` : 'Due soon'}</b></span>
+              <span>Maintenance threshold <b>{nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined ? `${fmtDistance(nextReminder.km_remaining)} remaining` : nextReminder.due_date ? `Due ${nextReminder.due_date}` : 'Due soon'}</b></span>
               <div className="meter"><i /></div>
-              <span>{nextReminder.due_odometer_km ? `Target: ${formatNumber(nextReminder.due_odometer_km)} KM` : 'No odometer target'}{nextReminder.due_date ? ` \u00b7 ${nextReminder.due_date}` : ''}</span>
+              <span>{nextReminder.due_odometer_km ? `Target: ${fmtDistance(nextReminder.due_odometer_km)}` : 'No odometer target'}{nextReminder.due_date ? ` \u00b7 ${nextReminder.due_date}` : ''}</span>
             </div>
           )}
           <div className="service-bottom">
@@ -936,7 +951,7 @@ function DashboardContent() {
               <i />
               <div>
                 <strong>{reminder.service_type || 'Service reminder'}</strong>
-                <p>{[reminder.km_remaining !== null && reminder.km_remaining !== undefined ? `Due in ${formatNumber(reminder.km_remaining)} km` : null, reminder.due_date ? `By ${reminder.due_date}` : null, reminder.notes].filter(Boolean).join(' · ') || 'Scheduled maintenance'}</p>
+                <p>{[reminder.km_remaining !== null && reminder.km_remaining !== undefined ? `Due in ${fmtDistance(reminder.km_remaining)}` : null, reminder.due_date ? `By ${reminder.due_date}` : null, reminder.notes].filter(Boolean).join(' · ') || 'Scheduled maintenance'}</p>
               </div>
               <small className={reminder.computed_status === 'overdue' || (reminder.days_remaining !== null && reminder.days_remaining <= 7) ? 'warning-text' : ''}>{reminder.computed_status || reminder.status || 'open'}</small>
             </div>

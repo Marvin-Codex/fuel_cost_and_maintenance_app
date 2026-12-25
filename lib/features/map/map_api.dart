@@ -375,6 +375,11 @@ class MapApi {
   List<MapPlace> _results(Object? data) =>
       _rawResults(data).map(MapPlace.fromJson).toList();
 
+  /// For other feature APIs (trackers): the same request handling and error mapping.
+  Future<Object?> call(String method, String path,
+          {Map<String, String>? query, Object? body}) =>
+      _call(method, path, query: query, body: body);
+
   Future<Object?> _call(
     String method,
     String path, {
