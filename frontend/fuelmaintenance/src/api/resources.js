@@ -331,3 +331,11 @@ export function setFuelPrice(payload, options = {}) {
 export function listFuelPriceHistory(params = {}, options = {}) {
   return request(`/api/v1/fuel-prices/${query(params)}`, { ...options, errorMessage: 'Unable to load price history.' }).then(unwrapList)
 }
+
+/* Trip fuel: refills attached to a trip and the system's stored estimates */
+
+export function fetchTripFuelStatus(tripId, distanceKm, options = {}) {
+  return request(`/api/v1/trips/${tripId}/fuel-status/${query(distanceKm ? { distance_km: distanceKm } : {})}`, {
+    ...options, errorMessage: 'Unable to load the trip fuel estimate.',
+  })
+}

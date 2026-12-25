@@ -1,8 +1,9 @@
 import { consumptionUnit, distanceUnit, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, priceUnit, toKm, toLitres, toPricePerLitre, useUnits, volumeUnit, volumeValue } from '../utils/units'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createTrip, fetchTripSummary, listTrips, listMaintenanceReminders } from '../api/resources'
+import { createTrip, fetchTripFuelStatus, fetchTripSummary, updateFuelRecord, listTrips, listMaintenanceReminders } from '../api/resources'
 import { completeTrip as completeOdometerTrip, confirmOdometer, startTrip as startOdometerTrip, uploadTripPoints } from '../api/trips'
 import OdometerPrompt from '../components/ui/OdometerPrompt'
+import TripRefillDialog from '../components/ui/TripRefillDialog'
 import TripReplay from '../components/ui/TripReplay'
 import InsightsSummary from '../components/ui/InsightsSummary'
 import ShareTripPanel from '../components/ui/ShareTripPanel'
@@ -358,12 +359,59 @@ export default function Trips({ onBack, vehicle, access }) {
     try { localStorage.setItem(ODO_PROMPT_KEY, on ? 'on' : 'off') } catch { /* ignore */ }
   }
 
+  // Refills logged before/during a trip. GPS trips only get a server id when they end, so these wait here and are attached then.
+  const pendingFuelRef = useRef([])
+  const [refillAsk, setRefillAsk] = useState(null)
+  const [askRefill, setAskRefillState] = useState(() => { try { return localStorage.getItem('fm-refill-prompt') !== 'off' } catch { return true } })
+  const [tripFuel, setTripFuel] = useState(null)
+  const canLogFuel = Boolean(access?.can('fuel.add'))
+
+  function setAskRefill(on) {
+    setAskRefillState(on)
+    try { localStorage.setItem('fm-refill-prompt', on ? 'on' : 'off') } catch { /* ignore */ }
+  }
+
+  function promptRefill(mode, tripId) {
+    return new Promise((resolve) => setRefillAsk({ mode, tripId, resolve }))
+  }
+
+  async function refillBeforeStart() {
+    if (!askRefill || !vehicle || !canLogFuel) return
+    const record = await promptRefill('before', null)
+    if (record) pendingFuelRef.current.push(record.id)
+  }
+
+  async function logTripFuel(tripId) {
+    const record = await promptRefill('during', tripId)
+    if (record && !tripId) pendingFuelRef.current.push(record.id)
+    if (record && tripId) refreshTripFuel()
+  }
+
+  async function attachPendingFuel(tripId) {
+    const ids = pendingFuelRef.current
+    pendingFuelRef.current = []
+    await Promise.all(ids.map((id) => updateFuelRecord(id, { trip: tripId }).catch(() => null)))
+  }
+
+  useEffect(() => {
+    if (!activeTrip) { setTripFuel(null); return undefined }
+    let cancelled = false
+    fetchTripFuelStatus(activeTrip.id).then((status) => { if (!cancelled) setTripFuel(status) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [activeTrip?.id, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function refreshTripFuel() {
+    if (!activeTrip) { setTripFuel(null); return }
+    fetchTripFuelStatus(activeTrip.id).then(setTripFuel).catch(() => {})
+  }
+
   async function startTrip() {
     if (!navigator.geolocation) {
       setTripRecordingError('Geolocation is not available in this browser.')
       return
     }
     await confirmReading('start')
+    await refillBeforeStart()
     setTripRecordingError(null)
     setTripPoints([])
     setTripStartTime(Date.now())
@@ -387,6 +435,7 @@ export default function Trips({ onBack, vehicle, access }) {
     // Begin GPS recording.
     setIsPlannerOpen(false)
     await confirmReading('start')
+    await refillBeforeStart()
     setTripRecordingError(null)
     setTripPoints([])
     setTripStartTime(Date.now())
@@ -455,6 +504,7 @@ export default function Trips({ onBack, vehicle, access }) {
       }
       if (gpsSummary) payload.notes = gpsSummary
       const created = await createTrip(payload)
+      if (created?.id) await attachPendingFuel(created.id)
       let trailNote = ''
       try {
         const num = (v, d) => (Number.isFinite(Number(v)) && v !== null ? Number(Number(v).toFixed(d)) : undefined)
@@ -642,11 +692,13 @@ export default function Trips({ onBack, vehicle, access }) {
     setError(null)
     setSavedMessage('')
     try {
-      await startOdometerTrip({
+      await refillBeforeStart()
+      const started = await startOdometerTrip({
         vehicle: vehicleId,
         start_location: startLocation.trim(),
         destination: destination.trim(),
       })
+      if (started?.id) await attachPendingFuel(started.id)
       setStartLocation('')
       setDestination('')
       setSavedMessage('Odometer trip started. Its starting reading has been saved.')
@@ -720,6 +772,15 @@ export default function Trips({ onBack, vehicle, access }) {
 
   return (
     <section className="trips-view" aria-labelledby="trips-title">
+      {refillAsk && (
+        <TripRefillDialog
+          mode={refillAsk.mode}
+          vehicle={vehicle}
+          tripId={refillAsk.tripId}
+          onDone={(record) => { refillAsk.resolve(record); setRefillAsk(null) }}
+          onSkip={({ dontAsk }) => { if (dontAsk) setAskRefill(false); refillAsk.resolve(null); setRefillAsk(null) }}
+        />
+      )}
       {odoAsk && (
         <OdometerPrompt
           kind={odoAsk.kind}
@@ -770,6 +831,9 @@ export default function Trips({ onBack, vehicle, access }) {
 
           {tripRecordingError && (
             <p className="trip-notice" role="alert">{tripRecordingError}</p>
+          )}
+          {canLogFuel && (
+            <button type="button" className="trip-toggle-button start" onClick={() => logTripFuel(null)}>LOG FUEL</button>
           )}
 
           <div className="route-map-live">
@@ -913,6 +977,16 @@ export default function Trips({ onBack, vehicle, access }) {
                 <div className="trip-metric"><span>ROUTE</span><strong>{activeTrip.start_location} → {activeTrip.destination || '—'}</strong></div>
                 <div className="trip-metric"><span>START ODOMETER</span><strong>{fmtDistance(activeTrip.start_odometer_km ?? 0)}</strong></div>
               </div>
+              {tripFuel?.estimate && (
+                <div className="current-trip-metrics" data-testid="trip-fuel-estimate">
+                  <div className="trip-metric"><span>FUEL USED</span><strong>{fmtVolume(Number(tripFuel.estimate.fuel_used_liters ?? 0))}</strong></div>
+                  <div className="trip-metric"><span>TRIP COST</span><strong>{formatUgx(tripFuel.estimate.fuel_cost)}</strong></div>
+                  {tripFuel.estimate.tank_now_liters != null && <div className="trip-metric"><span>TANK NOW</span><strong>{fmtVolume(Number(tripFuel.estimate.tank_now_liters))}</strong></div>}
+                </div>
+              )}
+              {canLogFuel && (
+                <button type="button" className="trip-toggle-button start" onClick={() => logTripFuel(activeTrip.id)}>LOG FUEL</button>
+              )}
               {canAddTrips && (
                 <form className="trip-action-form" onSubmit={handleCompleteOdometerTrip}>
                   <label>Ending odometer ({distanceUnit()})
@@ -1190,6 +1264,15 @@ export default function Trips({ onBack, vehicle, access }) {
                       <span>FUEL COST <b>{trip.fuel_cost !== null && trip.fuel_cost !== undefined ? formatUgx(trip.fuel_cost) : '—'}</b></span>
                       <span>START ODO <b>{trip.start_odometer_km !== null && trip.start_odometer_km !== undefined ? fmtDistance(trip.start_odometer_km) : '—'}</b></span>
                       <span>END ODO <b>{trip.end_odometer_km !== null && trip.end_odometer_km !== undefined ? fmtDistance(trip.end_odometer_km) : '—'}</b></span>
+                      {trip.est_fuel_used_liters != null && (
+                        <>
+                          <span>EST. FUEL USED <b>{fmtVolume(Number(trip.est_fuel_used_liters), 2)}</b></span>
+                          <span>EST. FUEL COST <b>{trip.est_fuel_cost != null ? formatUgx(trip.est_fuel_cost) : '—'}</b></span>
+                          <span>TANK START → END <b>{trip.est_tank_start_liters != null ? fmtVolume(Number(trip.est_tank_start_liters)) : '—'} → {trip.est_tank_end_liters != null ? fmtVolume(Number(trip.est_tank_end_liters)) : '—'}</b></span>
+                          <span>ESTIMATE BASIS <b>{trip.est_basis || '—'}</b></span>
+                        </>
+                      )}
+                      {trip.refuelled?.count > 0 && <span>REFILLS <b>{trip.refuelled.count} · {fmtVolume(Number(trip.refuelled.liters))}</b></span>}
                       {trip.notes && <span>NOTES <b>{trip.notes}</b></span>}
                       <button className="trips-add-toggle" type="button" onClick={() => setReplayTrip(replayTrip === trip.id ? null : trip.id)}>
                         {replayTrip === trip.id ? 'HIDE TRAIL' : 'VIEW TRAIL'}
