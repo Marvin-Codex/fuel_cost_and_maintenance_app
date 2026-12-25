@@ -9,6 +9,8 @@ class Permission {
 
   static const view = Permission('vehicles.view', 'View vehicles');
   static const analyticsView = Permission('analytics.view', 'View analytics');
+  static const analyticsExport =
+      Permission('analytics.export', 'Export analytics reports');
   static const telemetryManage =
       Permission('telemetry.manage', 'Manage vehicle gateways');
   static const add = Permission('vehicles.add', 'Add vehicles');

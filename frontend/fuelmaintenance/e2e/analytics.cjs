@@ -11,9 +11,11 @@ async function run(perms, { expectTab }) {
   const browser = await chromium.launch()
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage()
   const queries = []
+  const pdfQueries = []
   await page.route('**/api/v1/**', async (route) => {
     const u = new URL(route.request().url())
     if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: perms, vehicle_scope: 'all', limits: {}, version: '1' }] } })
+    if (u.pathname.endsWith('/dashboard/analytics/pdf/')) { pdfQueries.push(Object.fromEntries(u.searchParams)); return route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4 test' }) }
     if (u.pathname.endsWith('/dashboard/analytics/')) {
       queries.push(Object.fromEntries(u.searchParams))
       return route.fulfill({ json: { filters: {}, vehicles: [], totals: M, groups: [{ ...M, label: '2026-02' }, { ...M, label: '2026-01', total_expense: 10 }], fuel_by_type: [{ ...M, label: 'diesel' }], service_by_type: [{ ...M, label: 'Oil Change' }] } })
@@ -49,6 +51,10 @@ async function run(perms, { expectTab }) {
     await page.waitForTimeout(300)
     check(queries.at(-1).sort === 'total_expense' && queries.at(-1).order === 'desc', 'header click sorts by that column, biggest first')
     check((await page.locator('.an-table tbody tr').count()) === 2 && /Oil Change/.test(await page.innerText('.an-split')), 'table rows and breakdowns render')
+    if (perms.includes('analytics.export')) {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("EXPORT PDF")')])
+      check(download.suggestedFilename() === 'analytics-report.pdf' && pdfQueries.length === 1 && pdfQueries[0].sort === 'total_expense' && pdfQueries[0].units === 'metric', 'PDF export downloads with the active filters and units')
+    }
     check((await page.locator('button:has-text("EXPORT CSV")').count()) === (perms.includes('analytics.export') ? 1 : 0), 'CSV export only with analytics.export')
   }
   await browser.close()

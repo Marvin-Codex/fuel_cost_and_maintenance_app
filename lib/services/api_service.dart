@@ -511,6 +511,23 @@ class ApiService {
     return _create('/api/v1/maintenance-records/', body);
   }
 
+  /// Server analytics report (driving-behaviour figures live on the server). Null when
+  /// offline, signed out or not allowed: the page then shows the local figures only.
+  Future<Map<String, dynamic>?> fetchAnalyticsReport(
+      Map<String, String> query) async {
+    try {
+      final res = await _send(
+        (headers) => http.get(_uri('/api/v1/dashboard/analytics/', query),
+            headers: headers),
+        json: false,
+      );
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return jsonDecode(res.body) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<Map<String, dynamic>?> planRoute(String coordinates,
       {bool alternatives = true}) async {
     final res = await _send(

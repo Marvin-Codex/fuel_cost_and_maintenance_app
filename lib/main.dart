@@ -2088,6 +2088,8 @@ class _DashboardPageState extends State<DashboardPage> {
               trips: _tripStore.trips,
               vehicles: _vehicleStore.vehicles,
               currency: _currency,
+              api: _hasSession ? _api : null,
+              canExport: _access.can(Permission.analyticsExport),
             )
           : const SizedBox.shrink(),
     ];

@@ -285,6 +285,37 @@ export async function downloadDataExport() {
   URL.revokeObjectURL(url)
 }
 
+/** Download the analytics report (same filters as the page) as a PDF (needs `analytics.export`). */
+export async function downloadAnalyticsPdf(params = {}) {
+  async function doFetch() {
+    const headers = {}
+    const accessToken = auth.readToken()
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+    const workspace = getActiveWorkspaceId()
+    if (workspace) headers['X-Workspace'] = String(workspace)
+    try {
+      return await fetch(`${API_BASE_URL}/api/v1/dashboard/analytics/pdf/${query(params)}`, { headers })
+    } catch {
+      throw new Error('Cannot reach the server. The PDF export is unavailable right now.')
+    }
+  }
+  let response = await doFetch()
+  if (response.status === 401 && (await auth.refresh())) response = await doFetch()
+  if (response.status === 401) {
+    auth.logout()
+    if (typeof window !== 'undefined') window.location.assign('/login')
+    throw new Error('Your session expired. Please sign in again.')
+  }
+  if (response.status === 403) throw new Error('Your plan or role does not include report exports.')
+  if (!response.ok) throw new Error('The PDF export failed. Please try again.')
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'analytics-report.pdf'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export function fetchAnalyticsReport(params = {}, options = {}) {
   return request(`/api/v1/dashboard/analytics/${query(params)}`, { ...options, errorMessage: 'Unable to load analytics.' })
 }

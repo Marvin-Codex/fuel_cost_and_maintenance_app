@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { fetchAnalyticsReport } from '../api/resources'
-import { distanceUnit, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, useUnits } from '../utils/units'
+import { downloadAnalyticsPdf, fetchAnalyticsReport } from '../api/resources'
+import { distanceUnit, getUnits, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, useUnits } from '../utils/units'
 import './Analytics.css'
 
 const ugx = (value) => (value === null || value === undefined ? '—' : `UGX ${Math.round(Number(value)).toLocaleString('en-UG')}`)
@@ -87,6 +87,7 @@ export default function Analytics({ onBack, vehicles = [], access }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [exporting, setExporting] = useState(false)
 
   const params = useMemo(() => {
     const p = { group_by: groupBy, sort, order }
@@ -119,6 +120,18 @@ export default function Analytics({ onBack, vehicles = [], access }) {
     else { setSort(key); setOrder(key === 'label' ? 'asc' : 'desc') }
   }
 
+  async function exportPdf() {
+    setError(null)
+    setExporting(true)
+    try {
+      await downloadAnalyticsPdf({ ...params, units: getUnits() })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   function exportCsv() {
     const rows = [COLUMNS.map((c) => c.label)]
     for (const g of data?.groups ?? []) rows.push(COLUMNS.map((c) => g[c.key] ?? ''))
@@ -145,7 +158,12 @@ export default function Analytics({ onBack, vehicles = [], access }) {
           <p className="fuel-eyebrow">ANALYTICS</p>
           <h2 id="an-title">Expense &amp; usage summary</h2>
         </div>
-        {canExport && data && <button type="button" className="an-export" onClick={exportCsv}>EXPORT CSV</button>}
+        {canExport && data && (
+          <span className="an-exports">
+            <button type="button" className="an-export" onClick={exportCsv}>EXPORT CSV</button>
+            <button type="button" className="an-export" onClick={exportPdf} disabled={exporting}>{exporting ? 'PREPARING…' : 'EXPORT PDF'}</button>
+          </span>
+        )}
       </div>
 
       <div className="an-filters" role="group" aria-label="Filters">

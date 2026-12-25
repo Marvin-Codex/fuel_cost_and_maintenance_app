@@ -116,3 +116,21 @@ class AnalyticsReportTests(APITestCase):
     def test_requires_analytics_permission_and_login(self):
         self.client.force_authenticate(user=None)
         self.assertIn(self.client.get(reverse('dashboard:analytics')).status_code, (401, 403))
+
+
+class AnalyticsPdfTests(AnalyticsReportTests):
+    def test_free_plan_cannot_export(self):
+        self.assertEqual(self.client.get(reverse('dashboard:analytics-pdf')).status_code, 403)
+
+    def test_pdf_export_returns_a_pdf_and_respects_filters(self):
+        from access.models import Plan, Workspace
+        Workspace.objects.filter(kind='personal', memberships__user=self.owner).update(
+            plan=Plan.objects.get(key='personal-pro'))
+        response = self.client.get(reverse('dashboard:analytics-pdf'), {'group_by': 'vehicle', 'units': 'imperial'})
+        self.assertEqual(response.status_code, 200, getattr(response, 'data', ''))
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response.content.startswith(b'%PDF'))
+
+    def test_pdf_export_needs_login(self):
+        self.client.force_authenticate(user=None)
+        self.assertIn(self.client.get(reverse('dashboard:analytics-pdf')).status_code, (401, 403))

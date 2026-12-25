@@ -1,10 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../features/analytics/analytics_engine.dart';
+import '../features/analytics/analytics_export.dart';
 import '../models/fuel_record.dart';
 import '../models/maintenance_record.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
+import '../services/api_service.dart';
 import '../services/units.dart';
 
 /// Expense & usage summary with filters (dates, vehicles, fuel type), grouping and sorting.
@@ -17,6 +23,8 @@ class AnalyticsPage extends StatefulWidget {
     required this.trips,
     required this.vehicles,
     required this.currency,
+    this.api,
+    this.canExport = false,
   });
 
   final List<FuelRecord> fuel;
@@ -24,6 +32,9 @@ class AnalyticsPage extends StatefulWidget {
   final List<Trip> trips;
   final List<Vehicle> vehicles;
   final String currency;
+  /// Signed-in API (null offline/local): adds the driving-behaviour figures from the server.
+  final ApiService? api;
+  final bool canExport;
 
   @override
   State<AnalyticsPage> createState() => _AnalyticsPageState();
@@ -58,6 +69,72 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     to: DateTime.now(),
   );
   String _preset = '30';
+  Behaviour? _behaviour;
+  String _behaviourKey = '';
+  int _behaviourRequest = 0;
+  bool _exporting = false;
+
+  Map<String, String> _serverQuery() => {
+        'group_by': 'month',
+        if (_filter.from != null) 'from': _date(_filter.from),
+        if (_filter.to != null) 'to': _date(_filter.to),
+        if (_filter.vehicleIds.isNotEmpty) 'vehicle': _filter.vehicleIds.join(','),
+        if (_filter.fuelType != null) 'fuel_type': _filter.fuelType!,
+      };
+
+  /// Driving-behaviour totals (overspeed, hard braking, idling, top speed) are only kept on the
+  /// server, so they appear when it can be reached and follow the same filters.
+  Future<void> _loadBehaviour() async {
+    final api = widget.api;
+    if (api == null) return;
+    final query = _serverQuery();
+    final key = query.toString();
+    if (key == _behaviourKey) return;
+    _behaviourKey = key;
+    final request = ++_behaviourRequest;
+    final data = await api.fetchAnalyticsReport(query);
+    if (!mounted || request != _behaviourRequest) return;
+    final totals = data?['totals'];
+    setState(() => _behaviour =
+        totals is Map<String, dynamic> ? Behaviour.fromJson(totals) : null);
+  }
+
+  String get _scopeText => _filter.vehicleIds.isEmpty
+      ? 'all vehicles'
+      : widget.vehicles
+          .where((v) => _filter.vehicleIds.contains(v.id))
+          .map((v) => v.label)
+          .join(', ');
+
+  String get _periodText => '${_filter.from == null ? 'start' : _date(_filter.from)}'
+      ' to ${_filter.to == null ? 'today' : _date(_filter.to)}';
+
+  Future<void> _export(bool pdf, AnalyticsReport report) async {
+    setState(() => _exporting = true);
+    try {
+      final dir = await getTemporaryDirectory();
+      final stamp = DateTime.now().toIso8601String().substring(0, 10);
+      final file = File('${dir.path}/analytics-$stamp.${pdf ? 'pdf' : 'csv'}');
+      if (pdf) {
+        await file.writeAsBytes(await buildPdf(report, _filter, widget.currency,
+            behaviour: _behaviour,
+            periodText: _periodText,
+            scopeText: _scopeText));
+      } else {
+        await file.writeAsString(
+            buildCsv(report, widget.currency, behaviour: _behaviour));
+      }
+      await Share.shareXFiles([XFile(file.path)],
+          subject: 'Expense & usage report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not export the report: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   String _money(double v) {
     final s = v.round().toString();
@@ -120,6 +197,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       filter: _filter,
     );
     final t = report.totals;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadBehaviour());
     final fuelTypes = {
       for (final v in widget.vehicles) v.fuelType.toLowerCase(),
     }.toList()
@@ -128,9 +206,28 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        Text('Analytics', style: theme.textTheme.headlineSmall),
-        Text('Expense and usage summary',
-            style: theme.textTheme.bodySmall),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Analytics', style: theme.textTheme.headlineSmall),
+              Text('Expense and usage summary', style: theme.textTheme.bodySmall),
+            ]),
+          ),
+          if (widget.canExport)
+            _exporting
+                ? const SizedBox(
+                    width: 24, height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : PopupMenuButton<bool>(
+                    tooltip: 'Export',
+                    icon: const Icon(Icons.ios_share_rounded),
+                    onSelected: (pdf) => _export(pdf, report),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: true, child: Text('Export PDF')),
+                      PopupMenuItem(value: false, child: Text('Export CSV')),
+                    ],
+                  ),
+        ]),
         const SizedBox(height: 12),
         // Period presets
         Wrap(spacing: 8, runSpacing: 4, children: [
@@ -259,7 +356,21 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           ('Avg speed', t.avgSpeedKmh == null ? '—' : Units.current.speed(t.avgSpeedKmh!), null),
           ('Avg fuel price', t.avgFuelPrice == null ? '—' : '${_money(Units.current.pricePerVolumeValue(t.avgFuelPrice!))}${Units.current.pricePerVolumeUnit}', null),
           ('Consumption', t.consumptionL100 == null ? '—' : Units.current.consumption(t.consumptionL100!), 'from trips with fuel'),
+          if (_behaviour != null) ...[
+            ('Top speed', _behaviour!.maxSpeedKmh == null ? '—' : Units.current.speed(_behaviour!.maxSpeedKmh!), null),
+            ('Overspeeding', '${_behaviour!.overspeed}', 'events'),
+            ('Hard braking', '${_behaviour!.hardBraking}', 'events'),
+            ('Excess idling', _duration(_behaviour!.idlingSeconds.toDouble()), null),
+          ],
         ]),
+        if (widget.api != null && _behaviour == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Driving-behaviour figures (overspeeding, braking, idling) appear when you are online.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         const SizedBox(height: 20),
         Text('By ${_groupLabels[_filter.group]!.toLowerCase()}',
             style: theme.textTheme.titleMedium),

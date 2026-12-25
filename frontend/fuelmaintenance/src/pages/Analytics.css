@@ -1,7 +1,9 @@
 .an-view { display: grid; gap: 14px; padding: 8px 0 28px; }
 .an-heading { display: flex; align-items: center; gap: 12px; }
 .an-heading h2 { margin-top: 2px; font: 600 30px/1 'Barlow Condensed', sans-serif; }
-.an-export { margin-left: auto; padding: 8px 12px; border: 1px solid #2c3b57; border-radius: 5px; color: var(--cyan); background: #18253c; font-size: 10px; letter-spacing: 1px; cursor: pointer; }
+.an-exports { display: flex; gap: 8px; margin-left: auto; }
+.an-export:disabled { opacity: .6; cursor: wait; }
+.an-export { padding: 8px 12px; border: 1px solid #2c3b57; border-radius: 5px; color: var(--cyan); background: #18253c; font-size: 10px; letter-spacing: 1px; cursor: pointer; }
 .an-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px; border: 1px solid #1c2943; border-radius: 9px; background: var(--panel); }
 .an-filters label { display: grid; gap: 4px; color: #9aa8c5; font-size: 9px; letter-spacing: .5px; }
 .an-filters input, .an-filters select { padding: 7px 8px; border: 1px solid #2c3b57; border-radius: 5px; color: #e9eef8; background: #101a2d; font-size: 11px; }

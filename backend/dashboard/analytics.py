@@ -143,6 +143,11 @@ class AnalyticsReportView(APIView):
         return 'analytics.view'
 
     def get(self, request):
+        data = self.build(request)
+        return data if isinstance(data, Response) else Response(data)
+
+    def build(self, request):
+        """The report dict (shared with the PDF export), or an error Response."""
         q = request.query_params
         _, vehicles = vehicles_visible_to_request(request)
         ids = [v.strip() for v in (q.get('vehicle') or '').split(',') if v.strip()]
@@ -221,7 +226,7 @@ class AnalyticsReportView(APIView):
             items = [b.metrics() | {'label': k} for k, b in buckets.items()]
             return sorted(items, key=lambda m: m['total_expense'], reverse=True)
 
-        return Response({
+        return {
             'filters': {
                 'from': start.isoformat() if start else None,
                 'to': end.isoformat() if end else None,
@@ -237,4 +242,4 @@ class AnalyticsReportView(APIView):
             'groups': rows,
             'fuel_by_type': share(breakdown_fuel),
             'service_by_type': share(breakdown_service),
-        })
+        }
