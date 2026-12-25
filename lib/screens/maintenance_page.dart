@@ -160,9 +160,10 @@ class _MaintenancePageState extends State<MaintenancePage> {
             () => _reminderError = 'Could not delete the reminder. Try again.');
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() =>
             _reminderError = 'Could not delete the reminder while offline.');
+      }
     } finally {
       if (mounted) setState(() => _completingReminderId = null);
     }
@@ -185,9 +186,10 @@ class _MaintenancePageState extends State<MaintenancePage> {
             () => _reminderError = 'Could not skip the reminder. Try syncing.');
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() =>
             _reminderError = 'Could not skip the reminder while offline.');
+      }
     } finally {
       if (mounted) setState(() => _completingReminderId = null);
     }
@@ -259,8 +261,9 @@ class _MaintenancePageState extends State<MaintenancePage> {
                               firstDate: now,
                               lastDate: now.add(const Duration(days: 3650)),
                             );
-                            if (picked != null)
+                            if (picked != null) {
                               setDialogState(() => dueDate = picked);
+                            }
                           },
                           child: const Text('Pick date'),
                         ),
@@ -357,8 +360,9 @@ class _MaintenancePageState extends State<MaintenancePage> {
                             });
                             return;
                           }
-                          if (dialogContext.mounted)
+                          if (dialogContext.mounted) {
                             Navigator.pop(dialogContext, true);
+                          }
                         } catch (_) {
                           setDialogState(() {
                             saving = false;
@@ -423,8 +427,9 @@ class _MaintenancePageState extends State<MaintenancePage> {
   /// Log a new service, or edit [editing].
   Future<void> _openForm({MaintenanceRecord? editing}) async {
     if (editing == null && !widget.access.canLogMaintenance) return;
-    if (editing != null && !widget.access.can(Permission.maintenanceEdit))
+    if (editing != null && !widget.access.can(Permission.maintenanceEdit)) {
       return;
+    }
     final serviceTypeController =
         TextEditingController(text: editing?.serviceType ?? '');
     final odometerController = TextEditingController(
@@ -865,8 +870,9 @@ class _MaintenancePageState extends State<MaintenancePage> {
                           )),
                     ],
                     onChanged: (value) {
-                      if (value != null)
+                      if (value != null) {
                         setState(() => _vehicleFilterId = value);
+                      }
                     },
                   ),
                 ),

@@ -1,7 +1,6 @@
 /// Display units. Everything is stored metric (km, litres, km/h, L/100 km, price per litre);
 /// values are converted only where they are shown or typed.
 class Units {
-  const Units._(this.imperial);
   const Units.metric() : imperial = false;
   const Units.imperial() : imperial = true;
 

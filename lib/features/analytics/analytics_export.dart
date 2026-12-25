@@ -127,7 +127,7 @@ Future<Uint8List> buildPdf(
 }) async {
   final doc = pw.Document(title: 'Expense & usage report');
   final kpis = kpiList(r, currency, behaviour: behaviour);
-  final head = pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
+  final head = const pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
 
   pw.Widget breakdown(String title, List<AnalyticsBucket> rows,
       double Function(AnalyticsBucket) v) {
@@ -169,7 +169,7 @@ Future<Uint8List> buildPdf(
                 color: PdfColors.grey100,
                 border: pw.Border.all(color: PdfColors.grey400, width: 0.4)),
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              pw.Text(k.toUpperCase(), style: pw.TextStyle(fontSize: 6.5, color: PdfColors.grey700)),
+              pw.Text(k.toUpperCase(), style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey700)),
               pw.Text(v, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
             ]),
           ),
