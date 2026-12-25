@@ -26,6 +26,9 @@ import '../widgets/odometer_trip_card.dart';
 import '../widgets/pull_to_refresh.dart';
 import 'trip_replay_page.dart';
 import '../services/units.dart';
+import '../services/local_fuel_store.dart';
+import '../services/trip_fuel_links.dart';
+import '../widgets/trip_refill_dialog.dart';
 
 class TripsPage extends StatefulWidget {
   const TripsPage({
@@ -36,6 +39,8 @@ class TripsPage extends StatefulWidget {
     this.selectedVehicleId,
     required this.access,
     required this.onChanged,
+    this.fuelStore,
+    this.priceFor,
     this.api,
     this.vehicleStore,
   });
@@ -51,6 +56,8 @@ class TripsPage extends StatefulWidget {
   final String? selectedVehicleId;
   final Access access;
   final VoidCallback onChanged;
+  final LocalFuelStore? fuelStore;
+  final double Function(Vehicle vehicle)? priceFor;
 
   @override
   State<TripsPage> createState() => _TripsPageState();
@@ -77,6 +84,10 @@ class _TripsPageState extends State<TripsPage> {
   String _historyRange = 'all';
 
   final Set<String> _localTripIds = {};
+
+  // Refills logged for the trip being recorded (the trip's client id is fixed when it starts).
+  String? _tripClientId;
+  double _loggedLitres = 0;
 
   // In-memory buffer of GpsPoints captured during this session
   final List<GpsPoint> _gpsPoints = [];
@@ -109,6 +120,54 @@ class _TripsPageState extends State<TripsPage> {
     } catch (_) {
       // The check is optional: never let it get in the way of a trip.
     }
+  }
+
+  Vehicle? get _recordingVehicle {
+    final id = _activeVehicleId;
+    if (id == null) return null;
+    for (final v in widget.vehicles) {
+      if (v.id == id) return v;
+    }
+    return null;
+  }
+
+  /// Optional refill prompt before a trip (beforeTrip) or while it is being recorded.
+  Future<void> _refillPrompt({required bool beforeTrip}) async {
+    final fuelStore = widget.fuelStore;
+    final vehicleStore = widget.vehicleStore;
+    final vehicle = _recordingVehicle;
+    final clientId = _tripClientId;
+    if (fuelStore == null || vehicleStore == null || vehicle == null || clientId == null) return;
+    if (!widget.access.can(Permission.fuelAdd)) return;
+    try {
+      if (beforeTrip && (await vehicleStore.setting('ask_refill')) == 'off') return;
+      if (!mounted) return;
+      final id = await showTripRefillDialog(
+        context,
+        beforeTrip: beforeTrip,
+        vehicleId: vehicle.id,
+        vehicleLabel: vehicle.label,
+        fuelStore: fuelStore,
+        links: TripFuelLinks(vehicleStore),
+        tripClientId: clientId,
+        pricePerLitre: widget.priceFor?.call(vehicle) ?? 0,
+        setAsk: (ask) => vehicleStore.putSetting('ask_refill', ask ? 'on' : 'off'),
+      );
+      if (id != null) await _recountLoggedFuel();
+    } catch (_) {
+      // Optional: never let it get in the way of a trip.
+    }
+  }
+
+  Future<void> _recountLoggedFuel() async {
+    final store = widget.fuelStore;
+    final vehicleStore = widget.vehicleStore;
+    final clientId = _tripClientId;
+    if (store == null || vehicleStore == null || clientId == null) return;
+    final ids = await TripFuelLinks(vehicleStore).fuelIdsFor(clientId);
+    final records = await store.recordsAsync;
+    final litres = records.where((r) => ids.contains(r.id)).fold<double>(0, (a, r) => a + r.litres);
+    if (mounted) setState(() => _loggedLitres = litres);
   }
 
   Future<void> _start() async {
@@ -148,6 +207,10 @@ class _TripsPageState extends State<TripsPage> {
         }
       }
       await _askOdometer(OdometerMoment.start);
+      if (!mounted) return;
+      _tripClientId = 'trip-${DateTime.now().millisecondsSinceEpoch}';
+      _loggedLitres = 0;
+      await _refillPrompt(beforeTrip: true);
       if (!mounted) return;
       // Clear state
       _points.clear();
@@ -358,7 +421,7 @@ class _TripsPageState extends State<TripsPage> {
       notes: _usingTracker
           ? '${_gpsPoints.length} points recorded by the vehicle tracker.'
           : '${_gpsPoints.length} GPS points recorded.',
-      clientId: 'trip-${DateTime.now().millisecondsSinceEpoch}',
+      clientId: _tripClientId ?? 'trip-${DateTime.now().millisecondsSinceEpoch}',
     );
 
     setState(() => _saving = true);
@@ -473,6 +536,22 @@ class _TripsPageState extends State<TripsPage> {
                       ? '—'
                       : Units.current.speed(trip.averageSpeedKmh!, digits: 1),
                 ),
+                if (trip.estFuelUsedLiters != null) ...[
+                  _TripDetailRow(
+                      label: 'Est. fuel used',
+                      value: Units.current.volume(trip.estFuelUsedLiters!, digits: 2)),
+                  if (trip.estFuelCost != null)
+                    _TripDetailRow(
+                        label: 'Est. fuel cost',
+                        value: trip.estFuelCost!.toStringAsFixed(0)),
+                  if (trip.estTankStartLiters != null && trip.estTankEndLiters != null)
+                    _TripDetailRow(
+                        label: 'Tank start → end',
+                        value:
+                            '${Units.current.volume(trip.estTankStartLiters!)} → ${Units.current.volume(trip.estTankEndLiters!)}'),
+                  if (trip.estBasis != null)
+                    _TripDetailRow(label: 'Estimate basis', value: trip.estBasis!),
+                ],
                 if (hasTracks)
                   Text(
                     'GPS: ${points.length} points recorded',
@@ -599,6 +678,21 @@ class _TripsPageState extends State<TripsPage> {
                   const SizedBox(width: 6),
                   const Expanded(
                       child: Text('Using the vehicle tracker. Positions arrive every few seconds.')),
+                ]),
+              ),
+            if (widget.fuelStore != null && widget.access.can(Permission.fuelAdd))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _refillPrompt(beforeTrip: false),
+                    icon: const Icon(Icons.local_gas_station),
+                    label: const Text('Log fuel'),
+                  ),
+                  if (_loggedLitres > 0) ...[
+                    const SizedBox(width: 12),
+                    Text('${Units.current.volume(_loggedLitres)} logged'),
+                  ],
                 ]),
               ),
             const SizedBox(height: 8),

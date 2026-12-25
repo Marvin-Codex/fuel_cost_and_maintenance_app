@@ -13,6 +13,11 @@ class Trip {
     this.fuelPricePerLiter,
     this.notes = '',
     this.clientId,
+    this.estFuelUsedLiters,
+    this.estFuelCost,
+    this.estTankStartLiters,
+    this.estTankEndLiters,
+    this.estBasis,
   });
 
   final String id;
@@ -28,6 +33,13 @@ class Trip {
   final double? fuelPricePerLiter;
   final String notes;
   final String? clientId;
+
+  /// The system's own fuel estimates for this trip, kept apart from anything measured.
+  final double? estFuelUsedLiters;
+  final double? estFuelCost;
+  final double? estTankStartLiters;
+  final double? estTankEndLiters;
+  final String? estBasis;
 
   double get fuelCost =>
       (fuelConsumedLiters ?? 0) * (fuelPricePerLiter ?? 0);
@@ -75,6 +87,11 @@ class Trip {
       fuelPricePerLiter: double.tryParse('${json['fuel_price_per_liter']}'),
       notes: (json['notes'] ?? '').toString(),
       clientId: json['client_id']?.toString(),
+      estFuelUsedLiters: double.tryParse('${json['est_fuel_used_liters']}'),
+      estFuelCost: double.tryParse('${json['est_fuel_cost']}'),
+      estTankStartLiters: double.tryParse('${json['est_tank_start_liters']}'),
+      estTankEndLiters: double.tryParse('${json['est_tank_end_liters']}'),
+      estBasis: json['est_basis']?.toString(),
     );
   }
 }
