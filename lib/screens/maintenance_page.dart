@@ -39,7 +39,8 @@ class MaintenancePage extends StatefulWidget {
   State<MaintenancePage> createState() => _MaintenancePageState();
 }
 
-class _MaintenancePageState extends State<MaintenancePage> {
+class _MaintenancePageState extends State<MaintenancePage>
+    with SingleTickerProviderStateMixin {
   static const _allVehicles = '__all_vehicles__';
   List<Map<String, dynamic>> _reminders = const [];
   bool _loadingReminders = false;
@@ -47,12 +48,23 @@ class _MaintenancePageState extends State<MaintenancePage> {
   String? _completingReminderId;
   late String _vehicleFilterId;
   String _periodFilter = 'all';
+  late final TabController _tabs;
 
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: 2, vsync: this)
+      ..addListener(() {
+        if (mounted) setState(() {});
+      });
     _vehicleFilterId = widget.vehicleId ?? _allVehicles;
     _loadReminders();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   @override
@@ -691,42 +703,67 @@ class _MaintenancePageState extends State<MaintenancePage> {
 
     final scheme = Theme.of(context).colorScheme;
 
+    final onReminders = _tabs.index == 0;
+    final fab = !widget.access.canLogMaintenance
+        ? null
+        : onReminders
+            ? FloatingActionButton.extended(
+                onPressed: _addReminder,
+                icon: const Icon(Icons.add_alarm_outlined),
+                label: const Text('Reminder'),
+              )
+            : FloatingActionButton.extended(
+                onPressed: _add,
+                icon: const Icon(Icons.add),
+                label: const Text('Service'),
+              );
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: widget.access.canLogMaintenance
-          ? FloatingActionButton.extended(
-              onPressed: _add,
-              icon: const Icon(Icons.add),
-              label: const Text('Service'),
-            )
-          : null,
-      body: PullToRefresh(
-        onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 88),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            // Header with title and description
-            Text('Maintenance',
-                style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Track service history and upcoming reminders.',
-              style: Theme.of(context).textTheme.bodySmall,
+      floatingActionButton: fab,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Maintenance',
+                      style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Track service history and upcoming reminders.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-
+          ),
+          TabBar(
+            controller: _tabs,
+            tabs: [
+              Tab(
+                icon: const Icon(Icons.notifications_active_outlined),
+                text: _reminders.isEmpty
+                    ? 'Reminders'
+                    : 'Reminders (${_reminders.length})',
+              ),
+              const Tab(icon: Icon(Icons.history), text: 'Logs'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                PullToRefresh(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 88),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
             // Upcoming reminders section
-            SectionHeader(
-              'Upcoming reminders',
-              action: widget.access.canLogMaintenance
-                  ? TextButton.icon(
-                      onPressed: _addReminder,
-                      icon: const Icon(Icons.add_alarm_outlined),
-                      label: const Text('Add'),
-                    )
-                  : null,
-            ),
             _loadingReminders
                 ? const SkeletonList(itemCount: 3, itemHeight: 72)
                 : _reminderError != null
@@ -849,7 +886,15 @@ class _MaintenancePageState extends State<MaintenancePage> {
                             },
                           ),
 
-            const SectionHeader('Service history'),
+                    ],
+                  ),
+                ),
+                PullToRefresh(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 88),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
             Row(
               children: [
                 Expanded(
@@ -922,8 +967,13 @@ class _MaintenancePageState extends State<MaintenancePage> {
                       return _buildRecordCard(context, record);
                     },
                   ),
-          ],
-        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
