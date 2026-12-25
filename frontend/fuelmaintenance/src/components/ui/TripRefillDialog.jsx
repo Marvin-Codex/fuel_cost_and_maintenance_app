@@ -7,7 +7,7 @@ import './OdometerPrompt.css'
  * Refill prompt for a trip. mode "before": log a refill or attach an existing one; mode "during": log more fuel.
  * Resolves through onDone(record | null) or onSkip({ dontAsk }). tripId is optional (GPS trips only get an id at the end).
  */
-export default function TripRefillDialog({ mode, vehicle, tripId, onDone, onSkip }) {
+export default function TripRefillDialog({ mode, vehicle, tripId, knownOdometer = null, onDone, onSkip }) {
   const [tab, setTab] = useState('log')
   const [litres, setLitres] = useState('')
   const [price, setPrice] = useState('')
@@ -48,7 +48,7 @@ export default function TripRefillDialog({ mode, vehicle, tripId, onDone, onSkip
         unit_price: Math.round(toPricePerLitre(Number(price)) * 100) / 100,
         fuel_type: fuelType,
         is_full_tank: full,
-        ...(odo !== '' ? { odometer_km: Math.round(toKm(Number(odo))) } : {}),
+        ...(knownOdometer != null ? { odometer_km: knownOdometer } : odo !== '' ? { odometer_km: Math.round(toKm(Number(odo))) } : {}),
         ...(tripId ? { trip: tripId } : {}),
       }
       onDone(await createFuelRecord(payload))
@@ -90,9 +90,13 @@ export default function TripRefillDialog({ mode, vehicle, tripId, onDone, onSkip
               <input type="number" min="0" step="any" inputMode="decimal" value={price} aria-label="Price per unit" onChange={(e) => { setPrice(e.target.value); setError(null) }} />
             </label>
             {total !== null && <small>Total: {total.toLocaleString('en-UG')}</small>}
-            <label>Odometer (optional, {distanceUnit()})
-              <input type="number" min="0" step="1" value={odo} aria-label="Odometer" onChange={(e) => setOdo(e.target.value)} />
-            </label>
+            {knownOdometer != null ? (
+              <small>Odometer {knownOdometer.toLocaleString('en-UG')} km, from your trip start.</small>
+            ) : (
+              <label>Odometer (optional, {distanceUnit()})
+                <input type="number" min="0" step="1" value={odo} aria-label="Odometer" onChange={(e) => setOdo(e.target.value)} />
+              </label>
+            )}
             <label className="odo-check"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} /> Filled the tank to full</label>
             {error && <p className="odo-error" role="alert">{error}</p>}
             <div className="odo-actions">

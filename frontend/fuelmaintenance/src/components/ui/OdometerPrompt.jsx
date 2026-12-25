@@ -16,7 +16,7 @@ export default function OdometerPrompt({ kind, vehicleId, onSubmit, onSkip }) {
 
   useEffect(() => {
     let cancelled = false
-    getOdometer(vehicleId).then((o) => { if (!cancelled) setCurrent(o) }).catch(() => {})
+    getOdometer(vehicleId).then((o) => { if (!cancelled) { setCurrent(o); setValue((v) => (v === '' && o?.odometer_km != null ? String(Math.round(o.odometer_km)) : v)) } }).catch(() => {})
     return () => { cancelled = true }
   }, [vehicleId])
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../features/vehicles/odometer_tracking.dart';
 import '../services/units.dart';
+import 'form_fields.dart';
 import '../services/local_vehicle_store.dart';
 
 enum OdometerMoment { start, end }
@@ -58,7 +59,12 @@ class _OdometerPromptDialogState extends State<_OdometerPromptDialog> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController();
+    // Start from what the system tracks, so most people only have to confirm it.
+    final tracked = widget.state?.km;
+    _controller = TextEditingController(
+        text: tracked == null ? '' : Units.current.distanceText(tracked));
+    _controller.selection =
+        TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
   }
 
   @override
@@ -109,10 +115,10 @@ class _OdometerPromptDialogState extends State<_OdometerPromptDialog> {
               controller: _controller,
               keyboardType: TextInputType.number,
               autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'Odometer (${Units.current.distanceUnit})',
-                errorText: _error,
-              ),
+              decoration: fieldDecoration(context, 'Odometer',
+                  icon: Icons.speed_outlined,
+                  suffix: Units.current.distanceUnit,
+                  error: _error),
               onSubmitted: (_) => _save(),
             ),
             CheckboxListTile(

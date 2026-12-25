@@ -350,9 +350,13 @@ export default function Trips({ onBack, vehicle, access }) {
 
   async function confirmReading(kind) {
     const reading = await readingFromUser(kind)
-    if (reading === null) return
+    if (reading === null) return null
     try { await confirmOdometer(vehicleId, reading) } catch (err) { setTripRecordingError(err.message) }
+    return reading
   }
+
+  // The reading confirmed at the start of this trip: a refill logged before setting off reuses it.
+  const startReadingRef = useRef(null)
 
   function setAskOdometer(on) {
     setAskOdo(on)
@@ -410,7 +414,7 @@ export default function Trips({ onBack, vehicle, access }) {
       setTripRecordingError('Geolocation is not available in this browser.')
       return
     }
-    await confirmReading('start')
+    startReadingRef.current = await confirmReading('start')
     await refillBeforeStart()
     setTripRecordingError(null)
     setTripPoints([])
@@ -434,7 +438,7 @@ export default function Trips({ onBack, vehicle, access }) {
     setTripDestination(planData.destination || '')
     // Begin GPS recording.
     setIsPlannerOpen(false)
-    await confirmReading('start')
+    startReadingRef.current = await confirmReading('start')
     await refillBeforeStart()
     setTripRecordingError(null)
     setTripPoints([])
@@ -692,6 +696,7 @@ export default function Trips({ onBack, vehicle, access }) {
     setError(null)
     setSavedMessage('')
     try {
+      startReadingRef.current = null
       await refillBeforeStart()
       const started = await startOdometerTrip({
         vehicle: vehicleId,
@@ -777,6 +782,7 @@ export default function Trips({ onBack, vehicle, access }) {
           mode={refillAsk.mode}
           vehicle={vehicle}
           tripId={refillAsk.tripId}
+          knownOdometer={refillAsk.mode === 'before' ? startReadingRef.current : null}
           onDone={(record) => { refillAsk.resolve(record); setRefillAsk(null) }}
           onSkip={({ dontAsk }) => { if (dontAsk) setAskRefill(false); refillAsk.resolve(null); setRefillAsk(null) }}
         />

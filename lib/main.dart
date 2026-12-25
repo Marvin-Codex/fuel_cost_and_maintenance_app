@@ -874,9 +874,11 @@ class _DashboardPageState extends State<DashboardPage> {
         ],
         child: StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
             title: const Text('Settings'),
             content: SizedBox(
-              width: 420,
+              width: double.maxFinite,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -890,22 +892,22 @@ class _DashboardPageState extends State<DashboardPage> {
                     SizedBox(
                       width: double.infinity,
                       child: SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
                         segments: const [
                           ButtonSegment(
                             value: ThemeMode.system,
-                            icon:
-                                Icon(Icons.brightness_auto_outlined, size: 18),
-                            label: Text('Auto'),
+                            icon: Icon(Icons.brightness_auto_outlined),
+                            tooltip: 'Auto',
                           ),
                           ButtonSegment(
                             value: ThemeMode.light,
-                            icon: Icon(Icons.light_mode_outlined, size: 18),
-                            label: Text('Light'),
+                            icon: Icon(Icons.light_mode_outlined),
+                            tooltip: 'Light',
                           ),
                           ButtonSegment(
                             value: ThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_outlined, size: 18),
-                            label: Text('Dark'),
+                            icon: Icon(Icons.dark_mode_outlined),
+                            tooltip: 'Dark',
                           ),
                         ],
                         selected: {selectedThemeMode},
@@ -918,6 +920,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: supportedCurrencies.contains(selectedCurrency)
                           ? selectedCurrency
                           : 'UGX',
@@ -939,6 +942,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: selectedUnits,
                       decoration: const InputDecoration(
                         labelText: 'Units',
@@ -979,6 +983,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: selectedLanguage,
                       decoration: const InputDecoration(
                         labelText: 'Language',

@@ -1450,18 +1450,21 @@ class _AddPlaceSheetState extends State<_AddPlaceSheet> {
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Enter a name' : null,
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _phone,
                 maxLength: 30,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(labelText: 'Phone (optional)'),
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _address,
                 maxLength: 255,
                 decoration:
                     const InputDecoration(labelText: 'Address or landmark (optional)'),
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _description,
                 maxLength: 2000,
@@ -2069,9 +2072,13 @@ class _SuggestEditSheetState extends State<_SuggestEditSheet> {
             Text('Suggest an edit', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             TextField(controller: _name, maxLength: 150, decoration: const InputDecoration(labelText: 'Name')),
+            const SizedBox(height: 12),
             TextField(controller: _phone, maxLength: 30, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
+            const SizedBox(height: 12),
             TextField(controller: _whatsapp, maxLength: 30, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp')),
+            const SizedBox(height: 12),
             TextField(controller: _address, maxLength: 255, decoration: const InputDecoration(labelText: 'Address or landmark')),
+            const SizedBox(height: 12),
             TextField(controller: _description, maxLength: 2000, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
             if (widget.place.categorySlug == 'mechanic' && widget.specializations.isNotEmpty) ...[
               const SizedBox(height: 4),

@@ -87,6 +87,8 @@ class _TripsPageState extends State<TripsPage> {
 
   // Refills logged for the trip being recorded (the trip's client id is fixed when it starts).
   String? _tripClientId;
+  // The reading confirmed when this trip started; refills logged for the trip reuse it.
+  int? _startOdometerKm;
   double _loggedLitres = 0;
 
   // In-memory buffer of GpsPoints captured during this session
@@ -105,14 +107,14 @@ class _TripsPageState extends State<TripsPage> {
     super.dispose();
   }
 
-  Future<void> _askOdometer(OdometerMoment moment) async {
+  Future<int?> _askOdometer(OdometerMoment moment) async {
     final store = widget.vehicleStore;
     final id = _activeVehicleId;
-    if (store == null || id == null) return;
+    if (store == null || id == null) return null;
     final vehicle = widget.vehicles.firstWhere((v) => v.id == id,
         orElse: () => widget.vehicles.first);
     try {
-      await askOdometer(context,
+      return await askOdometer(context,
           store: store,
           vehicleId: id,
           vehicleLabel: vehicle.label,
@@ -120,6 +122,7 @@ class _TripsPageState extends State<TripsPage> {
     } catch (_) {
       // The check is optional: never let it get in the way of a trip.
     }
+    return null;
   }
 
   Vehicle? get _recordingVehicle {
@@ -152,6 +155,12 @@ class _TripsPageState extends State<TripsPage> {
         tripClientId: clientId,
         pricePerLitre: widget.priceFor?.call(vehicle) ?? 0,
         setAsk: (ask) => vehicleStore.putSetting('ask_refill', ask ? 'on' : 'off'),
+        knownOdometerKm: beforeTrip ? _startOdometerKm : null,
+        suggestedOdometerKm: beforeTrip
+            ? null
+            : (_currentOdometer == null
+                ? null
+                : _currentOdometer! + (_distanceMeters / 1000).round()),
       );
       if (id != null) await _recountLoggedFuel();
     } catch (_) {
@@ -206,7 +215,7 @@ class _TripsPageState extends State<TripsPage> {
           return;
         }
       }
-      await _askOdometer(OdometerMoment.start);
+      _startOdometerKm = await _askOdometer(OdometerMoment.start);
       if (!mounted) return;
       _tripClientId = 'trip-${DateTime.now().millisecondsSinceEpoch}';
       _loggedLitres = 0;

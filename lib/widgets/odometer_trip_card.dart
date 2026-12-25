@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../features/trips/odometer_trip.dart';
 import '../services/units.dart';
+import 'form_fields.dart';
 import '../services/local_trip_store.dart';
 import '../services/local_vehicle_store.dart';
 
@@ -179,48 +180,70 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
             Text(widget.vehicleLabel, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 8),
             if (draft == null) ...[
-              TextField(
-                controller: _from,
-                decoration: const InputDecoration(labelText: 'Starting from'),
+              _RouteFields(
+                from: _from,
+                to: _to,
                 enabled: widget.enabled && !_busy,
               ),
-              TextField(
-                controller: _to,
-                decoration: const InputDecoration(labelText: 'Destination (optional)'),
-                enabled: widget.enabled && !_busy,
-              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: _start,
-                decoration: InputDecoration(
-                    labelText: 'Odometer now (${Units.current.distanceUnit})', helperText: 'Read it from the dashboard.'),
+                decoration: fieldDecoration(context, 'Odometer now',
+                    icon: Icons.speed_outlined,
+                    suffix: Units.current.distanceUnit,
+                    helper: 'Prefilled with the tracked reading. Correct it from the dashboard.'),
                 keyboardType: TextInputType.number,
                 enabled: widget.enabled && !_busy,
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: widget.enabled && !_busy ? _begin : null,
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Start trip'),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: widget.enabled && !_busy ? _begin : null,
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Start trip'),
+                ),
               ),
               if (!widget.enabled)
-                Text('Finish the GPS trip first.',
-                    style: Theme.of(context).textTheme.bodySmall),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Finish the GPS trip first.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
             ] else ...[
-              Text('${draft.startLocation} → ${draft.destination}'),
+              Row(children: [
+                Icon(Icons.trip_origin, size: 16, color: scheme.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(draft.startLocation)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.only(left: 7),
+                child: Container(width: 2, height: 12, color: scheme.outlineVariant),
+              ),
+              Row(children: [
+                Icon(Icons.place, size: 16, color: scheme.error),
+                const SizedBox(width: 8),
+                Expanded(child: Text(draft.destination)),
+              ]),
+              const SizedBox(height: 6),
               Text('Started ${_when(draft.startedAt)} at ${Units.current.distance(draft.startOdometerKm)}',
                   style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 12),
               TextField(
                 controller: _end,
-                decoration: InputDecoration(labelText: 'Odometer at the end (${Units.current.distanceUnit})'),
+                decoration: fieldDecoration(context, 'Odometer at the end',
+                    icon: Icons.flag_outlined, suffix: Units.current.distanceUnit),
                 keyboardType: TextInputType.number,
                 enabled: !_busy,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               Row(children: [
-                FilledButton.icon(
-                  onPressed: _busy ? null : _finish,
-                  icon: const Icon(Icons.flag),
-                  label: const Text('Finish trip'),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _finish,
+                    icon: const Icon(Icons.flag),
+                    label: const Text('Finish trip'),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
@@ -243,5 +266,33 @@ class _OdometerTripCardState extends State<OdometerTripCard> {
         ),
       ),
     );
+  }
+}
+
+/// From / to as one connected block: a dot, a dotted line and a pin.
+class _RouteFields extends StatelessWidget {
+  const _RouteFields({required this.from, required this.to, required this.enabled});
+
+  final TextEditingController from;
+  final TextEditingController to;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      TextField(
+        controller: from,
+        enabled: enabled,
+        textCapitalization: TextCapitalization.words,
+        decoration: fieldDecoration(context, 'Starting from', icon: Icons.trip_origin),
+      ),
+      const SizedBox(height: 10),
+      TextField(
+        controller: to,
+        enabled: enabled,
+        textCapitalization: TextCapitalization.words,
+        decoration: fieldDecoration(context, 'Destination (optional)', icon: Icons.place_outlined),
+      ),
+    ]);
   }
 }

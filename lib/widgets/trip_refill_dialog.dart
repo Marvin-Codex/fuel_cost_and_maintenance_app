@@ -4,6 +4,7 @@ import '../models/fuel_record.dart';
 import '../services/local_fuel_store.dart';
 import '../services/trip_fuel_links.dart';
 import '../services/units.dart';
+import 'form_fields.dart';
 
 /// Offers to log a refill (or, before a trip, attach one already logged) so the system can work
 /// out fuel used, tank level and trip cost. Returns the id of the refill linked, or null.
@@ -17,6 +18,8 @@ Future<String?> showTripRefillDialog(
   required String tripClientId,
   required double pricePerLitre,
   required Future<void> Function(bool ask) setAsk,
+  int? knownOdometerKm,
+  int? suggestedOdometerKm,
 }) async {
   final linked = await links.all();
   final cutoff = DateTime.now().subtract(const Duration(days: 3));
@@ -40,6 +43,8 @@ Future<String?> showTripRefillDialog(
       existing: existing,
       pricePerLitre: pricePerLitre,
       setAsk: setAsk,
+      knownOdometerKm: knownOdometerKm,
+      suggestedOdometerKm: suggestedOdometerKm,
     ),
   );
   if (id == null || id.isEmpty) return null;
@@ -56,7 +61,15 @@ class _TripRefillDialog extends StatefulWidget {
     required this.existing,
     required this.pricePerLitre,
     required this.setAsk,
+    this.knownOdometerKm,
+    this.suggestedOdometerKm,
   });
+
+  /// The reading just confirmed at the start of the trip: the refill reuses it, so it is asked once.
+  final int? knownOdometerKm;
+
+  /// Offered as the starting value when no reading is known yet.
+  final int? suggestedOdometerKm;
 
   final bool beforeTrip;
   final String vehicleLabel;
@@ -78,7 +91,10 @@ class _TripRefillDialogState extends State<_TripRefillDialog> {
               .pricePerVolumeValue(widget.pricePerLitre)
               .toStringAsFixed(0)
           : '');
-  final TextEditingController _odo = TextEditingController();
+  late final TextEditingController _odo = TextEditingController(
+      text: widget.suggestedOdometerKm == null
+          ? ''
+          : Units.current.distanceText(widget.suggestedOdometerKm!));
   bool _dontAsk = false;
   bool _busy = false;
   String? _error;
@@ -124,7 +140,8 @@ class _TripRefillDialogState extends State<_TripRefillDialog> {
       litres: Units.current.toLitres(shownLitres),
       // total = shown litres × shown price, whatever the unit system
       cost: total,
-      odometer: odo == null ? null : Units.current.toKm(odo),
+      odometer: widget.knownOdometerKm?.toDouble() ??
+          (odo == null ? null : Units.current.toKm(odo)),
     );
     if (!mounted) return;
     if (record == null) {
@@ -151,29 +168,63 @@ class _TripRefillDialogState extends State<_TripRefillDialog> {
             Text(widget.beforeTrip
                 ? 'Did you refuel ${widget.vehicleLabel}? It helps us work out the fuel this trip uses, your tank level and the trip cost.'
                 : 'Added fuel on the way? Log it so the trip stays accurate.'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _litres,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Fuel added (${u.volumeUnit})'),
-              onChanged: (_) => setState(() => _error = null),
-            ),
-            TextField(
-              controller: _price,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Price paid (per ${u.volumeUnit})'),
-              onChanged: (_) => setState(() => _error = null),
-            ),
-            if (total != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('Total: ${total.toStringAsFixed(0)}'),
+            const SizedBox(height: 16),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: TextField(
+                  controller: _litres,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: fieldDecoration(context, 'Fuel added',
+                      icon: Icons.local_gas_station_outlined, suffix: u.volumeUnit),
+                  onChanged: (_) => setState(() => _error = null),
+                ),
               ),
-            TextField(
-              controller: _odo,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: 'Odometer (optional, ${u.distanceUnit})'),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _price,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: fieldDecoration(context, 'Price',
+                      icon: Icons.sell_outlined, suffix: '/${u.volumeUnit}'),
+                  onChanged: (_) => setState(() => _error = null),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.45),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(children: [
+                const Icon(Icons.receipt_long_outlined, size: 18),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Total')),
+                Text(total == null ? '—' : total.toStringAsFixed(0),
+                    style: Theme.of(context).textTheme.titleMedium),
+              ]),
             ),
+            const SizedBox(height: 10),
+            if (widget.knownOdometerKm != null)
+              Row(children: [
+                const Icon(Icons.speed_outlined, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Odometer ${Units.current.distance(widget.knownOdometerKm!)} (from your trip start)',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ])
+            else
+              TextField(
+                controller: _odo,
+                keyboardType: TextInputType.number,
+                decoration: fieldDecoration(context, 'Odometer (optional)',
+                    icon: Icons.speed_outlined, suffix: u.distanceUnit),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

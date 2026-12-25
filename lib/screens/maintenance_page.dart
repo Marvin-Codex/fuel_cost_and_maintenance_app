@@ -233,6 +233,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                       maxLength: 120,
                       decoration: const InputDecoration(labelText: 'Service'),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: dueKm,
                       keyboardType: TextInputType.number,
@@ -277,6 +278,7 @@ class _MaintenancePageState extends State<MaintenancePage> {
                               'Repeat every (${Units.current.distanceUnit}, optional)',
                           hintText: 'e.g. 5000'),
                     ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: repeatMonths,
                       keyboardType: TextInputType.number,
