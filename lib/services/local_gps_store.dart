@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import 'local_vehicle_store.dart' show ensureUnknownVehicleRow;
 import '../models/gps_point.dart';
 
 /// Drift-backed persistent store for trip GPS points.
@@ -48,6 +49,7 @@ class LocalGpsStore {
     required List<GpsPoint> points,
   }) async {
     if (points.isEmpty) return 0;
+    if (vehicleId == 'unknown') await ensureUnknownVehicleRow(_db);
     await _db.transaction(() async {
       await _db.batch((batch) {
         for (final point in points) {

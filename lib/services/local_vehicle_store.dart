@@ -190,6 +190,13 @@ const vehiclePresets = [
 /// Drift-backed persistent store for vehicles. All operations are asynchronous
 /// and survive app restarts. Falls back to the in-memory preset vehicle on
 /// first launch if the database is empty.
+/// Trips and GPS points point at a vehicle row, so trips in an unknown vehicle point at this hidden,
+/// inactive placeholder. It is never listed, synced or counted as one of the person's vehicles.
+Future<void> ensureUnknownVehicleRow(AppDatabase db) => db.customStatement(
+    'INSERT OR IGNORE INTO vehicles (id, name, type, manufacturer, model, year, engine, fuel_type, '
+    "tank_capacity_litres, reference_consumption, is_active) VALUES ('unknown', 'Other vehicle', 'car', "
+    "'-', '-', 0, '-', 'petrol', 0, 0, 0)");
+
 class LocalVehicleStore {
   LocalVehicleStore(this._db) {
     _initialized = _initialize();
@@ -200,7 +207,7 @@ class LocalVehicleStore {
   final List<domain.Vehicle> _cache = [];
 
   Future<void> _initialize() async {
-    final existing = await _db.select(_db.vehicles).get();
+    final existing = (await _db.select(_db.vehicles).get()).where((r) => r.id != 'unknown');
     if (existing.isEmpty) {
       await _db.into(_db.vehicles).insert(
             _vehicleCompanion(vehiclePresets.first.toVehicle('vehicle-1')),
@@ -224,7 +231,7 @@ class LocalVehicleStore {
   }
 
   Future<void> _loadCache() async {
-    final rows = await _db.select(_db.vehicles).get();
+    final rows = (await _db.select(_db.vehicles).get()).where((r) => r.id != 'unknown').toList();
     final plates = await _loadPlates();
     final odo = await _loadOdometers();
     _cache
@@ -440,7 +447,7 @@ class LocalVehicleStore {
   /// Returns all vehicles from the database (async, always fresh).
   Future<List<domain.Vehicle>> get vehiclesAsync async {
     await _initialized;
-    final rows = await _db.select(_db.vehicles).get();
+    final rows = (await _db.select(_db.vehicles).get()).where((r) => r.id != 'unknown');
     return rows.map(_vehicleFromRow).toList();
   }
 

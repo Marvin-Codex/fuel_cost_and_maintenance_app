@@ -1,3 +1,7 @@
+/// Stands in for "no stored vehicle": the trip was made in a vehicle that is not in the app.
+/// Nothing about it is ever attached to a real vehicle.
+const unknownVehicleId = 'unknown';
+
 class Trip {
   const Trip({
     required this.id,
@@ -53,7 +57,7 @@ class Trip {
   }
 
   Map<String, dynamic> toJson() => {
-        'vehicle': vehicleId,
+        if (vehicleId != unknownVehicleId) 'vehicle': vehicleId,
         'start_location': startLocation,
         'destination': destination,
         'started_at': startedAt.toUtc().toIso8601String(),
@@ -75,7 +79,7 @@ class Trip {
 
     return Trip(
       id: id,
-      vehicleId: (json['vehicle'] ?? json['vehicle_id'] ?? '').toString(),
+      vehicleId: (json['vehicle'] ?? json['vehicle_id'] ?? unknownVehicleId).toString(),
       startLocation: (json['start_location'] ?? '').toString(),
       destination: (json['destination'] ?? '').toString(),
       startedAt: parseDate(json['started_at']),
