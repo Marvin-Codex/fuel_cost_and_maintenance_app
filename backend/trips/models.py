@@ -19,7 +19,8 @@ class Trip(models.Model):
         Organization, on_delete=models.CASCADE, null=True, blank=True,
         related_name='trips',
     )
-    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name='trips')
+    # Empty = a trip in a vehicle that is not stored (an "unknown vehicle"): it never touches a real vehicle's data.
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name='trips', null=True, blank=True)
     start_location = models.CharField(max_length=200)
     destination = models.CharField(max_length=200, blank=True)
     started_at = models.DateTimeField(default=timezone.now)
@@ -151,9 +152,11 @@ class GpsPoint(models.Model):
         related_name='gps_points',
     )
     vehicle = models.ForeignKey(
-        Vehicle, 
-        on_delete=models.CASCADE, 
+        Vehicle,
+        on_delete=models.CASCADE,
         related_name='gps_points',
+        null=True,
+        blank=True,
     )
     # Coordinates
     latitude = models.DecimalField(

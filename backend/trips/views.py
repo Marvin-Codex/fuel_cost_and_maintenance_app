@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Avg, DurationField, ExpressionWrapper, F, Sum
+from django.db.models import Avg, DurationField, ExpressionWrapper, F, Q, Sum
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -30,7 +30,11 @@ class TripViewSet(VehicleScopedViewSet):
     resource_name = 'trip'
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        _, vehicles = vehicles_visible_to_request(self.request)
+        # Trips in an unknown vehicle belong to the person who recorded them, and to nobody else.
+        queryset = Trip.objects.filter(
+            Q(vehicle__in=vehicles) | Q(vehicle__isnull=True, owner=self.request.user)
+        )
         vehicle_id = self.request.query_params.get('vehicle')
         if vehicle_id:
             queryset = queryset.filter(vehicle_id=vehicle_id)
@@ -54,11 +58,23 @@ class TripViewSet(VehicleScopedViewSet):
             })
         return queryset
 
+    def save_record(self, serializer):
+        vehicle = serializer.validated_data.get('vehicle', getattr(serializer.instance, 'vehicle', None))
+        if vehicle is None:
+            # Someone assigned to specific vehicles may only record trips in those vehicles.
+            if getattr(self.request.access, 'vehicle_scope', 'all') != 'all':
+                raise PermissionDenied('You can only record trips in the vehicles assigned to you.')
+            if serializer.instance is not None and serializer.instance.owner_id != self.request.user.id:
+                raise PermissionDenied('You cannot change this trip.')
+            serializer.save(owner=serializer.instance.owner if serializer.instance else self.request.user)
+            return
+        super().save_record(serializer)
+
     def perform_create(self, serializer):
         with transaction.atomic():
             super().perform_create(serializer)
             trip = serializer.instance
-            if trip.ended_at is None:
+            if trip.ended_at is None or trip.vehicle_id is None:
                 return
             vehicle = Vehicle.objects.select_for_update().get(pk=trip.vehicle_id)
             if trip.end_odometer_km is not None:
@@ -79,6 +95,8 @@ class TripViewSet(VehicleScopedViewSet):
                 add_estimated_distance(vehicle, trip.distance_km)
 
     def perform_update(self, serializer):
+        if serializer.instance.vehicle_id is None:
+            return self.save_record(serializer)
         with transaction.atomic():
             vehicle_id = serializer.instance.vehicle_id
             vehicle = Vehicle.objects.select_for_update().get(pk=vehicle_id)
@@ -173,7 +191,7 @@ class TripViewSet(VehicleScopedViewSet):
             _, vehicles = vehicles_visible_to_request(self.request, 'fuel.view')
         except PermissionDenied:
             return False
-        return vehicles.filter(pk=trip.vehicle_id).exists()
+        return trip.vehicle_id is not None and vehicles.filter(pk=trip.vehicle_id).exists()
 
     @staticmethod
     def _share_json(share):
@@ -224,6 +242,8 @@ class TripViewSet(VehicleScopedViewSet):
         from fuel.models import FuelRecord
         from . import fuel_model
         trip = self.get_object()
+        if trip.vehicle_id is None:
+            return Response({'attached': [], 'attachable': [], 'estimate': None})
         try:
             distance = float(request.query_params.get('distance_km') or trip.distance_km or 0)
         except ValueError:
@@ -290,7 +310,7 @@ class TripViewSet(VehicleScopedViewSet):
                     continue
                 data = dict(item)
                 data['trip'] = str(trip.id)
-                data['vehicle'] = str(trip.vehicle_id)
+                data['vehicle'] = str(trip.vehicle_id) if trip.vehicle_id else None
                 serializer = GpsPointSerializer(data=data)
                 if serializer.is_valid():
                     stamp = serializer.validated_data.get('timestamp')

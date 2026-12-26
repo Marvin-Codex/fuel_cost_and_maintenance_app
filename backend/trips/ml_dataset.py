@@ -15,7 +15,7 @@ from .fuel_model import purchase_time
 from .models import Trip
 
 COLUMNS = [
-    'trip_id', 'vehicle_id', 'started_at', 'start_hour', 'weekday', 'duration_s', 'distance_km',
+    'trip_id', 'vehicle_id', 'vehicle_known', 'started_at', 'start_hour', 'weekday', 'duration_s', 'distance_km',
     'avg_speed_kmh', 'max_speed_kmh', 'overspeed_events', 'hard_braking_events', 'idle_seconds',
     'start_odometer_km', 'make', 'model', 'year', 'fuel_type', 'engine_cc', 'cylinders',
     'transmission', 'body_type', 'curb_weight_kg', 'power_kw',
@@ -30,24 +30,25 @@ def _num(value, digits=3):
 
 
 def _row(trip):
-    vehicle = trip.vehicle
+    vehicle = trip.vehicle  # None for a trip in an unknown vehicle
+    attr = lambda name: getattr(vehicle, name, None) if vehicle else None  # noqa: E731
     duration = int((trip.ended_at - trip.started_at).total_seconds()) if trip.ended_at else None
     distance = _num(trip.distance_km, 2)
     hours = duration / 3600 if duration else None
     measured = _num(trip.fuel_consumed_liters)
     refills = list(trip.fuel_records.all())
     return {
-        'trip_id': str(trip.id), 'vehicle_id': str(vehicle.id),
+        'trip_id': str(trip.id), 'vehicle_id': str(vehicle.id) if vehicle else None, 'vehicle_known': vehicle is not None,
         'started_at': trip.started_at.isoformat(), 'start_hour': trip.started_at.hour,
         'weekday': trip.started_at.weekday(), 'duration_s': duration, 'distance_km': distance,
         'avg_speed_kmh': round(distance / hours, 1) if distance and hours else None,
         'max_speed_kmh': _num(trip.max_speed_kmh, 1),
         'overspeed_events': trip.overspeed_events, 'hard_braking_events': trip.hard_braking_events,
         'idle_seconds': trip.excessive_idling_seconds, 'start_odometer_km': trip.start_odometer_km,
-        'make': vehicle.make, 'model': vehicle.model, 'year': vehicle.year, 'fuel_type': vehicle.fuel_type,
-        'engine_cc': vehicle.engine_capacity_cc, 'cylinders': vehicle.cylinders,
-        'transmission': vehicle.transmission, 'body_type': vehicle.body_type,
-        'curb_weight_kg': _num(vehicle.curb_weight_kg, 0), 'power_kw': _num(vehicle.power_kw, 1),
+        'make': attr('make'), 'model': attr('model'), 'year': attr('year'), 'fuel_type': attr('fuel_type'),
+        'engine_cc': attr('engine_capacity_cc'), 'cylinders': attr('cylinders'),
+        'transmission': attr('transmission'), 'body_type': attr('body_type'),
+        'curb_weight_kg': _num(attr('curb_weight_kg'), 0), 'power_kw': _num(attr('power_kw'), 1),
         'label_source': 'measured' if measured is not None else 'estimated',
         'measured_fuel_l': measured,
         'measured_l100': round(measured / distance * 100, 2) if measured is not None and distance else None,
@@ -90,7 +91,7 @@ def _intervals(vehicle):
 def accuracy_report():
     """Compare estimated fuel for the trips inside each full-tank interval with what the tank used."""
     rows, by_basis = [], {}
-    for vehicle_id in Trip.objects.order_by().values_list('vehicle', flat=True).distinct():
+    for vehicle_id in Trip.objects.filter(vehicle__isnull=False).order_by().values_list('vehicle', flat=True).distinct():
         trips = list(Trip.objects.filter(vehicle_id=vehicle_id, ended_at__isnull=False, distance_km__gt=0,
                                          est_fuel_used_liters__isnull=False).order_by('started_at'))
         if not trips:

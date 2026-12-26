@@ -104,6 +104,8 @@ def price_for(trip):
 
 
 def estimate_live(trip, distance_km):
+    if trip.vehicle_id is None:  # an unknown vehicle: nothing about it is stored, so nothing is estimated
+        return None
     """What the system expects right now for a trip still in progress (not stored)."""
     rate, basis = consumption_rate(trip.vehicle, trip)
     used = (_d(distance_km) * _d(rate) / 100).quantize(Q3)
@@ -125,6 +127,8 @@ def estimate_live(trip, distance_km):
 
 
 def refresh_trip_estimates(trip):
+    if trip.vehicle_id is None:  # an unknown vehicle: nothing about it is stored, so nothing is estimated
+        return None
     """Recompute and store the estimates of a completed trip (queryset.update: no save side effects)."""
     from trips.models import Trip
     if trip.ended_at is None or not trip.distance_km:
