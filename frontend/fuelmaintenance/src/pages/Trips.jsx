@@ -119,6 +119,14 @@ const ODO_PROMPT_KEY = 'fuelmaintenance.odometerPrompt'
 export default function Trips({ onBack, vehicle, access }) {
   useUnits()
   const vehicleId = vehicle?.rawId ?? vehicle?.id ?? null
+  // A trip in a vehicle that is not stored: kept apart from every real vehicle's data. People assigned
+  // to specific vehicles may only record trips in those, so for them it is not an option.
+  const canUnknown = access?.vehicleScope === 'all'
+  const [unknownPick, setUnknownPick] = useState(false)
+  const unknown = unknownPick || !vehicleId
+  const canRecord = unknown ? canUnknown : true
+  const tripVehicleId = unknown ? null : vehicleId
+  const tripFilter = unknown ? { vehicle: 'none' } : { vehicle: vehicleId }
   const [trips, setTrips] = useState([])
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -218,7 +226,7 @@ export default function Trips({ onBack, vehicle, access }) {
   // Restore an in-progress trip after a reload so the live journey isn't lost.
   useEffect(() => {
     if (restoredForMountRef.current) return
-    if (!vehicleId) return
+    if (!canRecord) return
     restoredForMountRef.current = true
     let saved = null
     try {
@@ -344,7 +352,7 @@ export default function Trips({ onBack, vehicle, access }) {
 
   // Optional odometer check before/after a GPS trip. Never blocks the trip: skipping or a failure just carries on.
   function readingFromUser(kind) {
-    if (!askOdo || !vehicleId || !access?.can('trips.add')) return Promise.resolve(null)
+    if (!askOdo || unknown || !vehicleId || !access?.can('trips.add')) return Promise.resolve(null)
     return new Promise((resolve) => setOdoAsk({ kind, resolve }))
   }
 
@@ -368,7 +376,7 @@ export default function Trips({ onBack, vehicle, access }) {
   const [refillAsk, setRefillAsk] = useState(null)
   const [askRefill, setAskRefillState] = useState(() => { try { return localStorage.getItem('fm-refill-prompt') !== 'off' } catch { return true } })
   const [tripFuel, setTripFuel] = useState(null)
-  const canLogFuel = Boolean(access?.can('fuel.add'))
+  const canLogFuel = Boolean(access?.can('fuel.add')) && !unknown
 
   function setAskRefill(on) {
     setAskRefillState(on)
@@ -380,7 +388,7 @@ export default function Trips({ onBack, vehicle, access }) {
   }
 
   async function refillBeforeStart() {
-    if (!askRefill || !vehicle || !canLogFuel) return
+    if (!askRefill || !vehicle || unknown || !canLogFuel) return
     const record = await promptRefill('before', null)
     if (record) pendingFuelRef.current.push(record.id)
   }
@@ -456,7 +464,7 @@ export default function Trips({ onBack, vehicle, access }) {
       setTripWatchId(null)
     }
 
-    if (!vehicleId || tripPoints.length < 2) {
+    if (!canRecord || tripPoints.length < 2) {
       setIsRecording(false)
       setTripRecordingError('Not enough GPS points recorded to save a trip.')
       return
@@ -499,7 +507,7 @@ export default function Trips({ onBack, vehicle, access }) {
         ? `${tripPoints.length} GPS points. Start ${formatCoords(start.latitude, start.longitude)} → End ${formatCoords(end.latitude, end.longitude)}.`
         : ''
       const payload = {
-        vehicle: vehicleId,
+        ...(tripVehicleId ? { vehicle: tripVehicleId } : {}),
         start_location: startLabel,
         destination: destLabel,
         started_at: startedAt,
@@ -532,9 +540,9 @@ export default function Trips({ onBack, vehicle, access }) {
       }
       await confirmReading('end')
       const [rows, tripSummary, maintenanceReminders] = await Promise.all([
-        listTrips({ vehicle: vehicleId }),
-        fetchTripSummary({ vehicle: vehicleId }),
-        access?.can('maintenance.view')
+        listTrips(tripFilter),
+        fetchTripSummary(tripFilter),
+        access?.can('maintenance.view') && !unknown
           ? listMaintenanceReminders({ vehicle: vehicleId })
           : [],
       ])
@@ -629,7 +637,7 @@ export default function Trips({ onBack, vehicle, access }) {
   }, [totalDistanceKm, currentDurationSeconds])
 
   useEffect(() => {
-    if (!vehicleId) {
+    if (!canRecord) {
       setTrips([])
       setSummary(null)
       setLoading(false)
@@ -638,7 +646,7 @@ export default function Trips({ onBack, vehicle, access }) {
     let cancelled = false
     setLoading(true)
     setError(null)
-    Promise.all([listTrips({ vehicle: vehicleId }), fetchTripSummary({ vehicle: vehicleId })])
+    Promise.all([listTrips(tripFilter), fetchTripSummary(tripFilter)])
       .then(([rows, tripSummary]) => {
         if (cancelled) return
         // Compute monthly aggregates from trips data for alignment with Dashboard
@@ -665,7 +673,7 @@ export default function Trips({ onBack, vehicle, access }) {
         setLoading(false)
       })
     return () => { cancelled = true }
-  }, [vehicleId, reloadKey])
+  }, [vehicleId, reloadKey, unknownPick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const orderedTrips = useMemo(
     () => [...trips].sort((a, b) => String(b.started_at || b.created_at).localeCompare(String(a.started_at || a.created_at))),
@@ -691,7 +699,7 @@ export default function Trips({ onBack, vehicle, access }) {
 
   async function handleStartOdometerTrip(event) {
     event.preventDefault()
-    if (!vehicleId || !startLocation.trim() || activeTrip) return
+    if (!canRecord || !startLocation.trim() || activeTrip) return
     setSaving(true)
     setError(null)
     setSavedMessage('')
@@ -699,7 +707,7 @@ export default function Trips({ onBack, vehicle, access }) {
       startReadingRef.current = null
       await refillBeforeStart()
       const started = await startOdometerTrip({
-        vehicle: vehicleId,
+        ...(tripVehicleId ? { vehicle: tripVehicleId } : {}),
         start_location: startLocation.trim(),
         destination: destination.trim(),
       })
@@ -740,12 +748,12 @@ export default function Trips({ onBack, vehicle, access }) {
   async function saveTrip(event) {
     event.preventDefault()
     setFormError(null)
-    if (!vehicleId) {
+    if (!canRecord) {
       setFormError('Select a vehicle before logging a trip.')
       return
     }
     const payload = {
-      vehicle: vehicleId,
+      ...(tripVehicleId ? { vehicle: tripVehicleId } : {}),
       start_location: form.start_location.trim(),
       destination: form.destination.trim(),
       started_at: form.started_at,
@@ -759,8 +767,8 @@ export default function Trips({ onBack, vehicle, access }) {
     try {
       await createTrip(payload)
       const [rows, tripSummary] = await Promise.all([
-        listTrips({ vehicle: vehicleId }),
-        fetchTripSummary({ vehicle: vehicleId }),
+        listTrips(tripFilter),
+        fetchTripSummary(tripFilter),
       ])
       setTrips(rows)
       setSummary(tripSummary)
@@ -794,6 +802,19 @@ export default function Trips({ onBack, vehicle, access }) {
           onSubmit={(reading) => { odoAsk.resolve(reading); setOdoAsk(null) }}
           onSkip={({ dontAsk }) => { if (dontAsk) setAskOdometer(false); odoAsk.resolve(null); setOdoAsk(null) }}
         />
+      )}
+      {vehicleId && canUnknown && (
+        <div className="trip-vehicle-bar" role="group" aria-label="Vehicle for this trip">
+          <button type="button" aria-pressed={!unknownPick} onClick={() => setUnknownPick(false)} disabled={isRecording}>
+            {vehicle?.name || 'My vehicle'}
+          </button>
+          <button type="button" aria-pressed={unknownPick} onClick={() => setUnknownPick(true)} disabled={isRecording}>
+            Other / unknown vehicle
+          </button>
+        </div>
+      )}
+      {unknown && canUnknown && (
+        <p className="trip-notice" data-testid="unknown-vehicle-note">Recording without a stored vehicle: no fuel, cost or odometer data is attached to any of your vehicles.</p>
       )}
       <header className="trips-heading">
         <button className="trips-back" type="button" onClick={onBack} aria-label="Back to dashboard" title="Back to dashboard">

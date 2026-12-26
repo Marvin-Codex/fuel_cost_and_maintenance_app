@@ -36,7 +36,9 @@ class TripViewSet(VehicleScopedViewSet):
             Q(vehicle__in=vehicles) | Q(vehicle__isnull=True, owner=self.request.user)
         )
         vehicle_id = self.request.query_params.get('vehicle')
-        if vehicle_id:
+        if vehicle_id == 'none':
+            queryset = queryset.filter(vehicle__isnull=True)
+        elif vehicle_id:
             queryset = queryset.filter(vehicle_id=vehicle_id)
         date_from = self.request.query_params.get('date_from')
         date_to = self.request.query_params.get('date_to')
