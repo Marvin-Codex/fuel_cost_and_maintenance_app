@@ -66,6 +66,7 @@ class TripsPage extends StatefulWidget {
 class _TripsPageState extends State<TripsPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this);
+  String _historyVehicle = 'all';
   bool _tracking = false;
   bool _usingTracker = false;
   bool _saving = false;
@@ -650,9 +651,17 @@ class _TripsPageState extends State<TripsPage>
     final days = int.tryParse(_historyRange);
     final cutoff =
         days == null ? null : DateTime.now().subtract(Duration(days: days));
-    final trips = cutoff == null
-        ? allTrips
-        : allTrips.where((trip) => !trip.startedAt.isBefore(cutoff)).toList();
+    final known = widget.vehicles.map((v) => v.id).toSet();
+    final historyVehicle = _historyVehicle == 'all' ||
+            _historyVehicle == unknownVehicleId ||
+            known.contains(_historyVehicle)
+        ? _historyVehicle
+        : 'all';
+    final trips = allTrips
+        .where((trip) =>
+            (cutoff == null || !trip.startedAt.isBefore(cutoff)) &&
+            (historyVehicle == 'all' || trip.vehicleId == historyVehicle))
+        .toList();
     final elapsedSeconds = _startedAt == null
         ? 0
         : DateTime.now().difference(_startedAt!).inSeconds;
@@ -666,10 +675,10 @@ class _TripsPageState extends State<TripsPage>
       if (trips.isEmpty) {
         return EmptyListState(
           icon: Icons.alt_route,
-          title: cutoff == null ? 'No trips recorded yet' : 'No trips in this period',
-          message: cutoff == null
+          title: (cutoff == null && historyVehicle == 'all') ? 'No trips recorded yet' : 'No trips in this period',
+          message: (cutoff == null && historyVehicle == 'all')
               ? 'Start recording trips to build your travel history.'
-              : 'Try a different time range or record a new trip.',
+              : 'Try a different vehicle or time range, or record a new trip.',
           onRefresh: null,
         );
       }
@@ -983,18 +992,55 @@ class _TripsPageState extends State<TripsPage>
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-          SectionHeader('History', action: DropdownButton<String>(
-            value: _historyRange,
-            onChanged: (value) {
-              if (value != null) setState(() => _historyRange = value);
-            },
-            items: const [
-              DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-              DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-              DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-              DropdownMenuItem(value: 'all', child: Text('All time')),
+          const SectionHeader('History'),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: historyVehicle,
+                  decoration: const InputDecoration(
+                    labelText: 'Vehicle',
+                    prefixIcon: Icon(Icons.directions_car_outlined),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _historyVehicle = value);
+                  },
+                  items: [
+                    const DropdownMenuItem(
+                        value: 'all', child: Text('All vehicles')),
+                    for (final v in widget.vehicles)
+                      DropdownMenuItem(
+                        value: v.id,
+                        child: Text(v.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    const DropdownMenuItem(
+                        value: unknownVehicleId, child: Text('Other vehicle')),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: _historyRange,
+                  decoration: const InputDecoration(
+                    labelText: 'Period',
+                    prefixIcon: Icon(Icons.date_range_outlined),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _historyRange = value);
+                  },
+                  items: const [
+                    DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                    DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                    DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                    DropdownMenuItem(value: 'all', child: Text('All time')),
+                  ],
+                ),
+              ),
             ],
-          )),
+          ),
           const SizedBox(height: 8),
           buildHistoryList(),
                     ],

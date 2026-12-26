@@ -3497,16 +3497,12 @@ class _VehiclesContent extends StatelessWidget {
                 ],
               ],
             ),
-          const SizedBox(height: 12),
-          if (onAdd != null)
-            OutlinedButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                label: const Text('Add another vehicle'))
-          else
+          if (onAdd == null) ...[
+            const SizedBox(height: 12),
             const _ReadOnlyMessage(
               message: 'Your role can view vehicles but not add new ones.',
             ),
+          ],
         ],
       ),
     );
