@@ -29,6 +29,11 @@ class FuelRecordViewSet(VehicleScopedViewSet):
     def get_queryset(self):
         return self._scoped_queryset(include_period=True)
 
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        from .alerts import notify_fuel_anomalies
+        notify_fuel_anomalies(serializer.instance)
+
     def _scoped_queryset(self, include_period):
         queryset = super().get_queryset()
         vehicle_id = self.request.query_params.get('vehicle')

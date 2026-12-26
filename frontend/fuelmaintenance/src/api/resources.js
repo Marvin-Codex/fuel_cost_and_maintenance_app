@@ -320,6 +320,14 @@ export function fetchAnalyticsReport(params = {}, options = {}) {
   return request(`/api/v1/dashboard/analytics/${query(params)}`, { ...options, errorMessage: 'Unable to load analytics.' })
 }
 
+export function fetchVehicleCosts(params = {}, options = {}) {
+  return request(`/api/v1/dashboard/costs/${query(params)}`, { ...options, errorMessage: 'Unable to load vehicle costs.' })
+}
+
+export function fetchFuelAnomalies(params = {}, options = {}) {
+  return request(`/api/v1/dashboard/fuel-anomalies/${query(params)}`, { ...options, errorMessage: 'Unable to load fuel alerts.' })
+}
+
 export function fetchCurrentFuelPrices(options = {}) {
   return request('/api/v1/fuel-prices/current/', { ...options, errorMessage: 'Unable to load fuel prices.' })
 }

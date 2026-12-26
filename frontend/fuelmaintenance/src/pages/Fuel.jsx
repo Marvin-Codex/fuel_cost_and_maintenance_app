@@ -10,6 +10,7 @@ import {
   listFuelRecords,
   listTrips,
 } from '../api/resources'
+import FuelAlerts from './FuelAlerts'
 import './Fuel.css'
 
 const PERIODS = {
@@ -370,6 +371,7 @@ export default function Fuel({ onBack, vehicle, access }) {
 
       {error && <p className="fuel-notice" role="alert">{error} <button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
       {savedMessage && <p className="fuel-notice success" role="status">{savedMessage}</p>}
+      <FuelAlerts key={`${vehicleId}-${reloadKey}-${savedMessage}`} vehicleId={vehicleId} />
 
       {isFormOpen && (
         <section className="fuel-panel fuel-add-panel" aria-labelledby="fuel-add-title">

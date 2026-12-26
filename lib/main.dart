@@ -29,9 +29,11 @@ import 'services/local_gps_store.dart';
 import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
+import 'features/analytics/fuel_anomalies.dart';
 import 'services/push_service.dart';
 import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
+import 'widgets/cost_dashboard.dart';
 import 'widgets/pull_to_refresh.dart';
 
 const supportedCurrencies = ['UGX', 'USD', 'EUR', 'GBP', 'KES', 'TZS'];
@@ -3178,6 +3180,14 @@ class _FuelContentState extends State<_FuelContent> {
         padding: const EdgeInsets.all(20),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          FuelAlertsCard(
+            anomalies: detectAllFuelAnomalies(
+              widget.vehicles.where((v) => _vehicleFilter == _allVehicles || v.id == _vehicleFilter),
+              widget.records,
+              days: 90,
+            ),
+            currency: widget.currency,
+          ),
           Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(

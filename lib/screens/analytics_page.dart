@@ -6,12 +6,15 @@ import 'package:share_plus/share_plus.dart';
 
 import '../features/analytics/analytics_engine.dart';
 import '../features/analytics/analytics_export.dart';
+import '../features/analytics/cost_engine.dart';
+import '../features/analytics/fuel_anomalies.dart';
 import '../models/fuel_record.dart';
 import '../models/maintenance_record.dart';
 import '../models/trip.dart';
 import '../models/vehicle.dart';
 import '../services/api_service.dart';
 import '../services/units.dart';
+import '../widgets/cost_dashboard.dart';
 
 /// Expense & usage summary with filters (dates, vehicles, fuel type), grouping and sorting.
 /// Computed on the phone from the local data, so it works offline.
@@ -73,6 +76,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   String _behaviourKey = '';
   int _behaviourRequest = 0;
   bool _exporting = false;
+  int _view = 0; // 0 summary, 1 vehicle costs
 
   Map<String, String> _serverQuery() => {
         'group_by': 'month',
@@ -213,7 +217,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               Text('Expense and usage summary', style: theme.textTheme.bodySmall),
             ]),
           ),
-          if (widget.canExport)
+          if (widget.canExport && _view == 0)
             _exporting
                 ? const SizedBox(
                     width: 24, height: 24,
@@ -228,6 +232,15 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     ],
                   ),
         ]),
+        const SizedBox(height: 12),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 0, icon: Icon(Icons.summarize_outlined), label: Text('Summary')),
+            ButtonSegment(value: 1, icon: Icon(Icons.price_check_outlined), label: Text('Vehicle costs')),
+          ],
+          selected: {_view},
+          onSelectionChanged: (v) => setState(() => _view = v.first),
+        ),
         const SizedBox(height: 12),
         // Period presets
         Wrap(spacing: 8, runSpacing: 4, children: [
@@ -284,6 +297,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               ),
           ]),
         const SizedBox(height: 8),
+        if (_view == 0) ...[
         Row(children: [
           Expanded(
             child: DropdownButtonFormField<String?>(
@@ -406,6 +420,27 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             (b) => b.fuelCost),
         _breakdown(theme, 'Service spend by service', report.serviceByType,
             (b) => b.maintenanceCost),
+        ] else ...[
+        const SizedBox(height: 8),
+        FuelAlertsCard(
+          anomalies: detectAllFuelAnomalies(
+            widget.vehicles.where((v) => _filter.vehicleIds.isEmpty || _filter.vehicleIds.contains(v.id)),
+            widget.fuel,
+            days: 90,
+          ),
+          currency: widget.currency,
+        ),
+        CostDashboard(
+          report: buildCostReport(
+            fuel: widget.fuel,
+            services: widget.services,
+            trips: widget.trips,
+            vehicles: widget.vehicles,
+            filter: _filter,
+          ),
+          currency: widget.currency,
+        ),
+        ],
       ],
     );
   }
