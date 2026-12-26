@@ -371,6 +371,23 @@ class ApiService {
   Future<int> updateFuelStatus(String id, Map<String, dynamic> body) =>
       _patchStatus('/api/v1/fuel/$id/', body);
 
+  /// Tells the server this phone can receive push notifications for the signed-in account.
+  Future<int> registerDevice(String token, String platform) async {
+    final encoded = jsonEncode({'token': token, 'platform': platform});
+    final res = await _send(
+      (headers) => http.post(_uri('/api/v1/notifications/devices/'), headers: headers, body: encoded),
+    );
+    return res.statusCode;
+  }
+
+  Future<int> unregisterDevice(String token) async {
+    final encoded = jsonEncode({'token': token});
+    final res = await _send(
+      (headers) => http.delete(_uri('/api/v1/notifications/devices/'), headers: headers, body: encoded),
+    );
+    return res.statusCode;
+  }
+
   Future<int> deleteFuelStatus(String id) => _deleteStatus('/api/v1/fuel/$id/');
 
   Future<List<Map<String, dynamic>>?> listMaintenanceAll() =>

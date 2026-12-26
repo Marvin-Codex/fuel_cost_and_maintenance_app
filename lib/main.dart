@@ -29,6 +29,7 @@ import 'services/local_gps_store.dart';
 import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
+import 'services/push_service.dart';
 import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
 import 'widgets/pull_to_refresh.dart';
@@ -54,6 +55,7 @@ String? _displayName(Map<String, dynamic>? profile) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PushService.init();
   unawaited(scheduleBackgroundSync());
   runApp(const FuelMaintenanceApp());
 }
@@ -144,6 +146,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final AppDatabase _appDatabase = AppDatabase();
   late final MapCache _mapCache = MapCache(_appDatabase);
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
+  final PushService _push = PushService();
   late final ReminderNotifications _reminderNotifications =
       ReminderNotifications(_vehicleStore);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
@@ -253,6 +256,7 @@ class _DashboardPageState extends State<DashboardPage> {
       }
       if (token != null && token.isNotEmpty) {
         unawaited(_restoreRemoteUserProfile());
+        unawaited(_push.register(_api));
       }
     } catch (_) {
       if (mounted) {
@@ -310,6 +314,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void dispose() {
     _connectivitySubscription?.cancel();
     _pendingSyncTimer?.cancel();
+    _push.dispose();
     _appDatabase.close();
     super.dispose();
   }
@@ -767,6 +772,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _showAccountDialog() async {
     if (_hasSession) {
+      await _push.unregister(_api);
       await _api.setToken(null);
       _api.setActiveWorkspace(null);
       if (mounted) {
@@ -788,6 +794,7 @@ class _DashboardPageState extends State<DashboardPage> {
         api: _api,
         onAuthenticated: (profile) async {
           await _api.cacheUserProfile(profile);
+          unawaited(_push.register(_api));
           if (mounted) {
             setState(() {
               _hasSession = true;

@@ -95,6 +95,8 @@ class MaintenanceReminder(models.Model):
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=OPEN)
     notes = models.TextField(blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    # The last status a push was sent for, so each status alerts once.
+    notified_status = models.CharField(max_length=12, blank=True, default='', editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
