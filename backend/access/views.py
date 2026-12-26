@@ -449,3 +449,29 @@ def superadmin_overview(request):
             for plan in plans
         ],
     })
+
+
+def _require_platform_admin(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied('Only platform admins can use the ML data tools.')
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def superadmin_ml_trips_csv(request):
+    """Anonymised one-row-per-trip training data (no names, plates, places or notes)."""
+    from django.http import HttpResponse
+    from trips.ml_dataset import trips_csv
+    _require_platform_admin(request)
+    response = HttpResponse(trips_csv(), content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="trips-ml-dataset.csv"'
+    return response
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def superadmin_ml_accuracy(request):
+    """How close the system's per-trip fuel estimates are to what full-tank refills show."""
+    from trips.ml_dataset import accuracy_report
+    _require_platform_admin(request)
+    return Response(accuracy_report())
