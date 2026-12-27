@@ -35,3 +35,10 @@ Sign-up never grants a paid package; the chosen plan only opens the payment form
 * Flutter: `flutter pub get` (adds `image_picker`), `flutter analyze`, `flutter test`.
 
 Devices are tied to vehicles: every GPS tracker / OBD gateway must be fitted to a vehicle, and a vehicle can carry one GPS tracker and one OBD gateway (not two of a kind). Revoke a device to fit a replacement.
+
+## Amount paid and expiry
+
+- The payment form asks for the amount the customer sent (`amount_paid`); staff see it next to the expected amount and a mismatch is flagged.
+- Expiry is applied inside `resolve_access`, so every server path (API, push jobs) sees an expired plan as Free.
+- The Flutter app also judges expiry on the device clock (`Access.isExpired`): once `plan_expires_at` has passed, even offline, permissions fall back to the Free set, limits to Free limits, and vehicles beyond the Free limit become read-only.
+- Run `python manage.py migrate` for `billing.0002_amount_paid`.

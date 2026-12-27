@@ -222,19 +222,52 @@ class Access {
   final Set<String> readOnlyVehicleIds;
   final String? planExpiresAt;
 
-  int? limitOf(String key) => limits[key];
+  /// Clock used for expiry checks (tests replace it).
+  static DateTime Function() clock = DateTime.now;
+
+  /// The permissions of the seeded free package (`CORE` in `backend/access/defaults.py`).
+  static const Set<String> freeCodes = {
+    'vehicles.view', 'vehicles.add', 'vehicles.edit', 'vehicles.delete',
+    'fuel.view', 'fuel.add', 'fuel.edit', 'fuel.delete',
+    'trips.view', 'trips.add', 'trips.edit', 'trips.delete',
+    'maintenance.view', 'maintenance.add', 'maintenance.edit', 'maintenance.delete',
+    'analytics.view', 'servicecentres.view', 'workspace.manage', 'billing.manage',
+  };
+  static const Map<String, int> freeLimits = {
+    'vehicles': freeVehicleLimit, 'members': 1, 'share_links': 0, 'drivers': 0,
+  };
+
+  /// The paid period has ended. Judged on the device clock, so it applies even offline,
+  /// without waiting for the server to say so: an expired package behaves as Free.
+  bool get isExpired {
+    if (isSuperuser) return false;
+    final end = planExpiresAt == null ? null : DateTime.tryParse(planExpiresAt!);
+    return end != null && !clock().toUtc().isBefore(end.toUtc());
+  }
+
+  int? limitOf(String key) => isExpired ? (freeLimits[key] ?? 0) : limits[key];
 
   /// True when [used] already reaches the package limit for [key].
   bool limitReached(String key, int used) {
-    final limit = limits[key];
+    final limit = limitOf(key);
     return limit != null && used >= limit;
   }
 
-  bool isVehicleReadOnly(String? vehicleId) =>
-      vehicleId != null && readOnlyVehicleIds.contains(vehicleId);
+  /// Read-only: the server said so, or (expired package, any connection) the vehicle falls
+  /// beyond the free limit. Pass the active vehicle ids, oldest first, for the local rule.
+  bool isVehicleReadOnly(String? vehicleId, {List<String>? activeIdsOldestFirst}) {
+    if (vehicleId == null) return false;
+    if (readOnlyVehicleIds.contains(vehicleId)) return true;
+    if (!isExpired || activeIdsOldestFirst == null) return false;
+    final limit = limitOf('vehicles');
+    final index = activeIdsOldestFirst.indexOf(vehicleId);
+    return limit != null && index >= limit;
+  }
 
   bool can(Permission permission) =>
-      isSuperuser || permissions.contains(permission.code);
+      isSuperuser ||
+      (permissions.contains(permission.code) &&
+          (!isExpired || freeCodes.contains(permission.code)));
 
   bool get canAddVehicle => can(Permission.add);
   bool get canLogFuel => can(Permission.fuelAdd);

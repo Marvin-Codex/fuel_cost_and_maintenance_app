@@ -373,6 +373,7 @@ class _PayForm extends StatefulWidget {
 class _PayFormState extends State<_PayForm> {
   final _phone = TextEditingController();
   final _reference = TextEditingController();
+  final _amount = TextEditingController();
   final _note = TextEditingController();
   final _picker = ImagePicker();
   final List<XFile> _images = [];
@@ -384,6 +385,7 @@ class _PayFormState extends State<_PayForm> {
   void dispose() {
     _phone.dispose();
     _reference.dispose();
+    _amount.dispose();
     _note.dispose();
     super.dispose();
   }
@@ -411,6 +413,7 @@ class _PayFormState extends State<_PayForm> {
         'plan': '${widget.plan['key']}',
         'months': '$_months',
         'payer_phone': _phone.text.trim(),
+        'amount_paid': _amount.text.trim(),
         'reference': _reference.text.trim(),
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
       }, files);
@@ -467,6 +470,10 @@ class _PayFormState extends State<_PayForm> {
               keyboardType: TextInputType.phone,
               decoration:
                   const InputDecoration(labelText: 'Phone number you paid from')),
+          TextField(
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: 'Amount you sent ($currency)')),
           TextField(
               controller: _reference,
               decoration: const InputDecoration(

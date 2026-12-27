@@ -28,7 +28,7 @@ def _plan_dict(plan, current_pk=None):
 def _request_dict(req, staff=False):
     data = {
         "id": str(req.id), "plan": req.plan.key, "plan_name": req.plan.name, "months": req.months,
-        "amount": float(req.amount), "currency": req.currency, "payer_phone": req.payer_phone,
+        "amount": float(req.amount), "amount_paid": float(req.amount_paid) if req.amount_paid is not None else None, "currency": req.currency, "payer_phone": req.payer_phone,
         "reference": req.reference, "note": req.note, "status": req.status,
         "review_message": req.review_message, "created_at": req.created_at.isoformat(),
         "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
@@ -107,7 +107,7 @@ class PaymentRequestsView(APIView):
         req = services.submit_request(
             request.user, request.workspace, plan, months,
             request.data.get("payer_phone"), request.data.get("reference"), images,
-            note=request.data.get("note", ""),
+            note=request.data.get("note", ""), amount_paid=request.data.get("amount_paid"),
         )
         return Response(_request_dict(req), status=201)
 

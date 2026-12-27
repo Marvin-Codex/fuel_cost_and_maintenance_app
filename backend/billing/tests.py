@@ -36,7 +36,7 @@ class BillingFlowTests(APITestCase):
     def submit(self, ref='MP123456', images=1, plan='personal-pro', months=1):
         self.client.force_authenticate(self.user)
         return self.client.post('/api/v1/billing/requests/', {
-            'plan': plan, 'months': months, 'payer_phone': '0771234567', 'reference': ref,
+            'plan': plan, 'months': months, 'payer_phone': '0771234567', 'reference': ref, 'amount_paid': 10000 * months,
             'images': [png() for _ in range(images)],
         }, format='multipart')
 
@@ -92,15 +92,27 @@ class BillingFlowTests(APITestCase):
         self.assertEqual(self.submit(plan='personal-free').status_code, 400)
         self.assertEqual(self.submit().status_code, 201)
         self.assertEqual(self.submit(ref='OTHER-REF1').status_code, 400)  # one pending at a time
-        bad = self.client.post('/api/v1/billing/requests/', {'plan': 'group', 'payer_phone': '0771234567', 'reference': 'ZZ-1234',
+        bad = self.client.post('/api/v1/billing/requests/', {'plan': 'group', 'payer_phone': '0771234567', 'reference': 'ZZ-1234', 'amount_paid': 25000,
                                'images': [SimpleUploadedFile('x.png', b'not an image', content_type='image/png')]}, format='multipart')
         self.assertEqual(bad.status_code, 400)
+
+    def test_amount_paid_is_required(self):
+        self.client.force_authenticate(self.user)
+        res = self.client.post('/api/v1/billing/requests/', {'plan': 'personal-pro', 'payer_phone': '0771234567', 'reference': 'NOAMT-1'}, format='multipart')
+        self.assertEqual(res.status_code, 400)
+
+    def test_expired_workspace_stops_getting_pro_push_rights(self):
+        from access.services import resolve_access
+        upgrade(self.user)
+        Workspace.objects.filter(pk=self.ws.pk).update(plan_expires_at=timezone.now() - timedelta(minutes=1))
+        access = resolve_access(self.user, Workspace.objects.get(pk=self.ws.pk))
+        self.assertFalse(access.can('reminders.push'))
 
     def test_duplicate_reference_is_refused(self):
         self.submit()
         other = User.objects.create_user(username='cust2', password='pw-123456')
         self.client.force_authenticate(other)
-        res = self.client.post('/api/v1/billing/requests/', {'plan': 'personal-pro', 'payer_phone': '0771234567', 'reference': 'mp123456'}, format='multipart')
+        res = self.client.post('/api/v1/billing/requests/', {'plan': 'personal-pro', 'payer_phone': '0771234567', 'reference': 'mp123456', 'amount_paid': 10000}, format='multipart')
         self.assertEqual(res.status_code, 400)
 
     def test_regular_users_cannot_review_or_see_proofs_of_others(self):

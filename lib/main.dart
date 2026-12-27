@@ -1231,6 +1231,11 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  List<String> get _activeVehicleIds => [
+        for (final v in _vehicleStore.vehicles)
+          if (v.isActive) v.id,
+      ];
+
   int get _activeVehicleCount =>
       _vehicleStore.vehicles.where((v) => v.isActive).length;
 
@@ -1755,14 +1760,17 @@ class _DashboardPageState extends State<DashboardPage> {
   /// linked: changing litres or price recalculates the total (previewed live); typing a total
   /// works the price back out. The odometer reading is optional.
   void _showFuelDialog({FuelRecord? editing}) {
-    if (editing != null && _access.isVehicleReadOnly(editing.vehicleId)) {
+    if (editing != null &&
+        _access.isVehicleReadOnly(editing.vehicleId,
+            activeIdsOldestFirst: _activeVehicleIds)) {
       _showReadOnlyPrompt();
       return;
     }
     final activeVehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final vehicles = activeVehicles
-        .where((vehicle) => !_access.isVehicleReadOnly(vehicle.id))
+        .where((vehicle) => !_access.isVehicleReadOnly(vehicle.id,
+            activeIdsOldestFirst: _activeVehicleIds))
         .toList();
     if (vehicles.isEmpty) {
       if (activeVehicles.isNotEmpty) {

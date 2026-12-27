@@ -23,11 +23,12 @@ async function call(path, { method = 'GET', body, form } = {}) {
 
 export const fetchBilling = () => call('/')
 
-export function submitPayment({ plan, months, payerPhone, reference, note, images }) {
+export function submitPayment({ plan, months, payerPhone, amountPaid, reference, note, images }) {
   const form = new FormData()
   form.set('plan', plan)
   form.set('months', String(months))
   form.set('payer_phone', payerPhone)
+  form.set('amount_paid', String(amountPaid))
   form.set('reference', reference)
   if (note) form.set('note', note)
   for (const file of images) form.append('images', file)

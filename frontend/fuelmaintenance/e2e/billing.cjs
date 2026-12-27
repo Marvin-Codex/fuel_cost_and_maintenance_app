@@ -47,6 +47,7 @@ async function main() {
   check(/0700123456/.test(form) && /UGX 10,000/.test(form), 'pay number and amount are shown')
   await page.fill('.bill-form input[inputmode="tel"]', '0771234567')
   await page.fill('.bill-form input[minlength="4"]', 'MP123456')
+  await page.fill('.bill-form input[inputmode="decimal"]', '10000')
   await page.setInputFiles('.bill-file input', [
     { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgo=', 'base64') },
     { name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgo=', 'base64') },

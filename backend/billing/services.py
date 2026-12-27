@@ -59,7 +59,7 @@ def clean_image(upload):
     return out.getvalue(), "image/jpeg"
 
 
-def submit_request(user, workspace, plan, months, phone, reference, images, note=""):
+def submit_request(user, workspace, plan, months, phone, reference, images, note="", amount_paid=None):
     workspace = apply_expiry(workspace)
     if not is_purchasable(plan):
         raise ValidationError({"plan": "That package cannot be bought here."})
@@ -71,6 +71,12 @@ def submit_request(user, workspace, plan, months, phone, reference, images, note
         raise ValidationError({"payer_phone": "Enter the phone number you paid from."})
     if len(reference) < 4 or len(reference) > 64:
         raise ValidationError({"reference": "Enter the transaction reference from your payment message."})
+    try:
+        paid = Decimal(str(amount_paid))
+        if paid <= 0 or paid > Decimal("100000000"):
+            raise ValueError
+    except Exception:
+        raise ValidationError({"amount_paid": "Enter the amount you sent."})
     if len(images) > MAX_PROOFS:
         raise ValidationError({"images": f"Attach at most {MAX_PROOFS} images."})
     if PaymentRequest.objects.filter(reference__iexact=reference).exclude(status="rejected").exists():
@@ -83,7 +89,7 @@ def submit_request(user, workspace, plan, months, phone, reference, images, note
             req = PaymentRequest.objects.create(
                 workspace=workspace, user=user, plan=plan, months=months,
                 amount=monthly_price(plan) * months, currency=pay_details()["currency"],
-                payer_phone=phone, reference=reference, note=(note or "")[:300],
+                payer_phone=phone, reference=reference, note=(note or "")[:300], amount_paid=paid,
             )
             for i, (data, ctype) in enumerate(processed):
                 PaymentProof.objects.create(request=req, position=i, data=data, content_type=ctype)
