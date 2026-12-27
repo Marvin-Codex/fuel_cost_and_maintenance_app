@@ -67,6 +67,15 @@ class TrackerTests(APITestCase):
             'name': 'x', 'identifier': '356307042441013', 'vehicle': str(self.stranger_vehicle.pk)}, format='json')
         self.assertEqual(res.status_code, 400)
 
+    def test_devices_are_capped_by_the_vehicle_limit(self):
+        from access.models import Workspace
+        Workspace.objects.filter(memberships__user=self.owner).update(limit_overrides={'vehicles': 1})
+        self.assertEqual(self.register().status_code, 201)
+        res = self.register(identifier='356307042441999', vehicle=self.second)
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.json()['code'], 'limit_exceeded')
+        self.assertEqual(res.json()['limit_key'], 'devices')
+
     def test_cannot_attach_a_tracker_to_someone_elses_vehicle(self):
         res = self.register(vehicle=self.stranger_vehicle)
         self.assertEqual(res.status_code, 403)

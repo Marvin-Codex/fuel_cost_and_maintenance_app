@@ -180,6 +180,8 @@ def get_limit(workspace, key):
     """None = unlimited. Missing everywhere = 0, so a new limit never silently becomes free."""
     if key in workspace.limit_overrides:
         return workspace.limit_overrides[key]
+    if key == "devices":
+        return get_limit(workspace, "vehicles")  # one GPS/OBD device per vehicle slot
     return workspace.plan.limits.get(key, 0)
 
 
@@ -188,7 +190,7 @@ def get_usage(workspace, key):
 
 
 def get_limit_map(workspace):
-    keys = sorted(set(workspace.plan.limits) | set(workspace.limit_overrides))
+    keys = sorted(set(workspace.plan.limits) | set(workspace.limit_overrides) | {"devices"})
     return {k: {"limit": get_limit(workspace, k), "used": get_usage(workspace, k)} for k in keys}
 
 

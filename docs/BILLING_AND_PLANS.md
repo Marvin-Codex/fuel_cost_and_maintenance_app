@@ -5,12 +5,12 @@ One permission system: `backend/access/` (the old `accounts` organization/subscr
 ## What a package decides
 `allowed = (role permissions + member grants) ∩ package ceiling − member denies`. A role that is allowed something the package lacks gets `403 {"code":"plan_required","permission","feature","required_plan"}`; both apps turn that into an upgrade prompt. A plain role denial stays `permission_denied`.
 
-| Package | Vehicles | Members | Devices | Share links | Drivers | Features |
-|---|---|---|---|---|---|---|
-| Personal (free) | 1 | 1 | 0 | 0 | 0 | core logging, basic analytics, local reminders |
-| Personal Pro | 5 | 1 | 5 | 10 | 0 | + costs.view, fuel.alerts, trips.share, reminders.push, predictions.use, analytics.export, telemetry.manage |
-| Group | 5 | 3 | 10 | 25 | 3 | Pro + members |
-| Enterprise | unlimited | unlimited | unlimited | unlimited | unlimited | everything (contact sales, granted by admin) |
+| Package | Vehicles (= GPS/OBD devices) | Members | Share links | Drivers | Features |
+|---|---|---|---|---|---|
+| Personal (free) | 1 | 1 | 0 | 0 | core logging, basic analytics, local reminders |
+| Personal Pro | 5 | 1 | 10 | 0 | + costs.view, fuel.alerts, trips.share, reminders.push, predictions.use, analytics.export, telemetry.manage |
+| Group | 5 | 3 | 25 | 3 | Pro + members |
+| Enterprise | unlimited | unlimited | unlimited | unlimited | everything (contact sales, granted by admin) |
 
 Prices live in `Plan.price_config` (`{"monthly": 10000, "currency": "UGX"}`; Superadmin can edit). Defaults were seeded by migration `access.0006`.
 
@@ -33,3 +33,5 @@ Sign-up never grants a paid package; the chosen plan only opens the payment form
 * `pip install -r requirements.txt && python manage.py migrate`
 * Schedule hourly `send_reminder_pushes` and daily `expire_plans`.
 * Flutter: `flutter pub get` (adds `image_picker`), `flutter analyze`, `flutter test`.
+
+GPS trackers and OBD gateways: the number of devices (both kinds together) can never exceed the vehicle limit.

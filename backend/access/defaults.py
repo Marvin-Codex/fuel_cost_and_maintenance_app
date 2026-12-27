@@ -24,18 +24,18 @@ ALL = sorted(ALL_CODES)
 
 PLANS = [
     dict(key="personal-free", name="Personal", kind="personal", is_default=True,
-         limits={"vehicles": 1, "members": 1, "devices": 0, "share_links": 0, "drivers": 0}, entitlements=CORE,
+         limits={"vehicles": 1, "members": 1, "share_links": 0, "drivers": 0}, entitlements=CORE,
          description="Free. One person, one vehicle."),
     dict(key="personal-pro", name="Personal Pro", kind="personal",
-         limits={"vehicles": 5, "members": 1, "devices": 5, "share_links": 10, "drivers": 0}, entitlements=PRO,
+         limits={"vehicles": 5, "members": 1, "share_links": 10, "drivers": 0}, entitlements=PRO,
          price_config={"monthly": 10000, "currency": "UGX"},
          description="One person, more vehicles, cost dashboard, alerts, push, sharing and export."),
     dict(key="group", name="Group", kind="group",
-         limits={"vehicles": 5, "members": 3, "devices": 10, "share_links": 25, "drivers": 3}, entitlements=GROUP,
+         limits={"vehicles": 5, "members": 3, "share_links": 25, "drivers": 3}, entitlements=GROUP,
          price_config={"monthly": 25000, "currency": "UGX"},
          description="A family or small group sharing the same vehicles and statistics."),
     dict(key="enterprise", name="Enterprise", kind="organization",
-         limits={"vehicles": None, "members": None, "devices": None, "share_links": None, "drivers": None}, entitlements=ALL,
+         limits={"vehicles": None, "members": None, "share_links": None, "drivers": None}, entitlements=ALL,
          price_config={"monthly": 0, "currency": "UGX", "contact_sales": True},
          description="Registered organization with roles. Limits are set per customer."),
 ]

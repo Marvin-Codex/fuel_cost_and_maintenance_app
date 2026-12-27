@@ -38,7 +38,12 @@ class AccessConfig(AppConfig):
         def _devices(workspace):
             from telemetry.models import TelemetryDevice
 
-            return TelemetryDevice.objects.filter(workspace=workspace, revoked_at__isnull=True).count()
+            from trackers.models import Tracker
+
+            return (
+                TelemetryDevice.objects.filter(workspace=workspace, revoked_at__isnull=True).count()
+                + Tracker.objects.filter(workspace=workspace, revoked_at__isnull=True).count()
+            )
 
         def _share_links(workspace):
             from django.utils import timezone

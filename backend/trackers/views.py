@@ -13,6 +13,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from access.drf import WorkspacePermission
+from access.services import check_limit
 from vehicles.resource_scoping import vehicles_visible_to_request
 
 from .authentication import GatewayAuth, TrackerIngestAuthentication, tracker_for_token
@@ -111,6 +112,7 @@ class TrackerListView(APIView):
         if Tracker.objects.filter(identifier=identifier).exists():
             raise ValidationError({'identifier': 'This tracker is already registered.'})
         token = secrets.token_urlsafe(32)
+        check_limit(request.workspace, 'devices')
         tracker = Tracker.objects.create(
             workspace=request.workspace, vehicle=vehicle, created_by=request.user, name=name,
             identifier=identifier, protocol=protocol,
