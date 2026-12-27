@@ -25,7 +25,7 @@ const footer = (page) => page.$eval('.sidebar-footer-copy', (e) => e.innerText.r
 ;(async () => {
   const { browser, page } = await open({ id: 'a1', username: 'root', is_superuser: true, is_staff: true })
   const seen = {}
-  for (const path of ['/dashboard', '/super-admin/workspaces', '/super-admin/users', '/super-admin/map', '/super-admin/map-review', '/super-admin/vehicle-presets']) {
+  for (const path of ['/dashboard', '/super-admin/workspaces', '/super-admin/users', '/super-admin/map', '/super-admin/map-review', '/super-admin/vehicle-presets', '/super-admin/ml']) {
     await page.goto(BASE + path); await page.waitForSelector('nav.sidebar-nav'); await page.waitForTimeout(500)
     seen[path] = { nav: await navLabels(page), foot: await footer(page) }
   }
@@ -40,6 +40,8 @@ const footer = (page) => page.$eval('.sidebar-footer-copy', (e) => e.innerText.r
   check(await page.$eval('nav.sidebar-nav button[title="MAP REVIEW"]', (b) => /active|selected/.test(b.className) || b.getAttribute('aria-current') === 'page'), 'MAP REVIEW is highlighted as active')
   await page.click('nav.sidebar-nav button[title="MAP"]'); await page.waitForURL('**/super-admin/map'); await page.waitForSelector('.cm-map')
   check(true, 'MAP renders at /super-admin/map')
+  await page.click('nav.sidebar-nav button[title="ML DATA"]'); await page.waitForURL('**/super-admin/ml'); await page.waitForSelector('text=Check estimate accuracy')
+  const mlText = await page.innerText('main'); check(/check estimate accuracy/i.test(mlText) && /download trip dataset/i.test(mlText), 'ML DATA page offers the accuracy check and the CSV download')
   await page.click('nav.sidebar-nav button[title="USERS"]'); await page.waitForURL('**/super-admin/users')
   await page.click('nav.sidebar-nav button[title="OVERVIEW"]'); await page.waitForURL('**/dashboard')
   await page.waitForSelector('.super-admin-content:has-text("Platform control center")', { timeout: 5000 }).catch(() => {})
@@ -51,6 +53,8 @@ const footer = (page) => page.$eval('.sidebar-footer-copy', (e) => e.innerText.r
   await browser.close()
 
   const s = await open({ id: 's1', username: 'staffer', is_staff: true })
+  await s.page.goto(BASE + '/super-admin/ml'); await s.page.waitForTimeout(1200)
+  check(new URL(s.page.url()).pathname === '/dashboard', 'non-superuser is redirected away from /super-admin/ml')
   await s.page.goto(BASE + '/super-admin/map'); await s.page.waitForTimeout(1200)
   check(new URL(s.page.url()).pathname === '/dashboard', 'non-superuser is redirected away from /super-admin/map')
   await s.browser.close()

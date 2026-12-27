@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar'
 import { PLATFORM_ROLE_LABEL, platformNavIdForResource, platformNavItems, platformRoute } from '../components/platformNav'
 import CommunityMap from './CommunityMap'
 import MapModeration from './MapModeration'
+import SuperAdminMl from './SuperAdminMl'
 import DashboardHeader from '../components/DashboardHeader'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import './Dashboard.css'
@@ -542,6 +543,7 @@ export default function SuperAdminManage() {
   const { resource = 'workspaces' } = useParams()
   const navigate = useNavigate()
   const isMapView = resource === 'map' || resource === 'map-review'
+  const isMlView = resource === 'ml'
   const section = SECTIONS[resource] ?? SECTIONS.workspaces
   const { state: syncState, pending } = useSyncStatus()
   const user = auth.getStoredUser()
@@ -559,9 +561,9 @@ export default function SuperAdminManage() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!SECTIONS[resource] && !isMapView) { navigate('/super-admin/workspaces', { replace: true }); return undefined }
+    if (!SECTIONS[resource] && !isMapView && !isMlView) { navigate('/super-admin/workspaces', { replace: true }); return undefined }
     if (!auth.getStoredUser()?.is_superuser) { navigate('/dashboard', { replace: true }); return undefined }
-    if (isMapView) { setLoading(false); return undefined } // the map pages load their own data
+    if (isMapView || isMlView) { setLoading(false); return undefined } // the map pages load their own data
     let mounted = true
     setLoading(true)
     listAdmin(apiPath(resource), { page, search: search || undefined }).then((data) => {
@@ -578,7 +580,7 @@ export default function SuperAdminManage() {
       if (mounted) setLoading(false)
     })
     return () => { mounted = false }
-  }, [navigate, resource, page, search, isMapView])
+  }, [navigate, resource, page, search, isMapView, isMlView])
   /* Reference data for the pickers (plans, users, workspaces, roles, catalog). */
   useEffect(() => {
     let mounted = true
@@ -631,6 +633,8 @@ export default function SuperAdminManage() {
       {children}
     </main>
   )
+
+  if (isMlView) return shell(<SuperAdminMl />)
 
   if (isMapView) {
     return shell(
