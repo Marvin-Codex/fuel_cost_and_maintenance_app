@@ -35,8 +35,10 @@ String durationText(num seconds) {
 }
 
 String moneyText(String currency, double v) {
-  final grouped = v.round().toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+  final grouped = v
+      .round()
+      .toString()
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
   return '$currency $grouped';
 }
 
@@ -65,13 +67,20 @@ List<List<String>> tableRows(AnalyticsReport r, String currency) {
 }
 
 const tableHeader = [
-  'Group', 'Total spend', 'Fuel', 'Service', 'Fuel bought', 'Trips',
-  'Distance', 'Travel time', 'Avg speed', 'Cost / distance',
+  'Group',
+  'Total spend',
+  'Fuel',
+  'Service',
+  'Fuel bought',
+  'Trips',
+  'Distance',
+  'Travel time',
+  'Avg speed',
+  'Cost / distance',
 ];
 
 String buildCsv(AnalyticsReport r, String currency, {Behaviour? behaviour}) {
-  final out = StringBuffer()
-    ..writeln(tableHeader.map(_csv).join(','));
+  final out = StringBuffer()..writeln(tableHeader.map(_csv).join(','));
   for (final row in tableRows(r, currency)) {
     out.writeln(row.map(_csv).join(','));
   }
@@ -80,7 +89,8 @@ String buildCsv(AnalyticsReport r, String currency, {Behaviour? behaviour}) {
       ..writeln()
       ..writeln('${_csv('Overspeed events')},${_csv(behaviour.overspeed)}')
       ..writeln('${_csv('Hard braking events')},${_csv(behaviour.hardBraking)}')
-      ..writeln('${_csv('Excess idling')},${_csv(durationText(behaviour.idlingSeconds))}');
+      ..writeln(
+          '${_csv('Excess idling')},${_csv(durationText(behaviour.idlingSeconds))}');
   }
   return out.toString();
 }
@@ -97,18 +107,34 @@ List<(String, String)> kpiList(AnalyticsReport r, String currency,
     ('Service spend', moneyText(currency, t.maintenanceCost)),
     ('Fill-ups', '${t.fillUps}'),
     ('Fuel bought', u.volume(t.fuelLitres)),
-    ('Avg fuel price',
-        t.avgFuelPrice == null ? '—' : '${moneyText(currency, u.pricePerVolumeValue(t.avgFuelPrice!))}${u.pricePerVolumeUnit}'),
+    (
+      'Avg fuel price',
+      t.avgFuelPrice == null
+          ? '—'
+          : '${moneyText(currency, u.pricePerVolumeValue(t.avgFuelPrice!))}${u.pricePerVolumeUnit}'
+    ),
     ('Services', '${t.serviceCount}'),
     ('Trips', '${t.tripCount}'),
     ('Distance', u.distance(t.distanceKm, digits: 1)),
-    ('Avg trip', t.avgTripKm == null ? '—' : u.distance(t.avgTripKm!, digits: 1)),
-    ('Longest trip', t.longestTripKm > 0 ? u.distance(t.longestTripKm, digits: 1) : '—'),
+    (
+      'Avg trip',
+      t.avgTripKm == null ? '—' : u.distance(t.avgTripKm!, digits: 1)
+    ),
+    (
+      'Longest trip',
+      t.longestTripKm > 0 ? u.distance(t.longestTripKm, digits: 1) : '—'
+    ),
     ('Travel time', durationText(t.durationSeconds)),
     ('Avg speed', t.avgSpeedKmh == null ? '—' : u.speed(t.avgSpeedKmh!)),
-    ('Consumption', t.consumptionL100 == null ? '—' : u.consumption(t.consumptionL100!)),
+    (
+      'Consumption',
+      t.consumptionL100 == null ? '—' : u.consumption(t.consumptionL100!)
+    ),
     if (behaviour != null) ...[
-      ('Top speed', behaviour.maxSpeedKmh == null ? '—' : u.speed(behaviour.maxSpeedKmh!)),
+      (
+        'Top speed',
+        behaviour.maxSpeedKmh == null ? '—' : u.speed(behaviour.maxSpeedKmh!)
+      ),
       ('Overspeed events', '${behaviour.overspeed}'),
       ('Hard brakes', '${behaviour.hardBraking}'),
       ('Excess idling', durationText(behaviour.idlingSeconds)),
@@ -127,26 +153,33 @@ Future<Uint8List> buildPdf(
 }) async {
   final doc = pw.Document(title: 'Expense & usage report');
   final kpis = kpiList(r, currency, behaviour: behaviour);
-  final head = const pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
+  const head = pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
 
   pw.Widget breakdown(String title, List<AnalyticsBucket> rows,
       double Function(AnalyticsBucket) v) {
     final shown = rows.where((b) => v(b) > 0).toList();
-    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.SizedBox(height: 10),
-      pw.Text(title, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-      pw.SizedBox(height: 4),
-      if (shown.isEmpty)
-        pw.Text('None in this period.', style: head)
-      else
-        pw.TableHelper.fromTextArray(
-          headers: ['', 'Spend'],
-          data: [for (final b in shown) [b.label, moneyText(currency, v(b))]],
-          cellStyle: const pw.TextStyle(fontSize: 8),
-          headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-          cellAlignments: {1: pw.Alignment.centerRight},
-        ),
-    ]);
+    return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(height: 10),
+          pw.Text(title,
+              style:
+                  pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 4),
+          if (shown.isEmpty)
+            pw.Text('None in this period.', style: head)
+          else
+            pw.TableHelper.fromTextArray(
+              headers: ['', 'Spend'],
+              data: [
+                for (final b in shown) [b.label, moneyText(currency, v(b))]
+              ],
+              cellStyle: const pw.TextStyle(fontSize: 8),
+              headerStyle:
+                  pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+              cellAlignments: {1: pw.Alignment.centerRight},
+            ),
+        ]);
   }
 
   doc.addPage(pw.MultiPage(
@@ -155,10 +188,13 @@ Future<Uint8List> buildPdf(
     build: (context) => [
       pw.Text('Expense & usage report',
           style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
-      pw.Text('Period: $periodText · Vehicles: $scopeText'
+      pw.Text(
+          'Period: $periodText · Vehicles: $scopeText'
           '${f.fuelType != null ? ' · Fuel type: ${f.fuelType}' : ''}'
-          ' · Grouped by ${f.group.name}', style: head),
-      pw.Text('Prepared ${DateTime.now().toString().substring(0, 16)}', style: head),
+          ' · Grouped by ${f.group.name}',
+          style: head),
+      pw.Text('Prepared ${DateTime.now().toString().substring(0, 16)}',
+          style: head),
       pw.SizedBox(height: 10),
       pw.Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (k, v) in kpis)
@@ -168,10 +204,16 @@ Future<Uint8List> buildPdf(
             decoration: pw.BoxDecoration(
                 color: PdfColors.grey100,
                 border: pw.Border.all(color: PdfColors.grey400, width: 0.4)),
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              pw.Text(k.toUpperCase(), style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey700)),
-              pw.Text(v, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-            ]),
+            child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(k.toUpperCase(),
+                      style: const pw.TextStyle(
+                          fontSize: 6.5, color: PdfColors.grey700)),
+                  pw.Text(v,
+                      style: pw.TextStyle(
+                          fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                ]),
           ),
       ]),
       pw.SizedBox(height: 12),
@@ -185,13 +227,21 @@ Future<Uint8List> buildPdf(
           headers: tableHeader,
           data: tableRows(r, currency),
           cellStyle: const pw.TextStyle(fontSize: 7.5),
-          headerStyle: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-          headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFF12304A)),
-          cellAlignments: {for (var i = 1; i < tableHeader.length; i++) i: pw.Alignment.centerRight},
+          headerStyle: pw.TextStyle(
+              fontSize: 7.5,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white),
+          headerDecoration:
+              const pw.BoxDecoration(color: PdfColor.fromInt(0xFF12304A)),
+          cellAlignments: {
+            for (var i = 1; i < tableHeader.length; i++)
+              i: pw.Alignment.centerRight
+          },
           oddRowDecoration: const pw.BoxDecoration(color: PdfColors.grey100),
         ),
       breakdown('Fuel spend by fuel type', r.fuelByType, (b) => b.fuelCost),
-      breakdown('Service spend by service', r.serviceByType, (b) => b.maintenanceCost),
+      breakdown('Service spend by service', r.serviceByType,
+          (b) => b.maintenanceCost),
     ],
   ));
   return doc.save();
