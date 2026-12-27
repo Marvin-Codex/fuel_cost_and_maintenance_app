@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import 'local_vehicle_store.dart' show ensureUnknownVehicleRow;
 import '../features/trips/odometer_trip.dart';
 import '../models/trip.dart' as domain;
 
@@ -72,6 +73,7 @@ class LocalTripStore {
   /// Inserts or replaces a trip by id.
   Future<void> upsertTrip(domain.Trip trip) async {
     await _initialized;
+    if (trip.vehicleId == domain.unknownVehicleId) await ensureUnknownVehicleRow(_db);
     await _db.transaction(() async {
       await _db.into(_db.trips).insert(
         _tripCompanion(trip),
@@ -171,6 +173,7 @@ class LocalTripStore {
   /// Adds a new trip.
   Future<void> addTrip(domain.Trip trip) async {
     await _initialized;
+    if (trip.vehicleId == domain.unknownVehicleId) await ensureUnknownVehicleRow(_db);
     await _db.transaction(() async {
       await _db.into(_db.trips).insert(_tripCompanion(trip));
       // Add to sync queue for new local records

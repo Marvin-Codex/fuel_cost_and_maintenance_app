@@ -29,6 +29,7 @@ urlpatterns = [
     # Community map (global data; not workspace-scoped).
     path('api/v1/', include('places.urls')),
     path('api/v1/', include('trackers.urls')),
+    path('api/v1/notifications/', include('notifications.urls')),
     # OpenAPI schema (public � both clients codegen/reference from it).
     path(
         'api/schema/',

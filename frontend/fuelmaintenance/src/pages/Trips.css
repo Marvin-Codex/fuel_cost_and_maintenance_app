@@ -272,3 +272,8 @@
 .trip-comparison-row span:last-child { color: #9aa8c5; font-size: 8px; }
 
 .trips-odo-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; cursor: pointer; }
+
+.trip-vehicle-bar { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 12px; border: 1px solid var(--border, #2a2f3a); border-radius: 999px; }
+.trip-vehicle-bar button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.trip-vehicle-bar button[aria-pressed='true'] { background: var(--accent, #f5b301); color: #111; font-weight: 600; }
+.trip-vehicle-bar button:disabled { opacity: .55; cursor: not-allowed; }

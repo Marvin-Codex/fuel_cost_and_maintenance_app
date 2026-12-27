@@ -42,7 +42,7 @@ def trip_fuel(trip, gps_distance_km, include_refills):
         'cost': None, 'price_per_liter': None,
         'baseline_l_per_100km': None, 'baseline_source': None, 'vs_baseline_percent': None,
     }
-    baseline = vehicle_baseline(trip.vehicle, trip, include_refills)
+    baseline = vehicle_baseline(trip.vehicle, trip, include_refills) if trip.vehicle_id else None
     if baseline:
         out['baseline_l_per_100km'], out['baseline_source'] = round(baseline[0], 2), baseline[1]
     if distance < 0.2:

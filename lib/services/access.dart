@@ -191,6 +191,11 @@ class Access {
   bool get canLogFuel => can(Permission.fuelAdd);
   bool get canLogMaintenance => can(Permission.maintenanceAdd);
   bool get canRecordTrip => can(Permission.tripsAdd);
+
+  /// Trips in a vehicle that is not stored. People assigned to specific vehicles may only
+  /// record trips in those vehicles (the server enforces the same rule).
+  bool get canRecordUnknownVehicle =>
+      canRecordTrip && (isSuperuser || vehicleScope == 'all');
   bool get canManageTelemetry => can(Permission.telemetryManage);
   bool get isRestrictedToAssigned => !isSuperuser && vehicleScope == 'assigned';
 

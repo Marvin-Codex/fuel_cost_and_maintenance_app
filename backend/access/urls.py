@@ -12,6 +12,8 @@ from .views import (
     WorkspaceAdminViewSet,
     WorkspaceViewSet,
     permission_catalog,
+    superadmin_ml_accuracy,
+    superadmin_ml_trips_csv,
     superadmin_overview,
 )
 
@@ -28,5 +30,7 @@ router.register('vehicle-presets', VehiclePresetViewSet, basename='vehicle-prese
 urlpatterns = [
     *router.urls,
     path('superadmin/overview/', superadmin_overview, name='superadmin-overview'),
+    path('superadmin/ml/trips.csv', superadmin_ml_trips_csv, name='superadmin-ml-trips'),
+    path('superadmin/ml/accuracy/', superadmin_ml_accuracy, name='superadmin-ml-accuracy'),
     path('superadmin/permissions/', permission_catalog, name='superadmin-permissions'),
 ]

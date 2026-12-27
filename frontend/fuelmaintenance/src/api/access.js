@@ -143,6 +143,36 @@ export async function fetchSuperadminOverview() {
 }
 
 
+async function mlFetch(path) {
+  const send = () => fetch(`${API_BASE_URL}/api/v1/access/superadmin/ml/${path}`, {
+    headers: auth.readToken() ? { Authorization: `Bearer ${auth.readToken()}` } : {},
+  })
+  let response
+  try { response = await send() } catch { throw new Error('Cannot reach the server.') }
+  if (response.status === 401 && (await auth.refresh())) response = await send()
+  if (response.status === 401 || response.status === 403) throw new Error('Only platform admins can use the ML data tools.')
+  if (!response.ok) throw new Error('Unable to load the ML data.')
+  return response
+}
+
+/** How close the system's per-trip fuel estimates are to what full-tank refills show. */
+export async function fetchMlAccuracy() {
+  return (await mlFetch('accuracy/')).json()
+}
+
+/** Download the anonymised one-row-per-trip training dataset. */
+export async function downloadMlTripsCsv() {
+  const blob = await (await mlFetch('trips.csv')).blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'trips-ml-dataset.csv'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 
 async function adminRequest(path, options = {}) {
   async function doFetch() {

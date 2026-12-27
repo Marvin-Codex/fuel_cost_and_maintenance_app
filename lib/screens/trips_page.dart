@@ -66,6 +66,7 @@ class TripsPage extends StatefulWidget {
 class _TripsPageState extends State<TripsPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 3, vsync: this);
+  String _historyVehicle = 'all';
   bool _tracking = false;
   bool _usingTracker = false;
   bool _saving = false;
@@ -75,6 +76,12 @@ class _TripsPageState extends State<TripsPage>
   final TextEditingController _destinationController = TextEditingController();
   DateTime? _startedAt;
   String? _activeVehicleId;
+  bool _unknownPick = false;
+
+  bool get _unknown => _unknownPick || widget.vehicles.isEmpty;
+  bool get _canRecord =>
+      widget.access.canRecordTrip &&
+      (_unknown ? widget.access.canRecordUnknownVehicle : widget.vehicles.isNotEmpty);
   StreamSubscription<Position>? _subscription;
   Timer? _elapsedTimer;
   Position? _currentPosition;
@@ -110,10 +117,43 @@ class _TripsPageState extends State<TripsPage>
     super.dispose();
   }
 
+  /// Which vehicle the next trip is for: the active one, or one that is not stored.
+  Widget _vehicleModeBar() {
+    if (widget.vehicles.isEmpty || !widget.access.canRecordUnknownVehicle) {
+      return const SizedBox.shrink();
+    }
+    final selected = widget.vehicles.firstWhere(
+      (v) => v.id == widget.selectedVehicleId,
+      orElse: () => widget.vehicles.first,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SegmentedButton<bool>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment(
+            value: false,
+            icon: const Icon(Icons.directions_car_outlined),
+            label: Text(selected.label, overflow: TextOverflow.ellipsis),
+          ),
+          const ButtonSegment(
+            value: true,
+            icon: Icon(Icons.help_outline),
+            label: Text('Other / unknown'),
+          ),
+        ],
+        selected: {_unknownPick},
+        onSelectionChanged: _tracking
+            ? null
+            : (v) => setState(() => _unknownPick = v.first),
+      ),
+    );
+  }
+
   Future<int?> _askOdometer(OdometerMoment moment) async {
     final store = widget.vehicleStore;
     final id = _activeVehicleId;
-    if (store == null || id == null) return null;
+    if (store == null || id == null || id == unknownVehicleId) return null;
     final vehicle = widget.vehicles.firstWhere((v) => v.id == id,
         orElse: () => widget.vehicles.first);
     try {
@@ -187,19 +227,23 @@ class _TripsPageState extends State<TripsPage>
       setState(() => _error = 'Your role cannot record trips.');
       return;
     }
-    if (widget.vehicles.isEmpty) {
-      setState(() => _error = 'Add a vehicle before recording a trip.');
+    if (!_canRecord) {
+      setState(() => _error = _unknown
+          ? 'Add a vehicle, or ask for permission to record trips without one.'
+          : 'Add a vehicle before recording a trip.');
       return;
     }
     final selectedVehicles = widget.vehicles
         .where((vehicle) => vehicle.id == widget.selectedVehicleId);
-    _activeVehicleId = selectedVehicles.isEmpty
-        ? widget.vehicles.first.id
-        : selectedVehicles.first.id;
+    _activeVehicleId = _unknown
+        ? unknownVehicleId
+        : selectedVehicles.isEmpty
+            ? widget.vehicles.first.id
+            : selectedVehicles.first.id;
     try {
       // A vehicle with a live tracker records from the tracker: better data, and no phone
       // location permission is needed.
-      final tracker = await _liveTrackerFor(_activeVehicleId!);
+      final tracker = _unknown ? null : await _liveTrackerFor(_activeVehicleId!);
       if (tracker == null) {
         if (!await Geolocator.isLocationServiceEnabled()) {
           setState(() => _error = 'Turn on location services to record a trip.');
@@ -416,7 +460,7 @@ class _TripsPageState extends State<TripsPage>
 
     final trip = Trip(
       id: 'trip-${DateTime.now().millisecondsSinceEpoch}',
-      vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
+      vehicleId: _activeVehicleId ?? unknownVehicleId,
       startLocation: _originController.text.trim().isEmpty
           ? '${_gpsPoints.first.latitude.toStringAsFixed(6)}, ${_gpsPoints.first.longitude.toStringAsFixed(6)}'
           : _originController.text.trim(),
@@ -446,14 +490,14 @@ class _TripsPageState extends State<TripsPage>
       final tripId = trip.id;
       await widget.gpsStore.addPointsBatch(
         tripId: tripId,
-        vehicleId: _activeVehicleId ?? widget.vehicles.first.id,
+        vehicleId: _activeVehicleId ?? unknownVehicleId,
         points: _gpsPoints,
       );
 
       // Keep the odometer moving by this trip's distance, then offer the optional reading, which
       // recalibrates that estimate.
       final vehicleStore = widget.vehicleStore;
-      if (vehicleStore != null) {
+      if (vehicleStore != null && trip.vehicleId != unknownVehicleId) {
         await vehicleStore.addEstimatedDistance(
             trip.vehicleId, trip.distanceKm);
         if (mounted) await _askOdometer(OdometerMoment.end);
@@ -607,9 +651,17 @@ class _TripsPageState extends State<TripsPage>
     final days = int.tryParse(_historyRange);
     final cutoff =
         days == null ? null : DateTime.now().subtract(Duration(days: days));
-    final trips = cutoff == null
-        ? allTrips
-        : allTrips.where((trip) => !trip.startedAt.isBefore(cutoff)).toList();
+    final known = widget.vehicles.map((v) => v.id).toSet();
+    final historyVehicle = _historyVehicle == 'all' ||
+            _historyVehicle == unknownVehicleId ||
+            known.contains(_historyVehicle)
+        ? _historyVehicle
+        : 'all';
+    final trips = allTrips
+        .where((trip) =>
+            (cutoff == null || !trip.startedAt.isBefore(cutoff)) &&
+            (historyVehicle == 'all' || trip.vehicleId == historyVehicle))
+        .toList();
     final elapsedSeconds = _startedAt == null
         ? 0
         : DateTime.now().difference(_startedAt!).inSeconds;
@@ -623,10 +675,10 @@ class _TripsPageState extends State<TripsPage>
       if (trips.isEmpty) {
         return EmptyListState(
           icon: Icons.alt_route,
-          title: cutoff == null ? 'No trips recorded yet' : 'No trips in this period',
-          message: cutoff == null
+          title: (cutoff == null && historyVehicle == 'all') ? 'No trips recorded yet' : 'No trips in this period',
+          message: (cutoff == null && historyVehicle == 'all')
               ? 'Start recording trips to build your travel history.'
-              : 'Try a different time range or record a new trip.',
+              : 'Try a different vehicle or time range, or record a new trip.',
           onRefresh: null,
         );
       }
@@ -695,6 +747,7 @@ class _TripsPageState extends State<TripsPage>
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
+          _vehicleModeBar(),
           SectionHeader('Live Trip', action: TextButton(
             onPressed: _tracking ? _stop : _start,
             child: Text(_tracking ? 'Stop trip' : 'Start trip'),
@@ -898,8 +951,19 @@ class _TripsPageState extends State<TripsPage>
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-          if (widget.access.canRecordTrip && widget.vehicles.isNotEmpty)
+          _vehicleModeBar(),
+          if (_canRecord)
             Builder(builder: (context) {
+              if (_unknown) {
+                return OdometerTripCard(
+                  store: widget.store,
+                  vehicleId: unknownVehicleId,
+                  vehicleLabel: 'Other vehicle',
+                  enabled: !_tracking,
+                  vehicleStore: null, // nothing here may touch a stored vehicle's odometer
+                  onChanged: widget.onChanged,
+                );
+              }
               final vehicle = widget.vehicles.firstWhere(
                 (v) => v.id == widget.selectedVehicleId,
                 orElse: () => widget.vehicles.first,
@@ -913,7 +977,7 @@ class _TripsPageState extends State<TripsPage>
                 onChanged: widget.onChanged,
               );
             }),
-          if (!(widget.access.canRecordTrip && widget.vehicles.isNotEmpty))
+          if (!_canRecord)
             const EmptyState(
               icon: Icons.speed_outlined,
               title: 'Not available',
@@ -928,18 +992,55 @@ class _TripsPageState extends State<TripsPage>
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-          SectionHeader('History', action: DropdownButton<String>(
-            value: _historyRange,
-            onChanged: (value) {
-              if (value != null) setState(() => _historyRange = value);
-            },
-            items: const [
-              DropdownMenuItem(value: '7', child: Text('Last 7 days')),
-              DropdownMenuItem(value: '30', child: Text('Last 30 days')),
-              DropdownMenuItem(value: '60', child: Text('Last 60 days')),
-              DropdownMenuItem(value: 'all', child: Text('All time')),
+          const SectionHeader('History'),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: historyVehicle,
+                  decoration: const InputDecoration(
+                    labelText: 'Vehicle',
+                    prefixIcon: Icon(Icons.directions_car_outlined),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _historyVehicle = value);
+                  },
+                  items: [
+                    const DropdownMenuItem(
+                        value: 'all', child: Text('All vehicles')),
+                    for (final v in widget.vehicles)
+                      DropdownMenuItem(
+                        value: v.id,
+                        child: Text(v.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    const DropdownMenuItem(
+                        value: unknownVehicleId, child: Text('Other vehicle')),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  value: _historyRange,
+                  decoration: const InputDecoration(
+                    labelText: 'Period',
+                    prefixIcon: Icon(Icons.date_range_outlined),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _historyRange = value);
+                  },
+                  items: const [
+                    DropdownMenuItem(value: '7', child: Text('Last 7 days')),
+                    DropdownMenuItem(value: '30', child: Text('Last 30 days')),
+                    DropdownMenuItem(value: '60', child: Text('Last 60 days')),
+                    DropdownMenuItem(value: 'all', child: Text('All time')),
+                  ],
+                ),
+              ),
             ],
-          )),
+          ),
           const SizedBox(height: 8),
           buildHistoryList(),
                     ],

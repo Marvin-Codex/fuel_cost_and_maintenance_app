@@ -290,24 +290,38 @@ class _TelemetryPageState extends State<TelemetryPage> {
         (_latest?['connection_status'] ?? 'not_paired').toString();
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('Telemetry', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(
-          vehicle?.label ?? 'Select a vehicle to view live telemetry.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 16),
-        if (vehicle == null)
-          AppCard(
-            child: Text(
-              'Add or select a vehicle to continue.',
-              style: Theme.of(context).textTheme.bodySmall,
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Telemetry', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            vehicle?.label ?? 'Select a vehicle to view live telemetry.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+    if (vehicle == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: AppCard(
+              child: Text(
+                'Add or select a vehicle to continue.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-          )
-        else ...[
+          ),
+        ],
+      );
+    }
+    final liveChildren = <Widget>[
           AppCard(
             padding: EdgeInsets.zero,
             child: Column(
@@ -436,6 +450,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
                   ),
                 ),
               ),
+    ];
+    final historyChildren = <Widget>[
           const SizedBox(height: 8),
           Row(
             children: [
@@ -493,6 +509,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
                   ),
                 ),
               ),
+    ];
+    final deviceChildren = <Widget>[
           const SizedBox(height: 8),
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -557,8 +575,36 @@ class _TelemetryPageState extends State<TelemetryPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
+    ];
+    Widget tabList(List<Widget> children) => ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: children,
+        );
+
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          header,
+          const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.sensors_rounded), text: 'Live'),
+              Tab(icon: Icon(Icons.show_chart_rounded), text: 'History'),
+              Tab(icon: Icon(Icons.router_outlined), text: 'Gateway'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                tabList(liveChildren),
+                tabList(historyChildren),
+                tabList(deviceChildren),
+              ],
+            ),
+          ),
         ],
-      ],
+      ),
     );
   }
 }

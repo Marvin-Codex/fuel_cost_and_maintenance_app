@@ -14,6 +14,7 @@ import 'features/tracking/tracking_page.dart';
 import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
+import 'models/trip.dart' as domain;
 import 'models/vehicle.dart';
 import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
@@ -29,8 +30,11 @@ import 'services/local_gps_store.dart';
 import 'services/local_maintenance_store.dart';
 import 'services/local_trip_store.dart';
 import 'services/local_vehicle_store.dart';
+import 'features/analytics/fuel_anomalies.dart';
+import 'services/push_service.dart';
 import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
+import 'widgets/cost_dashboard.dart';
 import 'widgets/pull_to_refresh.dart';
 
 const supportedCurrencies = ['UGX', 'USD', 'EUR', 'GBP', 'KES', 'TZS'];
@@ -54,6 +58,7 @@ String? _displayName(Map<String, dynamic>? profile) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PushService.init();
   unawaited(scheduleBackgroundSync());
   runApp(const FuelMaintenanceApp());
 }
@@ -144,6 +149,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final AppDatabase _appDatabase = AppDatabase();
   late final MapCache _mapCache = MapCache(_appDatabase);
   late final LocalVehicleStore _vehicleStore = LocalVehicleStore(_appDatabase);
+  final PushService _push = PushService();
   late final ReminderNotifications _reminderNotifications =
       ReminderNotifications(_vehicleStore);
   late final LocalFuelStore _fuelStore = LocalFuelStore(_appDatabase);
@@ -253,6 +259,7 @@ class _DashboardPageState extends State<DashboardPage> {
       }
       if (token != null && token.isNotEmpty) {
         unawaited(_restoreRemoteUserProfile());
+        unawaited(_push.register(_api));
       }
     } catch (_) {
       if (mounted) {
@@ -310,6 +317,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void dispose() {
     _connectivitySubscription?.cancel();
     _pendingSyncTimer?.cancel();
+    _push.dispose();
     _appDatabase.close();
     super.dispose();
   }
@@ -767,6 +775,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _showAccountDialog() async {
     if (_hasSession) {
+      await _push.unregister(_api);
       await _api.setToken(null);
       _api.setActiveWorkspace(null);
       if (mounted) {
@@ -788,6 +797,7 @@ class _DashboardPageState extends State<DashboardPage> {
         api: _api,
         onAuthenticated: (profile) async {
           await _api.cacheUserProfile(profile);
+          unawaited(_push.register(_api));
           if (mounted) {
             setState(() {
               _hasSession = true;
@@ -2036,6 +2046,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       _FuelContent(
         records: _fuelStore.records,
+        trips: _tripStore.trips,
         vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
@@ -3108,6 +3119,7 @@ String _reminderSummary(Map<String, dynamic> reminder) {
 class _FuelContent extends StatefulWidget {
   const _FuelContent({
     required this.records,
+    required this.trips,
     required this.vehicles,
     required this.selectedVehicleId,
     required this.currency,
@@ -3117,6 +3129,7 @@ class _FuelContent extends StatefulWidget {
     this.onRefresh,
   });
   final List<FuelRecord> records;
+  final List<domain.Trip> trips;
   final List<Vehicle> vehicles;
   final String? selectedVehicleId;
   final String currency;
@@ -3171,6 +3184,15 @@ class _FuelContentState extends State<_FuelContent> {
         padding: const EdgeInsets.all(20),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          FuelAlertsCard(
+            anomalies: detectAllFuelAnomalies(
+              widget.vehicles.where((v) => _vehicleFilter == _allVehicles || v.id == _vehicleFilter),
+              widget.records,
+              widget.trips,
+              days: 90,
+            ),
+            currency: widget.currency,
+          ),
           Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
@@ -3490,16 +3512,12 @@ class _VehiclesContent extends StatelessWidget {
                 ],
               ],
             ),
-          const SizedBox(height: 12),
-          if (onAdd != null)
-            OutlinedButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add),
-                label: const Text('Add another vehicle'))
-          else
+          if (onAdd == null) ...[
+            const SizedBox(height: 12),
             const _ReadOnlyMessage(
               message: 'Your role can view vehicles but not add new ones.',
             ),
+          ],
         ],
       ),
     );

@@ -300,7 +300,7 @@ class SyncService {
       case 'create':
       case 'update':
         final created = await api.createTrip({
-          'vehicle': payload['vehicle_id'],
+          if (payload['vehicle_id'] != model.unknownVehicleId) 'vehicle': payload['vehicle_id'],
           'start_location': payload['start_location'],
           'destination': payload['destination'],
           'started_at': payload['started_at'],

@@ -170,6 +170,9 @@ class AnalyticsReportView(APIView):
         fuel = FuelRecord.objects.filter(vehicle__in=vehicles).select_related('vehicle')
         services = MaintenanceRecord.objects.filter(vehicle__in=vehicles).select_related('vehicle')
         trips = Trip.objects.filter(vehicle__in=vehicles, ended_at__isnull=False).select_related('vehicle')
+        if not ids:  # trips in an unknown vehicle are the recorder's own, and only show when no vehicle is picked
+            unknown = Trip.objects.filter(vehicle__isnull=True, owner=request.user, ended_at__isnull=False)
+            trips = trips | unknown
         if start:
             fuel, services = fuel.filter(date__gte=start), services.filter(service_date__gte=start)
             trips = trips.filter(started_at__date__gte=start)
@@ -195,7 +198,7 @@ class AnalyticsReportView(APIView):
             if group_by in TIME_GROUPS:
                 return _period_key(day, group_by)
             if group_by == 'vehicle':
-                return vehicle.name or str(vehicle.id)
+                return (vehicle.name or str(vehicle.id)) if vehicle else 'Unknown vehicle'
             return kind_value or 'unknown'
 
         for r in fuel:
@@ -211,7 +214,7 @@ class AnalyticsReportView(APIView):
         for t in trips:
             total.add_trip(t)
             day = timezone.localtime(t.started_at).date()
-            kind = t.vehicle.fuel_type if group_by == 'fuel_type' else 'trips'
+            kind = (t.vehicle.fuel_type if t.vehicle else 'unknown') if group_by == 'fuel_type' else 'trips'
             if group_by == 'service_type':
                 continue  # trips have no service type
             bucket(label_for(day, t.vehicle, kind)).add_trip(t)

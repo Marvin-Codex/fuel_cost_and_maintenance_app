@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { downloadAnalyticsPdf, fetchAnalyticsReport } from '../api/resources'
 import { distanceUnit, getUnits, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, useUnits } from '../utils/units'
+import CostDashboard from './CostDashboard'
 import './Analytics.css'
 
 const ugx = (value) => (value === null || value === undefined ? '—' : `UGX ${Math.round(Number(value)).toLocaleString('en-UG')}`)
@@ -88,6 +89,7 @@ export default function Analytics({ onBack, vehicles = [], access }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [exporting, setExporting] = useState(false)
+  const [view, setView] = useState('summary') // summary | costs
 
   const params = useMemo(() => {
     const p = { group_by: groupBy, sort, order }
@@ -158,12 +160,17 @@ export default function Analytics({ onBack, vehicles = [], access }) {
           <p className="fuel-eyebrow">ANALYTICS</p>
           <h2 id="an-title">Expense &amp; usage summary</h2>
         </div>
-        {canExport && data && (
+        {canExport && data && view === 'summary' && (
           <span className="an-exports">
             <button type="button" className="an-export" onClick={exportCsv}>EXPORT CSV</button>
             <button type="button" className="an-export" onClick={exportPdf} disabled={exporting}>{exporting ? 'PREPARING…' : 'EXPORT PDF'}</button>
           </span>
         )}
+      </div>
+
+      <div className="an-tabs" role="tablist" aria-label="Analytics views">
+        <button type="button" role="tab" aria-selected={view === 'summary'} className={view === 'summary' ? 'on' : ''} onClick={() => setView('summary')}>SUMMARY</button>
+        <button type="button" role="tab" aria-selected={view === 'costs'} className={view === 'costs' ? 'on' : ''} onClick={() => setView('costs')}>VEHICLE COSTS</button>
       </div>
 
       <div className="an-filters" role="group" aria-label="Filters">
@@ -174,7 +181,7 @@ export default function Analytics({ onBack, vehicles = [], access }) {
         </div>
         <label>From<input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPreset('') }} /></label>
         <label>To<input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPreset('') }} /></label>
-        <label>Fuel type
+        {view === 'summary' && <><label>Fuel type
           <select value={fuelType} onChange={(e) => setFuelType(e.target.value)}>
             <option value="">All</option>
             {fuelTypes.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -190,7 +197,7 @@ export default function Analytics({ onBack, vehicles = [], access }) {
             {COLUMNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
         </label>
-        <button type="button" className="an-order" onClick={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))} aria-label="Toggle sort order">{order === 'asc' ? '↑ ASC' : '↓ DESC'}</button>
+        <button type="button" className="an-order" onClick={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))} aria-label="Toggle sort order">{order === 'asc' ? '↑ ASC' : '↓ DESC'}</button></>}
       </div>
 
       {vehicles.length > 1 && (
@@ -205,10 +212,11 @@ export default function Analytics({ onBack, vehicles = [], access }) {
         </div>
       )}
 
-      {error && <p className="fuel-form-message error" role="alert">{error}</p>}
-      {loading && !data && <p className="an-muted">Loading analytics…</p>}
+      {view === 'costs' && <CostDashboard from={from} to={to} picked={picked} />}
+      {view === 'summary' && error && <p className="fuel-form-message error" role="alert">{error}</p>}
+      {view === 'summary' && loading && !data && <p className="an-muted">Loading analytics…</p>}
 
-      {t && (
+      {view === 'summary' && t && (
         <>
           <div className="an-kpis" aria-busy={loading}>
             <Kpi label="TOTAL EXPENSE" value={ugx(t.total_expense)} note={t.cost_per_km != null ? `${ugx(t.cost_per_km / distanceValue(1))} per ${distanceUnit()}` : null} />

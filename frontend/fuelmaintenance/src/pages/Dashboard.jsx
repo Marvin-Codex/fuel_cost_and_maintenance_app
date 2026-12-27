@@ -7,6 +7,8 @@ import { useNavigate } from 'react-router-dom'
 import * as auth from '../api/auth'
 import {
   fetchSuperadminOverview,
+  fetchMlAccuracy,
+  downloadMlTripsCsv,
   forgetAccessCache,
   listVehiclePresets,
 } from '../api/access'
@@ -485,6 +487,8 @@ function DashboardContent() {
   const [superAdminOverview, setSuperAdminOverview] = useState(null)
   const [superAdminLoading, setSuperAdminLoading] = useState(true)
   const [superAdminError, setSuperAdminError] = useState(null)
+  const [mlReport, setMlReport] = useState(null)
+  const [mlError, setMlError] = useState(null)
 
   useEffect(() => {
     if (!isPlatformSuperUser) return
@@ -658,6 +662,27 @@ function DashboardContent() {
                 {superAdminOverview?.plans?.length ? superAdminOverview.plans.map((plan) => (
                   <div key={plan.id}><span>{plan.name}{plan.is_default ? ' (default)' : ''}</span><strong>{plan.workspaces} workspaces</strong></div>
                 )) : <p className="super-admin-empty">{superAdminLoading ? 'Loading plans…' : 'No active plans.'}</p>}
+              </div>
+            </section>
+
+            <section className="panel super-admin-panel wide" id="sa-ml">
+              <div className="panel-title"><h2>Fuel model data</h2><b>ML</b></div>
+              <p className="super-admin-section-description">Anonymised trip dataset (no names, plates, places or notes) and a check of how close our fuel estimates are to the tank.</p>
+              {mlReport && (
+                <div className="super-admin-list">
+                  <div><span>Trips</span><strong>{mlReport.summary.trips.total} ({mlReport.summary.trips.with_measured_fuel} measured)</strong></div>
+                  <div><span>Full-tank intervals compared</span><strong>{mlReport.summary.intervals}</strong></div>
+                  <div><span>Mean error</span><strong>{mlReport.summary.mean_abs_error_percent ?? '—'}{mlReport.summary.mean_abs_error_percent != null ? '%' : ''}</strong></div>
+                  <div><span>Bias (+ = we overestimate)</span><strong>{mlReport.summary.bias_percent ?? '—'}{mlReport.summary.bias_percent != null ? '%' : ''}</strong></div>
+                  {Object.entries(mlReport.summary.by_basis).map(([basis, v]) => (
+                    <div key={basis}><span>Basis: {basis}</span><strong>{v.mean_abs_error_percent}% over {v.intervals}</strong></div>
+                  ))}
+                </div>
+              )}
+              {mlError && <p className="super-admin-empty" role="alert">{mlError}</p>}
+              <div className="super-admin-actions">
+                <button type="button" onClick={() => { setMlError(null); fetchMlAccuracy().then(setMlReport).catch((e) => setMlError(e.message)) }}>Check estimate accuracy</button>
+                <button type="button" onClick={() => { setMlError(null); downloadMlTripsCsv().catch((e) => setMlError(e.message)) }}>Download trip dataset (CSV)</button>
               </div>
             </section>
 

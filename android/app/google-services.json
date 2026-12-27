@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "733597394127",
+    "project_id": "fuel-cost-and-maintenance-app",
+    "storage_bucket": "fuel-cost-and-maintenance-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:733597394127:android:8566887025d7886cb783ba",
+        "android_client_info": {
+          "package_name": "com.example.fuel_cost_and_maintenance_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9XCE61QZKS0eBR4YyCXSTV0mL4c46sm4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'telemetry',
     'places',
     'trackers',
+    'notifications',
 ]
 
 MIDDLEWARE = [
