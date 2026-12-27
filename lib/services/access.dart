@@ -36,6 +36,14 @@ class Permission {
   static const workspaceManage =
       Permission('workspace.manage', 'Manage workspace settings');
   static const billingManage = Permission('billing.manage', 'Manage billing');
+  static const costsView =
+      Permission('costs.view', 'Per-vehicle cost dashboard');
+  static const fuelAlerts = Permission('fuel.alerts', 'Fuel anomaly alerts');
+  static const tripsShare = Permission('trips.share', 'Share trips with a link');
+  static const remindersPush =
+      Permission('reminders.push', 'Push reminders');
+  static const predictionsUse =
+      Permission('predictions.use', 'Fuel predictions');
 }
 
 /// A seeded role. Keys match `backend/access/defaults.py`. Workspaces may add
@@ -74,6 +82,10 @@ const _memberRole = RolePreset('member', 'Member', [
   Permission.tripsView,
   Permission.tripsAdd,
   Permission.tripsEdit,
+  Permission.costsView,
+  Permission.fuelAlerts,
+  Permission.tripsShare,
+  Permission.remindersPush,
 ]);
 
 const _adminPermissions = <Permission>[
@@ -91,6 +103,10 @@ const _adminPermissions = <Permission>[
   Permission.tripsAdd,
   Permission.tripsEdit,
   Permission.membersManage,
+  Permission.costsView,
+  Permission.fuelAlerts,
+  Permission.tripsShare,
+  Permission.remindersPush,
 ];
 
 const _adminRole = RolePreset('admin', 'Administrator', _adminPermissions);
@@ -125,6 +141,9 @@ class Access {
     this.isStaff = false,
     this.vehicleScope = 'all',
     this.assignedVehicleIds = const [],
+    this.limits = const {},
+    this.readOnlyVehicleIds = const {},
+    this.planExpiresAt,
   });
 
   /// Before the snapshot arrives. `can` is false everywhere so nothing is
@@ -137,12 +156,17 @@ class Access {
         isSuperuser = false,
         isStaff = false,
         vehicleScope = 'none',
-        assignedVehicleIds = const [];
+        assignedVehicleIds = const [],
+        limits = const {},
+        readOnlyVehicleIds = const {},
+        planExpiresAt = null;
 
+  /// No account (or no snapshot yet): the app behaves like the FREE package so a local-only
+  /// user sees the same rules a signed-in free user does: core logging, one vehicle.
   const Access.offlineLocal()
       : workspaceName = 'On this device',
         roleLabel = 'Offline',
-        planName = null,
+        planName = 'Free',
         permissions = const {
           'vehicles.view',
           'vehicles.add',
@@ -158,11 +182,18 @@ class Access {
           'maintenance.delete',
           'trips.view',
           'trips.add',
+          'analytics.view',
         },
         isSuperuser = false,
         isStaff = false,
         vehicleScope = 'all',
-        assignedVehicleIds = const [];
+        assignedVehicleIds = const [],
+        limits = const {'vehicles': freeVehicleLimit},
+        readOnlyVehicleIds = const {},
+        planExpiresAt = null;
+
+  /// The vehicle limit of the seeded free package (`backend/access/defaults.py`).
+  static const int freeVehicleLimit = 1;
 
   final String? workspaceName;
   final String? roleLabel;
@@ -183,6 +214,24 @@ class Access {
   /// user was given) or 'none' (nothing yet).
   final String vehicleScope;
   final List<String> assignedVehicleIds;
+
+  /// Plan limits by key; a missing key or null value means unlimited.
+  final Map<String, int?> limits;
+
+  /// Vehicles the package no longer covers: visible, but nothing can be added to them.
+  final Set<String> readOnlyVehicleIds;
+  final String? planExpiresAt;
+
+  int? limitOf(String key) => limits[key];
+
+  /// True when [used] already reaches the package limit for [key].
+  bool limitReached(String key, int used) {
+    final limit = limits[key];
+    return limit != null && used >= limit;
+  }
+
+  bool isVehicleReadOnly(String? vehicleId) =>
+      vehicleId != null && readOnlyVehicleIds.contains(vehicleId);
 
   bool can(Permission permission) =>
       isSuperuser || permissions.contains(permission.code);
@@ -223,7 +272,26 @@ class Access {
       vehicleScope: entry['vehicle_scope'] as String? ?? 'all',
       assignedVehicleIds:
           (entry['assigned_vehicle_ids'] as List?)?.cast<String>() ?? const [],
+      limits: _limits(entry['limits']),
+      readOnlyVehicleIds:
+          ((entry['read_only_vehicles'] as List?) ?? const [])
+              .map((e) => e.toString())
+              .toSet(),
+      planExpiresAt: entry['plan_expires_at'] as String?,
     );
+  }
+
+  /// Accepts `{key: 3}` or `{key: {limit: 3, used: 1}}`.
+  static Map<String, int?> _limits(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final e in raw.entries)
+        e.key.toString(): switch (e.value) {
+          final num n => n.toInt(),
+          final Map m => (m['limit'] as num?)?.toInt(),
+          _ => null,
+        },
+    };
   }
 
   static String? _string(
@@ -239,6 +307,10 @@ class Access {
 String accessDeniedMessage(String? code) => switch (code) {
       'limit_exceeded' =>
         'Your plan does not cover any more of these. Upgrade to continue.',
+      'plan_required' =>
+        'This feature is not part of your package. Upgrade to use it.',
+      'vehicle_read_only' =>
+        'This vehicle is read-only because your package allows fewer vehicles. Upgrade, or deactivate another vehicle.',
       'not_a_member' => 'You are not a member of this workspace.',
       'no_workspace' => 'This account has no workspace yet.',
       'invalid_workspace' => 'That workspace does not exist.',

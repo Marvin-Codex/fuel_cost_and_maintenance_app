@@ -1,3 +1,4 @@
+from access.testing import upgrade
 from datetime import timedelta
 from unittest import mock
 
@@ -52,6 +53,7 @@ class DeviceTokenTests(APITestCase):
 class ReminderPushTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='r1', password='test-pass-123')
+        upgrade(self.user)
         self.vehicle = make_vehicle(self.user, name='Car', license_plate='RP1', odometer_km=1000)
 
     def reminder(self, days):
@@ -109,6 +111,7 @@ class PushDiagnosticsTests(APITestCase):
         from notifications.models import DeviceToken
         from notifications.reminders import send_due_reminder_pushes
         owner = User.objects.create_user(username='again', password='x-pass-12345')
+        upgrade(owner)
         car = make_vehicle(owner, name='Car', license_plate='AG1')
         DeviceToken.objects.create(user=owner, token='t1', platform='android')
         reminder = MaintenanceReminder.objects.create(

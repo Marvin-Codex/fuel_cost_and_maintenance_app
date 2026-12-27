@@ -1,0 +1,35 @@
+# Packages, limits and manual billing
+
+One permission system: `backend/access/` (the old `accounts` organization/subscription permission code and its endpoints are removed; the legacy tables remain only as unused history).
+
+## What a package decides
+`allowed = (role permissions + member grants) ∩ package ceiling − member denies`. A role that is allowed something the package lacks gets `403 {"code":"plan_required","permission","feature","required_plan"}`; both apps turn that into an upgrade prompt. A plain role denial stays `permission_denied`.
+
+| Package | Vehicles | Members | Devices | Share links | Drivers | Features |
+|---|---|---|---|---|---|---|
+| Personal (free) | 1 | 1 | 0 | 0 | 0 | core logging, basic analytics, local reminders |
+| Personal Pro | 5 | 1 | 5 | 10 | 0 | + costs.view, fuel.alerts, trips.share, reminders.push, predictions.use, analytics.export, telemetry.manage |
+| Group | 5 | 3 | 10 | 25 | 3 | Pro + members |
+| Enterprise | unlimited | unlimited | unlimited | unlimited | unlimited | everything (contact sales, granted by admin) |
+
+Prices live in `Plan.price_config` (`{"monthly": 10000, "currency": "UGX"}`; Superadmin can edit). Defaults were seeded by migration `access.0006`.
+
+## Vehicle limit rules
+* Only **active** vehicles use a slot; deactivating/deleting frees it. Reactivating (button or editing status back to active) re-checks the limit.
+* Over the limit (expiry/downgrade) nothing is deleted. The oldest `limit` active vehicles stay editable; the rest are **read-only** (`plan_read_only` on the vehicle, `403 vehicle_read_only` on any write to it, listed in `read_only_vehicles` of `/auth/me/access/`).
+* Offline-created vehicles the server refuses stay on the phone and in the sync queue; the app says so once and they upload after an upgrade.
+
+## Billing flow (manual mobile money)
+1. Set `BILLING_PAY_NUMBER` (and `BILLING_PAY_NAME`, `BILLING_CURRENCY`) in the backend environment.
+2. Customer (needs `billing.manage`) opens **Billing**, picks a package + months, pays that number, then submits payer phone, transaction reference and up to 5 screenshots (`POST /api/v1/billing/requests/`, multipart). Images are re-encoded and stored in the database; only the sender and staff can fetch them.
+3. Staff or superuser opens **Payments** (dashboard sidebar for staff, `/super-admin/payments`) and approves, or rejects with a **required message**. The customer gets a push and sees the result in Billing.
+4. Approval starts a 30-day × months period (same package = extends the current period). When it ends the workspace falls back to the free package (lazily on each request, and by `python manage.py expire_plans`, schedule it daily).
+5. **Downgrade**: Billing → "Downgrade to Free" schedules it for the end of the paid period (cancellable); history shows every upgrade, renewal, downgrade and expiry.
+6. Superusers can set a package directly: `POST /api/v1/billing/admin/workspaces/<id>/grant/ {plan, months, note}` (months 0 = no expiry).
+
+Sign-up never grants a paid package; the chosen plan only opens the payment form after first login.
+
+## Operations
+* `pip install -r requirements.txt && python manage.py migrate`
+* Schedule hourly `send_reminder_pushes` and daily `expire_plans`.
+* Flutter: `flutter pub get` (adds `image_picker`), `flutter analyze`, `flutter test`.

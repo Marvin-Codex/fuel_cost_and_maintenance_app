@@ -144,6 +144,28 @@ class ApiService {
     );
   }
 
+  /// Multipart POST (payment screenshots). Same auth, workspace header and 401 retry.
+  Future<http.Response> postMultipart(
+    String path,
+    Map<String, String> fields,
+    List<({String field, String filename, List<int> bytes})> files,
+  ) {
+    final uri = _uri(path, null);
+    return _send(
+      (headers) async {
+        final req = http.MultipartRequest('POST', uri)
+          ..headers.addAll(headers)
+          ..fields.addAll(fields);
+        for (final f in files) {
+          req.files.add(http.MultipartFile.fromBytes(f.field, f.bytes,
+              filename: f.filename));
+        }
+        return http.Response.fromStream(await req.send());
+      },
+      json: false,
+    );
+  }
+
   Future<bool> _refreshAccessToken() {
     return _refreshing ??= _performTokenRefresh().whenComplete(() {
       _refreshing = null;
@@ -635,9 +657,20 @@ class ApiService {
         body: encoded,
       ),
     );
+    lastDeniedCode = null;
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return jsonDecode(res.body) as Map<String, dynamic>;
     }
+    if (res.statusCode == 403) {
+      try {
+        final d = jsonDecode(res.body);
+        if (d is Map) lastDeniedCode = d['code']?.toString();
+      } catch (_) {}
+    }
     return null;
   }
+
+  /// The `code` of the last 403 from a create call (`limit_exceeded`, `plan_required`, ...),
+  /// so sync can tell "blocked by the package" from "try again later".
+  String? lastDeniedCode;
 }

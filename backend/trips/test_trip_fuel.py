@@ -1,3 +1,4 @@
+from access.testing import upgrade
 from datetime import timedelta
 from decimal import Decimal
 
@@ -14,6 +15,7 @@ from vehicles.test_helpers import make_vehicle
 class TripFuelEstimateTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='tf', password='test-pass-123')
+        upgrade(self.user)
         self.vehicle = make_vehicle(self.user, name='Car', license_plate='TF1', odometer_km=1000)
         self.vehicle.tank_capacity_liters = Decimal('50')
         self.vehicle.combined_fuel_consumption_l_100km = Decimal('10')

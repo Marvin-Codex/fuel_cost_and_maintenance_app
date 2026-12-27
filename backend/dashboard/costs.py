@@ -82,7 +82,7 @@ class VehicleCostsView(APIView):
     permission_classes = [WorkspacePermission]
 
     def permission_for_action(self):
-        return 'analytics.view'
+        return 'costs.view'
 
     def get(self, request):
         q = request.query_params
@@ -168,7 +168,7 @@ class FuelAnomaliesView(APIView):
     permission_classes = [WorkspacePermission]
 
     def permission_for_action(self):
-        return 'fuel.view'
+        return 'fuel.alerts'
 
     def get(self, request):
         q = request.query_params

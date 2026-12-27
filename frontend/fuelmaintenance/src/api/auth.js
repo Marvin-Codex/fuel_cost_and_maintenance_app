@@ -1,3 +1,4 @@
+import { announceFromResponse } from './planGate'
 // Auth API client — Django token endpoints through one module.
 // Set VITE_USE_MOCK_AUTH=true for a clearly marked offline demo that never
 // touches the network; otherwise all calls hit the Django backend.
@@ -15,7 +16,6 @@ const ACCESS_TOKEN_KEY = 'fuelmaintenance.accessToken'
 const REFRESH_TOKEN_KEY = 'fuelmaintenance.refreshToken'
 const USER_KEY = 'fuelmaintenance.user'
 const ACTIVE_WORKSPACE_KEY = 'fuelmaintenance.activeWorkspace'
-const ORGANIZATIONS_PATH = '/api/v1/auth/organizations/'
 
 // "Remember me" off → sessionStorage so the session ends with the tab.
 function storage(remember) {
@@ -105,7 +105,7 @@ export async function authenticatedFetch(path, options = {}) {
     } catch {
       // Workspace selection is optional when browser storage is unavailable.
     }
-    return fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+    return fetch(`${API_BASE_URL}${path}`, { ...options, headers }).then(announceFromResponse)
   }
 
   const session = readSession()
@@ -148,16 +148,6 @@ async function authenticatedGet(path, workspaceId = null) {
   }
   if (!response.ok) throw new Error('Unable to load account information.')
   return response.json()
-}
-
-/** Return organizations available to the signed-in user. */
-export function getOrganizations() {
-  return authenticatedGet(ORGANIZATIONS_PATH)
-}
-
-/** Return the current active subscription for an organization. */
-export function getSubscription(organizationId) {
-  return authenticatedGet(`${ORGANIZATIONS_PATH}${organizationId}/subscription/`)
 }
 
 async function publicGet(path, fallbackMessage) {

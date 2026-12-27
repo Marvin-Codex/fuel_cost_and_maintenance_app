@@ -12,7 +12,7 @@ from access.models import Membership as WsMembership
 from access.models import Plan as WsPlan
 from access.models import Workspace
 
-from .models import Membership, Organization, Plan, PlanFeature, User
+from .models import User
 
 
 class AuthAPITests(APITestCase):
@@ -69,13 +69,8 @@ class AuthAPITests(APITestCase):
 class RegistrationFlowTests(APITestCase):
     def setUp(self):
         self.password = 'test-Pass-123'
-        self.plan = Plan.objects.create(name='Fleet', slug='fleet')
-        PlanFeature.objects.create(plan=self.plan, code='vehicle.view')
-        creator = User.objects.create_user(
+        User.objects.create_user(
             username='owner', email='owner@example.com', password=self.password
-        )
-        self.organization = Organization.objects.create(
-            name='TransLogix', slug='translogix', created_by=creator
         )
 
     def _register(self, **payload):
@@ -93,23 +88,21 @@ class RegistrationFlowTests(APITestCase):
         membership = WsMembership.objects.get(user=user)
         self.assertEqual(membership.workspace.kind, 'personal')
 
-    def test_personal_pro_registration_assigns_multi_vehicle_package(self):
+    def test_choosing_a_paid_package_at_signup_does_not_grant_it(self):
         pro = WsPlan.objects.get(key='personal-pro')
         res = self._register(plan_id=str(pro.id))
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
         user = User.objects.get(username='newuser')
         workspace = WsMembership.objects.get(user=user).workspace
-        self.assertEqual(workspace.plan, pro)
-        self.assertEqual(workspace.plan.limits['vehicles'], 5)
+        self.assertEqual(workspace.plan.key, 'personal-free')  # upgrade happens through Billing
 
-    def test_create_org_creates_mirrored_workspace(self):
+    def test_create_org_creates_a_workspace_owned_by_the_registrant(self):
         res = self._register(
             account_type='organization', organization_name='Kampala Fleet',
-            plan_id=str(self.plan.id),
         )
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
-        organization = Organization.objects.get(name='Kampala Fleet')
-        workspace = Workspace.objects.get(pk=organization.pk)
+        workspace = Workspace.objects.get(name='Kampala Fleet')
+        self.assertEqual(workspace.kind, 'organization')
         ws_membership = WsMembership.objects.get(
             user__username='newuser', workspace=workspace
         )

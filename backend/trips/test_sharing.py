@@ -1,3 +1,4 @@
+from access.testing import upgrade
 from datetime import timedelta
 from decimal import Decimal
 
@@ -15,6 +16,7 @@ from .sharing import hash_token
 class TripShareTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username='sharer', password='test-pass-123')
+        upgrade(self.owner)
         self.stranger = User.objects.create_user(username='nosy', password='test-pass-123')
         self.vehicle = make_vehicle(self.owner, name='Hilux', license_plate='SH1', odometer_km=1000)
         self.start = timezone.now() - timedelta(hours=1)

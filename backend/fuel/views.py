@@ -110,7 +110,7 @@ class FuelRecordViewSet(VehicleScopedViewSet):
     def _trip_queryset(self, vehicle):
         try:
             _, accessible_vehicles = vehicles_visible_to_request(
-                self.request, 'trip.view'
+                self.request, 'trips.view'
             )
         except PermissionDenied:
             return None

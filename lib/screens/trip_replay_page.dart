@@ -14,6 +14,7 @@ import '../models/trip.dart';
 import '../services/api_service.dart';
 import '../services/local_gps_store.dart';
 import '../widgets/share_trip_sheet.dart';
+import '../widgets/upgrade_prompt.dart';
 import '../services/units.dart';
 
 /// Replays a recorded trip: stats, the full trail, and play / pause / reverse / seek.
@@ -24,6 +25,7 @@ class TripReplayPage extends StatefulWidget {
     required this.gpsStore,
     this.api,
     this.canShare = false,
+    this.shareLocked = false,
   });
 
   final Trip trip;
@@ -34,6 +36,9 @@ class TripReplayPage extends StatefulWidget {
 
   /// Whether this person may create public links (needs the trips.edit permission).
   final bool canShare;
+
+  /// The role may share but the package does not include it: show an upgrade prompt instead.
+  final bool shareLocked;
 
   @override
   State<TripReplayPage> createState() => _TripReplayPageState();
@@ -564,6 +569,15 @@ class _TripReplayPageState extends State<TripReplayPage> {
       appBar: AppBar(
         title: Text('${t.startLocation} → ${t.destination}'),
         actions: [
+          if (widget.shareLocked && widget.api != null)
+            IconButton(
+              tooltip: 'Share trip (paid package)',
+              icon: const Icon(Icons.share),
+              onPressed: () => showUpgradePrompt(context,
+                  title: 'Trip sharing is a paid feature',
+                  message:
+                      'Share a live, read-only link to a trip with anyone. Upgrade your package to use it.'),
+            ),
           if (widget.canShare && widget.api != null)
             IconButton(
               tooltip: 'Share trip',

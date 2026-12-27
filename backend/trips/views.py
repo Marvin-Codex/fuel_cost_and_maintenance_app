@@ -20,6 +20,8 @@ from .models import Trip, GpsPoint, TripShare
 from .serializers import TripSerializer, GpsPointSerializer
 from .fuel_efficiency import trip_fuel
 from .insights import driving_insights
+from access.drf import require_permission
+from access.services import check_limit
 from .sharing import MAX_ACTIVE_PER_TRIP, MAX_HOURS, create_share, find_active, public_payload, share_url
 from .track import track_stats
 
@@ -209,6 +211,7 @@ class TripViewSet(VehicleScopedViewSet):
         trip = self.get_object()
         if request.method == 'GET':
             return Response([self._share_json(s) for s in trip.shares.all()[:50]])
+        require_permission(request, 'trips.share')
         try:
             hours = int(request.data.get('expires_in_hours', 24))
         except (TypeError, ValueError):
@@ -219,6 +222,7 @@ class TripViewSet(VehicleScopedViewSet):
             raise ValidationError({'detail': 'This trip has no recorded trail to share.'})
         if sum(1 for s in trip.shares.all() if s.is_active) >= MAX_ACTIVE_PER_TRIP:
             raise ValidationError({'detail': 'Too many active links for this trip. Revoke one first.'})
+        check_limit(request.workspace, 'share_links')
         flag = lambda key, default: str(request.data.get(key, default)).lower() in ('1', 'true', 'yes')  # noqa: E731
         share, token = create_share(
             trip, request.user, hours, trim_ends=flag('trim_ends', True), show_places=flag('show_places', False))
@@ -246,6 +250,7 @@ class TripViewSet(VehicleScopedViewSet):
         trip = self.get_object()
         if trip.vehicle_id is None:
             return Response({'attached': [], 'attachable': [], 'estimate': None})
+        can_predict = request.access.can('predictions.use')
         try:
             distance = float(request.query_params.get('distance_km') or trip.distance_km or 0)
         except ValueError:
@@ -260,7 +265,8 @@ class TripViewSet(VehicleScopedViewSet):
         return Response({
             'attached': [row(r) for r in trip.fuel_records.order_by('purchased_at', 'created_at')],
             'attachable': [row(r) for r in candidates],
-            'estimate': fuel_model.estimate_live(trip, distance),
+            'estimate': fuel_model.estimate_live(trip, distance) if can_predict else None,
+            'estimate_locked': not can_predict,
         })
 
     @action(detail=True, methods=['get'], url_path='track')

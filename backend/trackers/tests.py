@@ -1,3 +1,4 @@
+from access.testing import upgrade
 from datetime import timedelta
 
 from django.core.management import call_command
@@ -27,9 +28,11 @@ def fix(minutes_ago=1, lat=0.3476, lng=32.5825, **extra):
 class TrackerTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username='fleet-owner', password='pw-123456')
+        upgrade(self.owner)
         self.vehicle = make_vehicle(self.owner, name='Hilux', license_plate='UAA001A')
         self.second = make_vehicle(self.owner, name='Canter', license_plate='UAA002B')
         self.stranger = User.objects.create_user(username='stranger', password='pw-123456')
+        upgrade(self.stranger)
         self.stranger_vehicle = make_vehicle(self.stranger, name='Other', license_plate='UBB003C')
         self.client.force_authenticate(self.owner)
 

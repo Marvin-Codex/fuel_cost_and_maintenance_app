@@ -27,6 +27,9 @@ import Analytics from './Analytics'
 import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
+import Billing from './Billing'
+import Payments from './Payments'
+import UpgradeDialog, { UpgradeNotice } from '../components/ui/UpgradePrompt'
 import Services from './Services'
 import System from './System'
 import Telemetry from './Telemetry'
@@ -153,6 +156,13 @@ function DashboardContent() {
       /* storage unavailable — ignore */
     }
   }, [activeTab])
+
+  // Any "See packages" button in the app asks the shell to open Billing.
+  useEffect(() => {
+    const open = () => setActiveTab('billing')
+    window.addEventListener('fm:goto-billing', open)
+    return () => window.removeEventListener('fm:goto-billing', open)
+  }, [])
 
   const organization = active ? { name: active.workspace?.name, role: active.role?.key } : null
   const [vehiclesLoading, setVehiclesLoading] = useState(true)
@@ -522,6 +532,11 @@ function DashboardContent() {
     ...(isModerator
       ? [{ id: 'map-moderation', label: 'MAP REVIEW', allowed: true, icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /><path d="m9 12 2 2 4-4" /></Icon> }]
       : []),
+    // Payment review: platform staff / superusers only (the API enforces it as well).
+    ...(isModerator
+      ? [{ id: 'payments', label: 'PAYMENTS', allowed: true, icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></Icon> }]
+      : []),
+    { id: 'billing', label: 'BILLING', allowed: access.tabs.billing, icon: <Icon><path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.8 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" /></Icon> },
     { id: 'system', label: 'SYSTEM', allowed: access.tabs.system, icon: <Icon><path d="M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M11 16v4" /></Icon> },
   ]
 
@@ -532,7 +547,7 @@ function DashboardContent() {
   // Tabs outside TAB_PERMISSIONS: the map is open to all; moderation needs the staff flag.
   // A remembered 'map-moderation' tab from a previous (staff) session falls back here.
   const visibleTab =
-    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator)
+    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'payments' && isModerator)
       ? activeTab
       : permittedTab
 
@@ -698,9 +713,10 @@ function DashboardContent() {
   // map and its moderation tools. Without this they would land on "Access restricted" with no
   // sidebar at all. Only the two community pages are offered; every workspace tab stays hidden.
   if (isModerator && accessState === 'ready' && !access.canAny(Object.values(TAB_PERMISSIONS).flat())) {
-    const modTab = activeTab === 'map-moderation' ? 'map-moderation' : 'map'
+    const modTab = activeTab === 'map-moderation' || activeTab === 'payments' ? activeTab : 'map'
     return (
       <main className={`dashboard-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <UpgradeDialog />
         <DashboardHeader
           subtitle="MODERATION"
           syncState={syncState}
@@ -711,7 +727,7 @@ function DashboardContent() {
           onSignOut={signOut}
         />
         <Sidebar
-          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'map-moderation')}
+          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'map-moderation' || item.id === 'payments')}
           activeTab={modTab}
           onTabChange={setActiveTab}
           collapsed={sidebarCollapsed}
@@ -723,7 +739,9 @@ function DashboardContent() {
         <section className="dashboard-content">
           {modTab === 'map-moderation'
             ? <MapModeration isModerator onBack={() => setActiveTab('map')} />
-            : <CommunityMap isModerator onBack={() => setActiveTab('map')} />}
+            : modTab === 'payments'
+              ? <Payments onBack={() => setActiveTab('map')} />
+              : <CommunityMap isModerator onBack={() => setActiveTab('map')} />}
         </section>
       </main>
     )
@@ -763,6 +781,7 @@ function DashboardContent() {
 
   return (
     <main className={`dashboard-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <UpgradeDialog />
       <DashboardHeader
         subtitle="DASHBOARD"
         syncState={syncState}
@@ -809,10 +828,11 @@ function DashboardContent() {
         </section>
         {vehicleSelectionError && <p className="vehicle-api-error" role="alert">{vehicleSelectionError}</p>}
 
+        {selectedVehicle?.plan_read_only && <UpgradeNotice title="This vehicle is read-only">Your package allows fewer vehicles than you have. Your data is safe; you can view it, but not add or change records until you upgrade or deactivate another vehicle.</UpgradeNotice>}
         {showAddVehicle && (
           <section className="panel" aria-labelledby="add-vehicle-title">
             <div className="panel-title"><h2 id="add-vehicle-title">Add vehicle</h2><b>NEW</b></div>
-            {access?.atLimit('vehicles') && <p className="dashboard-notice" role="alert">Your {active?.plan?.name ?? 'package'} allows {access.limit('vehicles')} vehicle(s) and they are all used. Upgrade the package to add more.</p>}
+            {access?.atLimit('vehicles') && <UpgradeNotice title={`Your ${active?.plan?.name ?? 'package'} allows ${access.limit('vehicles')} vehicle(s) and they are all in use`}>Upgrade for more vehicles, or deactivate one you no longer use.</UpgradeNotice>}
             <form className="super-admin-form" onSubmit={submitVehicle}>
               <input required placeholder="Name (e.g. My Premio)" value={vehicleForm.name} onChange={(event) => setVehicleForm({ ...vehicleForm, name: event.target.value })} />
               <input placeholder="Make (e.g. Toyota)" value={vehicleForm.make} onChange={(event) => setVehicleForm({ ...vehicleForm, make: event.target.value })} />
@@ -872,6 +892,10 @@ function DashboardContent() {
           <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'map-moderation' && isModerator ? (
           <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'payments' && isModerator ? (
+          <Payments onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'billing' ? (
+          <Billing onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'system' ? (
           <System key={selectedVehicle ? String(selectedVehicle.id) : 'system'} onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} vehicles={vehicles} access={access} onVehiclesChanged={loadVehicles} />
         ) : (
@@ -923,6 +947,7 @@ function DashboardContent() {
           </div>
         </section>
 
+        {!access?.can('predictions.use') && <UpgradeNotice title="Route and fuel predictions are part of a paid package" />}
         {access?.can('predictions.use') && (
           <section className="panel alert-panel predictive">
             <div className="panel-accent cyan-line" />

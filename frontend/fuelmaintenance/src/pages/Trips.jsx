@@ -7,6 +7,7 @@ import TripRefillDialog from '../components/ui/TripRefillDialog'
 import TripReplay from '../components/ui/TripReplay'
 import InsightsSummary from '../components/ui/InsightsSummary'
 import ShareTripPanel from '../components/ui/ShareTripPanel'
+import { UpgradeNotice } from '../components/ui/UpgradePrompt'
 import { drivingInsights } from '../utils/drivingInsights'
 import { MapView } from '../components/ui/MapView'
 import TripPlanner from '../components/ui/TripPlanner'
@@ -1311,7 +1312,9 @@ export default function Trips({ onBack, vehicle, access }) {
                       )}
                     </div>
                   )}
-                  {expanded && shareTrip === trip.id && <ShareTripPanel trip={trip} onClose={() => setShareTrip(null)} />}
+                  {expanded && shareTrip === trip.id && (access?.can('trips.share')
+                    ? <ShareTripPanel trip={trip} onClose={() => setShareTrip(null)} />
+                    : <UpgradeNotice title="Trip sharing links are part of a paid package">Share a live, read-only link to a trip with anyone.</UpgradeNotice>)}
                   {expanded && replayTrip === trip.id && <TripReplay trip={trip} onClose={() => setReplayTrip(null)} />}
                 </article>
               )

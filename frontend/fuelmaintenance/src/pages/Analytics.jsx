@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { downloadAnalyticsPdf, fetchAnalyticsReport } from '../api/resources'
 import { distanceUnit, getUnits, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, useUnits } from '../utils/units'
 import CostDashboard from './CostDashboard'
+import { UpgradeNotice } from '../components/ui/UpgradePrompt'
 import './Analytics.css'
 
 const ugx = (value) => (value === null || value === undefined ? '—' : `UGX ${Math.round(Number(value)).toLocaleString('en-UG')}`)
@@ -160,6 +161,7 @@ export default function Analytics({ onBack, vehicles = [], access }) {
           <p className="fuel-eyebrow">ANALYTICS</p>
           <h2 id="an-title">Expense &amp; usage summary</h2>
         </div>
+        {!canExport && data && view === 'summary' && <UpgradeNotice compact title="Report export is part of a paid package" />}
         {canExport && data && view === 'summary' && (
           <span className="an-exports">
             <button type="button" className="an-export" onClick={exportCsv}>EXPORT CSV</button>
@@ -212,7 +214,9 @@ export default function Analytics({ onBack, vehicles = [], access }) {
         </div>
       )}
 
-      {view === 'costs' && <CostDashboard from={from} to={to} picked={picked} />}
+      {view === 'costs' && (access?.can('costs.view')
+        ? <CostDashboard from={from} to={to} picked={picked} />
+        : <UpgradeNotice title="Vehicle cost dashboard">See what each vehicle really costs per km and which one is cheapest to run.</UpgradeNotice>)}
       {view === 'summary' && error && <p className="fuel-form-message error" role="alert">{error}</p>}
       {view === 'summary' && loading && !data && <p className="an-muted">Loading analytics…</p>}
 

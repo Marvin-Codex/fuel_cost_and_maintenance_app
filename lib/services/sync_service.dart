@@ -22,6 +22,10 @@ class SyncService {
   final AppDatabase db;
   TripFuelLinks? _links;
 
+  /// Vehicles made offline that the server refused because of the package. They stay on the
+  /// phone and in the queue, and upload by themselves after an upgrade or when a slot frees up.
+  int planBlockedVehicles = 0;
+
   Future<void> sync({
     required void Function(Map<String, dynamic>) onAccess,
     required LocalVehicleStore vehicleStore,
@@ -142,6 +146,7 @@ class SyncService {
     required LocalMaintenanceStore maintenanceStore,
   }) async {
     _links = TripFuelLinks(vehicleStore);
+    planBlockedVehicles = 0;
     // Get pending items from sync queue, ordered by creation time
     final pendingItems = await (db.select(db.syncQueue)
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
@@ -230,6 +235,11 @@ class SyncService {
       case 'create':
       case 'update':
         final response = await api.createVehicle(payload);
+        if (response == null &&
+            (api.lastDeniedCode == 'limit_exceeded' ||
+                api.lastDeniedCode == 'plan_required')) {
+          planBlockedVehicles++;
+        }
         return response != null;
       case 'delete':
         // Note: API may not have delete endpoint; skip or implement if available

@@ -14,6 +14,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from access.drf import WorkspacePermission
+from access.services import check_limit
 from vehicles.resource_scoping import vehicles_visible_to_request
 
 from .authentication import TelemetryDeviceTokenAuthentication
@@ -63,6 +64,7 @@ class TelemetryDeviceView(APIView):
         ).strip()
         if not name:
             raise ValidationError({'name': 'Enter a device name.'})
+        check_limit(request.workspace, 'devices')
         token = secrets.token_urlsafe(32)
         device = TelemetryDevice.objects.create(
             vehicle=vehicle,

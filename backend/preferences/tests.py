@@ -84,4 +84,4 @@ class PreferencesAPITests(APITestCase):
         )
         response = self.client.get(reverse('preferences:data-export'))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(response.data['code'], 'permission_denied')
+        self.assertEqual(response.data['code'], 'plan_required')

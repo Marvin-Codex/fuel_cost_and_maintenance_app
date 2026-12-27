@@ -1,6 +1,5 @@
 from django.db import models
 
-from access.drf import canonical_code
 
 from .scoping import vehicles_for
 
@@ -26,7 +25,7 @@ def check_vehicle_permission(request, permission):
         from access.services import AccessDenied
 
         raise AccessDenied('not_a_member', 'Workspace access was not resolved.')
-    if not access.can(canonical_code(permission)):
+    if not access.can(permission):
         from rest_framework.exceptions import PermissionDenied
 
         raise PermissionDenied('Your role or package cannot perform this action.')

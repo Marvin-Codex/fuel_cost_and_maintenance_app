@@ -6,12 +6,13 @@ from rest_framework.response import Response
 from preferences.models import UserPreference
 from django.db import transaction
 
-from access.drf import WorkspacePermission, canonical_code
+from access.drf import WorkspacePermission
 from access.models import Workspace
-from access.services import check_limit
+from access.services import LimitExceeded, check_limit, get_limit, get_usage
 
 from .models import Vehicle
 from .odometer import record_reading
+from .plan import ensure_writable
 from .scoping import vehicles_for
 from .serializers import VehicleSerializer
 
@@ -49,15 +50,31 @@ class VehicleViewSet(viewsets.ModelViewSet):
             return queryset
         return queryset.filter(is_active=True)
 
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        # Editing a read-only vehicle is blocked; removing it (frees a slot) is not.
+        if self.action in {'update', 'partial_update', 'odometer'} and request.method != 'GET':
+            ensure_writable(obj)
+
+    def perform_update(self, serializer):
+        was_active = serializer.instance.is_active
+        with transaction.atomic():
+            if not was_active:
+                # Flipping a deactivated vehicle back on through a normal edit takes a slot too.
+                Workspace.objects.select_for_update().get(pk=self.request.workspace.pk)
+            saved = serializer.save()
+            if not was_active and saved.is_active and saved.workspace_id is not None:
+                ws = self.request.workspace
+                limit, used = get_limit(ws, 'vehicles'), get_usage(ws, 'vehicles')
+                if limit is not None and used > limit:
+                    raise LimitExceeded('vehicles', limit, used - 1)  # rolls the save back
+
     def perform_create(self, serializer):
         ws = self.request.workspace
         with transaction.atomic():
             Workspace.objects.select_for_update().get(pk=ws.pk)  # serialise concurrent adds
             check_limit(ws, 'vehicles')
-            serializer.save(
-                owner=self.request.user, workspace=ws,
-                organization_id=getattr(ws, '_legacy_org_id', None),
-            )
+            serializer.save(owner=self.request.user, workspace=ws)
 
     @action(detail=True, methods=['get', 'post'], url_path='odometer')
     def odometer(self, request, pk=None):
@@ -107,6 +124,10 @@ class VehicleViewSet(viewsets.ModelViewSet):
     def reactivate(self, request, pk=None):
         vehicle = self.get_object()
         if not vehicle.is_active or vehicle.status == 'inactive':
+            with transaction.atomic():
+                Workspace.objects.select_for_update().get(pk=request.workspace.pk)
+                if vehicle.workspace_id is not None:
+                    check_limit(request.workspace, 'vehicles')
             vehicle.is_active = True
             if vehicle.status == 'inactive':
                 vehicle.status = 'active'
@@ -155,4 +176,4 @@ class VehicleViewSet(viewsets.ModelViewSet):
     def permission_for_action(self):
         """Lets WorkspacePermission derive the code when it probes the view."""
         action = getattr(self, 'action', '') or 'list'
-        return canonical_code(self.permission_map.get(action, 'vehicles.view'))
+        return self.permission_map.get(action, 'vehicles.view')

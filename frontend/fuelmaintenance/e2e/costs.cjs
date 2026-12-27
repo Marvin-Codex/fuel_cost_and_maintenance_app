@@ -14,7 +14,7 @@ async function main() {
   const costQ = []
   await page.route('**/api/v1/**', async (route) => {
     const u = new URL(route.request().url())
-    if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: ['analytics.view', 'fuel.view', 'vehicles.view'], vehicle_scope: 'all', limits: {}, version: '1' }] } })
+    if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: ['analytics.view', 'fuel.view', 'vehicles.view', 'costs.view', 'fuel.alerts'], vehicle_scope: 'all', limits: {}, version: '1' }] } })
     if (u.pathname.endsWith('/dashboard/costs/')) {
       costQ.push(Object.fromEntries(u.searchParams))
       return route.fulfill({ json: { filters: {}, min_compare_km: 50, vehicles: [MV({ id: 'v2', name: 'Vitz', rank: 1, cost_per_km: 500, total_cost: 50000, fuel_cost: 50000, maintenance_cost: 0, cost_per_trip: 25000 }), MV({}), MV({ id: 'v3', name: 'Spare', rank: null, comparable: false, cost_per_km: null, distance_km: 2 })], comparison: { cheapest_id: 'v2', cheapest_name: 'Vitz', cheapest_cost_per_km: 500, dearest_id: 'v1', dearest_name: 'Hilux', dearest_cost_per_km: 2000, saving_per_100km: 150000 } } })

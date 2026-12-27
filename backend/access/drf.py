@@ -6,36 +6,14 @@ from rest_framework.views import exception_handler as drf_exception_handler
 from .services import AccessDenied, access_snapshot, get_active_workspace, resolve_access
 
 WORKSPACE_HEADER = "X-Workspace"
-LEGACY_ORG_HEADER = "X-Organization-ID"
 
-# Old per-app permission strings -> canonical catalog codes. Lets the
-# pre-workspace backend (accounts.permissions ROLE_PERMISSIONS, vehicle.view…)
-# keep working while views migrate one by one.
-LEGACY_CODE_MAP = {
-    "vehicle.view": "vehicles.view",
-    "vehicle.create": "vehicles.add",
-    "vehicle.update": "vehicles.edit",
-    "vehicle.delete": "vehicles.delete",
-    "fuel.view": "fuel.view",
-    "fuel.create": "fuel.add",
-    "fuel.update": "fuel.edit",
-    "fuel.delete": "fuel.delete",
-    "trip.view": "trips.view",
-    "trip.create": "trips.add",
-    "trip.update": "trips.edit",
-    "trip.delete": "trips.delete",
-    "maintenance.view": "maintenance.view",
-    "maintenance.create": "maintenance.add",
-    "maintenance.update": "maintenance.edit",
-    "maintenance.delete": "maintenance.delete",
-    "member.manage": "members.manage",
-    "system.view": "analytics.view",
-    "system.update": "workspace.manage",
-}
-
-
-def canonical_code(code):
-    return LEGACY_CODE_MAP.get(code, code)
+def require_permission(request, code):
+    """Inline gate for a feature inside a view that is already mapped to a broader permission."""
+    access = getattr(request, "access", None)
+    if access is None or not access.can(code):
+        if access is None:
+            raise AccessDenied("permission_denied", f"Your role does not allow this ({code}).")
+        raise access.denial(code)
 
 
 class WorkspacePermission(BasePermission):
@@ -48,13 +26,7 @@ class WorkspacePermission(BasePermission):
     """
 
     def _requested_workspace_id(self, request):
-        requested = request.headers.get(WORKSPACE_HEADER)
-        if requested:
-            return requested
-        # Back-compat: the old frontend sends X-Organization-ID. Old
-        # organizations were migrated 1:1 to workspaces keeping the same
-        # UUID, so the value works as an X-Workspace id directly.
-        return request.headers.get(LEGACY_ORG_HEADER)
+        return request.headers.get(WORKSPACE_HEADER)
 
     def has_permission(self, request, view):
         if not (request.user and request.user.is_authenticated):
@@ -80,8 +52,8 @@ class WorkspacePermission(BasePermission):
             code = permission_map.get(action)
         if code is None:
             raise AccessDenied("permission_denied", f"No permission is mapped to '{action}'.")
-        if not access.can(canonical_code(code)):
-            raise AccessDenied("permission_denied", f"Your role does not allow this ({code}).")
+        if not access.can(code):
+            raise access.denial(code)
         return True
 
 

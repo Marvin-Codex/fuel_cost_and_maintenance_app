@@ -1,3 +1,4 @@
+from access.testing import upgrade
 import hashlib
 import secrets
 import uuid
@@ -19,6 +20,7 @@ class TelemetryAPITests(APITestCase):
         self.owner = User.objects.create_user(
             username='telemetry-owner', password='pw-123456'
         )
+        upgrade(self.owner)
         self.vehicle = make_vehicle(
             self.owner, name='Telemetry vehicle', license_plate='TELEM1'
         )

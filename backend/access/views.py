@@ -10,7 +10,7 @@ from rest_framework.filters import SearchFilter
 from django.core.management import call_command
 from io import StringIO
 
-from .drf import WorkspacePermission, canonical_code
+from .drf import WorkspacePermission
 from .models import Membership, Permission, Plan, Role, VehiclePreset, Workspace
 from .services import AccessDenied, add_member
 
@@ -26,6 +26,14 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         model = Workspace
         fields = ['id', 'name', 'kind', 'plan', 'plan_key', 'plan_name', 'role', 'is_active']
         read_only_fields = ['id', 'plan_key', 'plan_name', 'role']
+
+    def validate_plan(self, plan):
+        # A package is bought through Billing (or set by a platform admin); never self-assigned.
+        request = self.context.get('request')
+        current = self.instance.plan if self.instance is not None else None
+        if plan != current and not (request and request.user.is_superuser):
+            raise serializers.ValidationError('Change your package from the Billing page.')
+        return plan
 
     def get_role(self, workspace):
         cached = getattr(workspace, '_my_memberships', None)
@@ -63,7 +71,7 @@ class WorkspaceViewSet(viewsets.ModelViewSet):
 
     def permission_for_action(self, action=None):
         action = action or getattr(self, 'action', '')
-        return canonical_code(self.permission_map.get(action, 'workspace.manage'))
+        return self.permission_map.get(action, 'workspace.manage')
 
     def get_queryset(self):
         user = self.request.user
