@@ -9,7 +9,7 @@ from typing import Optional
 from django.db import models, transaction
 from django.db.models import Q
 
-from .models import Membership, Plan, Role, Workspace
+from .models import Membership, Plan, PlanChange, Role, Workspace
 from .permissions_catalog import ALL_CODES
 
 
@@ -28,12 +28,38 @@ class LimitExceeded(AccessDenied):
         self.extra = {"limit_key": key, "limit": limit, "used": used}
 
 
+class PlanRequired(AccessDenied):
+    """The role allows it but the workspace's package does not include it: clients show an upgrade prompt."""
+
+    def __init__(self, code, feature=""):
+        super().__init__("plan_required", f"{feature or code} is not included in your package. Upgrade to use it.")
+        required = (
+            Plan.objects.filter(is_active=True, is_public=True, entitlements__code=code)
+            .order_by("id").first()
+        )
+        self.extra = {
+            "permission": code, "feature": feature or code,
+            "required_plan": required.key if required else None,
+            "required_plan_name": required.name if required else None,
+        }
+
+
 @dataclass(frozen=True)
 class Access:
     workspace: Workspace
     membership: Optional[Membership]  # None only for a platform superuser who is not a member
     permissions: frozenset
     is_platform_admin: bool
+    # What the role would allow without the package ceiling; lets us tell "ask your admin" from "upgrade".
+    role_allowed: frozenset = frozenset()
+
+    def denial(self, code):
+        """The right error for a missing permission: upgrade prompt or plain denial."""
+        from .permissions_catalog import PERMISSIONS
+
+        if code in self.role_allowed:
+            return PlanRequired(code, PERMISSIONS.get(code, ("", code))[1])
+        return AccessDenied("permission_denied", f"Your role does not allow this ({code}).")
 
     def can(self, code):
         return self.is_platform_admin or code in self.permissions
@@ -74,7 +100,46 @@ def resolve_access(user, workspace):
         raise AccessDenied("not_a_member", "You are not a member of this workspace.")
     allowed = _codes(membership.role.permissions.all()) | _codes(membership.grants.all())
     effective = (allowed & plan_ceiling(workspace)) - _codes(membership.denies.all())
-    return Access(workspace, membership, frozenset(effective), False)
+    return Access(workspace, membership, frozenset(effective), False, frozenset(allowed - _codes(membership.denies.all())))
+
+
+# ---- plan lifecycle (expiry / downgrade) ----------------------------------------------------
+
+def default_plan():
+    return Plan.objects.filter(is_default=True).first()
+
+
+def record_plan_change(workspace, kind, from_plan, to_plan, user=None, note="", expires_at=None):
+    return PlanChange.objects.create(
+        workspace=workspace, kind=kind, from_plan=from_plan, to_plan=to_plan,
+        created_by=user, note=note[:300], expires_at=expires_at,
+    )
+
+
+def apply_expiry(workspace, now=None):
+    """Lazy expiry: a paid period that ended moves the workspace to its scheduled plan (or the
+    default free plan). Safe to call on every request; returns the up-to-date workspace."""
+    from django.utils import timezone
+
+    now = now or timezone.now()
+    if workspace.plan_expires_at is None or workspace.plan_expires_at > now:
+        return workspace
+    with transaction.atomic():
+        locked = Workspace.objects.select_for_update().select_related("plan").get(pk=workspace.pk)
+        if locked.plan_expires_at is None or locked.plan_expires_at > now:
+            return locked
+        old, ended = locked.plan, locked.plan_expires_at
+        scheduled = locked.scheduled_plan
+        target = scheduled or default_plan() or old
+        locked.plan, locked.plan_expires_at, locked.scheduled_plan = target, None, None
+        locked.save(update_fields=["plan", "plan_expires_at", "scheduled_plan"])
+        if target.pk != old.pk:
+            record_plan_change(
+                locked, PlanChange.Kind.DOWNGRADE if scheduled else PlanChange.Kind.EXPIRED, old, target,
+                note="Your paid period ended." if not scheduled else "Scheduled downgrade applied.",
+                expires_at=ended,
+            )
+        return locked
 
 
 def get_active_workspace(user, requested=None):
@@ -92,11 +157,11 @@ def get_active_workspace(user, requested=None):
             ws = Workspace.objects.filter(pk=wid, is_active=True).select_related("plan").first()
         if ws is None:
             raise AccessDenied("not_a_member", "You are not a member of this workspace.")
-        return ws
+        return apply_expiry(ws)
     ws = mine.order_by(models.Case(models.When(kind="personal", then=0), default=1), "created_at").first()
     if ws is None:
         raise AccessDenied("no_workspace", "This account has no workspace yet.")
-    return ws
+    return apply_expiry(ws)
 
 
 # ---- limits ---------------------------------------------------------------------------------
@@ -120,6 +185,11 @@ def get_limit(workspace, key):
 
 def get_usage(workspace, key):
     return USAGE.get(key, lambda ws: 0)(workspace)
+
+
+def get_limit_map(workspace):
+    keys = sorted(set(workspace.plan.limits) | set(workspace.limit_overrides))
+    return {k: {"limit": get_limit(workspace, k), "used": get_usage(workspace, k)} for k in keys}
 
 
 def check_limit(workspace, key, adding=1):
@@ -168,6 +238,8 @@ def add_member(workspace, user, role_key, **extra):
     if existing and existing.is_active:
         raise ValueError("Already a member.")
     check_limit(workspace, "members")
+    if extra.get("vehicle_scope", role.default_vehicle_scope) == "assigned":
+        check_limit(workspace, "drivers")
     if existing:
         existing.role, existing.is_active = role, True
         existing.save()
@@ -185,9 +257,12 @@ def access_snapshot(user):
         user=user, is_active=True, workspace__is_active=True
     ).select_related("workspace__plan", "role")
     for m in memberships:
-        ws = m.workspace
+        ws = apply_expiry(m.workspace)
         acc = resolve_access(user, ws)
         keys = sorted(set(ws.plan.limits) | set(ws.limit_overrides))
+        from vehicles.plan import read_only_vehicle_ids
+
+        read_only = sorted(read_only_vehicle_ids(ws))
         limits = {k: {"limit": get_limit(ws, k), "used": get_usage(ws, k)} for k in keys}
         stable = {
             "plan": ws.plan.key,
@@ -195,6 +270,8 @@ def access_snapshot(user):
             "permissions": sorted(acc.permissions),
             "vehicle_scope": acc.vehicle_scope,
             "limits": {k: v["limit"] for k, v in limits.items()},
+            "read_only_vehicles": read_only,
+            "plan_expires_at": ws.plan_expires_at.isoformat() if ws.plan_expires_at else None,
         }
         version = hashlib.sha1(json.dumps(stable, sort_keys=True).encode()).hexdigest()[:12]
         out.append({
@@ -204,6 +281,9 @@ def access_snapshot(user):
             "permissions": stable["permissions"],
             "vehicle_scope": stable["vehicle_scope"],
             "limits": limits,
+            "read_only_vehicles": read_only,
+            "plan_expires_at": stable["plan_expires_at"],
+            "scheduled_plan": ws.scheduled_plan.key if ws.scheduled_plan_id else None,
             "version": version,
         })
     return out

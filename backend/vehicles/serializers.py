@@ -4,6 +4,7 @@ from preferences.models import UserPreference
 
 from .models import Vehicle
 from .odometer import record_reading
+from .plan import read_only_vehicle_ids
 from .scoping import vehicles_for
 
 
@@ -30,6 +31,19 @@ class VehicleSerializer(serializers.ModelSerializer):
             self.active_vehicle_id = UserPreference.objects.filter(
                 user=request.user
             ).values_list('active_vehicle_id', flat=True).first()
+    plan_read_only = serializers.SerializerMethodField()
+
+    def get_plan_read_only(self, vehicle):
+        """True when the package allows fewer vehicles than are active: this one is view-only."""
+        request = self.context.get('request')
+        workspace = getattr(request, 'workspace', None)
+        if workspace is None or not vehicle.is_active:
+            return False
+        cache = self.context.setdefault('_read_only_ids', {})
+        if workspace.pk not in cache:
+            cache[workspace.pk] = read_only_vehicle_ids(workspace)
+        return str(vehicle.pk) in cache[workspace.pk]
+
     class Meta:
         model = Vehicle
         fields = [
@@ -41,7 +55,7 @@ class VehicleSerializer(serializers.ModelSerializer):
             'city_fuel_consumption_l_100km', 'highway_fuel_consumption_l_100km',
             'battery_capacity_kwh', 'electric_range_km',
             'odometer_km', 'odometer_confirmed_km', 'odometer_updated_at', 'odometer_is_estimated',
-            'status', 'is_active', 'is_selected', 'created_at',
+            'status', 'is_active', 'is_selected', 'plan_read_only', 'created_at',
             'updated_at',
         ]
         # owner/workspace are always set server-side from the authenticated

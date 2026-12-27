@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     'places',
     'trackers',
     'notifications',
+    'billing',
 ]
 
 MIDDLEWARE = [
@@ -253,3 +254,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Shared secret for the tracker TCP gateway (Authorization: Gateway <key>). Empty disables it.
 TRACKER_GATEWAY_KEY = os.environ.get('TRACKER_GATEWAY_KEY', '')
+
+# Manual mobile-money billing: customers pay this number, then submit the reference + screenshots.
+BILLING_PAY_NUMBER = os.environ.get('BILLING_PAY_NUMBER', '')
+BILLING_PAY_NAME = os.environ.get('BILLING_PAY_NAME', '')
+BILLING_CURRENCY = os.environ.get('BILLING_CURRENCY', 'UGX')

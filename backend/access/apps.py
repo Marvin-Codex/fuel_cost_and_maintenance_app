@@ -21,10 +21,27 @@ class AccessConfig(AppConfig):
             dispatch_uid='access.bootstrap_user',
         )
 
-        # Vehicle head-count for the "vehicles" limit key.
+        # Active vehicle head-count (deactivated/deleted vehicles free their slot) for the "vehicles" limit key.
         def _vehicle_count(workspace):
             from vehicles.models import Vehicle
 
-            return Vehicle.objects.filter(workspace=workspace).count()
+            return Vehicle.objects.filter(workspace=workspace, is_active=True).count()
 
         register_usage("vehicles", _vehicle_count)
+
+        def _drivers(workspace):
+            from .models import Membership
+
+            rows = Membership.objects.filter(workspace=workspace, is_active=True).select_related("role")
+            return sum(1 for m in rows if m.effective_vehicle_scope == "assigned")
+
+        def _share_links(workspace):
+            from django.utils import timezone
+            from trips.models import TripShare
+
+            return TripShare.objects.filter(
+                trip__vehicle__workspace=workspace, revoked_at__isnull=True, expires_at__gt=timezone.now(),
+            ).count()
+
+        register_usage("drivers", _drivers)
+        register_usage("share_links", _share_links)

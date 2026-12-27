@@ -14,6 +14,7 @@ import '../models/trip.dart';
 import '../models/vehicle.dart';
 import '../services/api_service.dart';
 import '../services/units.dart';
+import '../widgets/upgrade_prompt.dart';
 import '../widgets/cost_dashboard.dart';
 
 /// Expense & usage summary with filters (dates, vehicles, fuel type), grouping and sorting.
@@ -28,6 +29,8 @@ class AnalyticsPage extends StatefulWidget {
     required this.currency,
     this.api,
     this.canExport = false,
+    this.canCosts = true,
+    this.canFuelAlerts = true,
   });
 
   final List<FuelRecord> fuel;
@@ -38,6 +41,10 @@ class AnalyticsPage extends StatefulWidget {
   /// Signed-in API (null offline/local): adds the driving-behaviour figures from the server.
   final ApiService? api;
   final bool canExport;
+
+  /// Package gates (`costs.view`, `fuel.alerts`); locked features show an upgrade banner.
+  final bool canCosts;
+  final bool canFuelAlerts;
 
   @override
   State<AnalyticsPage> createState() => _AnalyticsPageState();
@@ -217,6 +224,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               Text('Expense and usage summary', style: theme.textTheme.bodySmall),
             ]),
           ),
+          if (!widget.canExport && _view == 0)
+            IconButton(
+              tooltip: 'Export (paid package)',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: () => showUpgradePrompt(context,
+                  title: 'Report export is a paid feature',
+                  message: 'Export your analytics as PDF or CSV with a paid package.'),
+            ),
           if (widget.canExport && _view == 0)
             _exporting
                 ? const SizedBox(
@@ -422,6 +437,11 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             (b) => b.maintenanceCost),
         ] else ...[
         const SizedBox(height: 8),
+        if (!widget.canFuelAlerts)
+          const UpgradeBanner(
+              title: 'Fuel anomaly alerts are part of a paid package',
+              message: 'Get warned about leaks, theft or missed logs.')
+        else
         FuelAlertsCard(
           anomalies: detectAllFuelAnomalies(
             widget.vehicles.where((v) => _filter.vehicleIds.isEmpty || _filter.vehicleIds.contains(v.id)),
@@ -431,6 +451,11 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           ),
           currency: widget.currency,
         ),
+        if (!widget.canCosts)
+          const UpgradeBanner(
+              title: 'Vehicle cost dashboard',
+              message: 'See what each vehicle really costs per km and which is cheapest to run.')
+        else
         CostDashboard(
           report: buildCostReport(
             fuel: widget.fuel,

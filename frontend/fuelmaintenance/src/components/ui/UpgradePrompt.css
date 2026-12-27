@@ -1,0 +1,17 @@
+.upgrade-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 14px 16px; border: 1px dashed var(--fm-border, #3a4660); border-radius: 12px;
+  background: color-mix(in srgb, var(--fm-accent, #3ec1d3) 8%, transparent);
+}
+.upgrade-notice.compact { padding: 8px 12px; font-size: 0.85rem; }
+.upgrade-notice p { margin: 4px 0 0; opacity: 0.8; }
+.upgrade-btn {
+  border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 700; cursor: pointer;
+  background: var(--fm-accent, #3ec1d3); color: #04141a;
+}
+.upgrade-ghost { border: 1px solid var(--fm-border, #3a4660); border-radius: 10px; padding: 9px 16px; background: transparent; color: inherit; cursor: pointer; }
+.upgrade-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); padding: 16px; }
+.upgrade-dialog { width: min(440px, 100%); background: var(--fm-surface, #141b2b); color: inherit; border: 1px solid var(--fm-border, #3a4660); border-radius: 16px; padding: 22px; }
+.upgrade-dialog h3 { margin: 0 0 8px; }
+.upgrade-dialog p { margin: 0 0 18px; opacity: 0.85; line-height: 1.5; }
+.upgrade-actions { display: flex; justify-content: flex-end; gap: 10px; }

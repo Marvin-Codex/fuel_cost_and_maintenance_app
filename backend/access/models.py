@@ -72,6 +72,11 @@ class Workspace(models.Model):
     entitlement_revokes = models.ManyToManyField(Permission, blank=True, related_name="+")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Billing: a paid plan runs until this moment, then the workspace falls back to the default
+    # (free) plan. NULL = no expiry (free plan, or a plan an admin granted without a period).
+    plan_expires_at = models.DateTimeField(null=True, blank=True)
+    # A downgrade the owner asked for; applied when the paid period ends.
+    scheduled_plan = models.ForeignKey(Plan, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     def __str__(self):
         return f"{self.name} ({self.plan.name})"
@@ -261,3 +266,29 @@ class Membership(models.Model):
 
     def __str__(self):
         return f"{self.user} @ {self.workspace.name} as {self.role.name}"
+
+
+class PlanChange(models.Model):
+    """History of a workspace's package: what the Billing screen shows as plans/upgrades/downgrades."""
+
+    class Kind(models.TextChoices):
+        UPGRADE = "upgrade", "Upgrade"
+        RENEWAL = "renewal", "Renewal"
+        CHANGE = "change", "Plan change"
+        DOWNGRADE_SCHEDULED = "downgrade_scheduled", "Downgrade scheduled"
+        DOWNGRADE_CANCELLED = "downgrade_cancelled", "Downgrade cancelled"
+        DOWNGRADE = "downgrade", "Downgrade"
+        EXPIRED = "expired", "Expired"
+        MANUAL = "manual", "Set by an administrator"
+
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="plan_changes")
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    from_plan = models.ForeignKey(Plan, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    to_plan = models.ForeignKey(Plan, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    expires_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

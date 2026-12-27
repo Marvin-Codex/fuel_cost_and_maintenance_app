@@ -30,6 +30,7 @@ urlpatterns = [
     path('api/v1/', include('places.urls')),
     path('api/v1/', include('trackers.urls')),
     path('api/v1/notifications/', include('notifications.urls')),
+    path('api/v1/billing/', include('billing.urls')),
     # OpenAPI schema (public � both clients codegen/reference from it).
     path(
         'api/schema/',

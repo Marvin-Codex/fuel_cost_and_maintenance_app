@@ -36,6 +36,8 @@ import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
 import 'widgets/cost_dashboard.dart';
 import 'widgets/pull_to_refresh.dart';
+import 'widgets/upgrade_prompt.dart';
+import 'screens/billing_page.dart';
 
 const supportedCurrencies = ['UGX', 'USD', 'EUR', 'GBP', 'KES', 'TZS'];
 
@@ -178,11 +180,13 @@ class _DashboardPageState extends State<DashboardPage> {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   bool _isOnline = true;
   int _pendingSyncCount = 0;
+  bool _planBlockShown = false;
   Timer? _pendingSyncTimer;
 
   @override
   void initState() {
     super.initState();
+    UpgradeHub.openBilling = _openBilling;
     _restoreCachedSession();
     unawaited(_restoreCachedPreferences());
     _loadStores();
@@ -357,6 +361,15 @@ class _DashboardPageState extends State<DashboardPage> {
         gpsStore: _gpsStore,
         maintenanceStore: _maintenanceStore,
       );
+      if (_sync.planBlockedVehicles > 0 && !_planBlockShown && mounted) {
+        _planBlockShown = true;
+        unawaited(showUpgradePrompt(
+          context,
+          title: 'Some vehicles were not uploaded',
+          message:
+              '${_sync.planBlockedVehicles} vehicle(s) created offline are above your package limit. They stay on this phone and upload after you upgrade or free a slot.',
+        ));
+      }
       unawaited(_restoreRemotePreferences());
       final selectedIsActive = _vehicleStore.vehicles.any(
           (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive);
@@ -1204,7 +1217,44 @@ class _DashboardPageState extends State<DashboardPage> {
         _ => key,
       };
 
+  /// Opens Billing, or asks the person to sign in first (billing belongs to an account).
+  void _openBilling() {
+    if (!mounted) return;
+    if (!_hasSession) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Sign in to see packages and upgrade.')));
+      unawaited(_showAccountDialog());
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => BillingPage(api: _api)),
+    );
+  }
+
+  int get _activeVehicleCount =>
+      _vehicleStore.vehicles.where((v) => v.isActive).length;
+
+  /// True (after showing the upgrade prompt) when the package allows no more vehicles.
+  bool _vehicleLimitBlocks() {
+    if (!_access.limitReached('vehicles', _activeVehicleCount)) return false;
+    showUpgradePrompt(
+      context,
+      title: 'Vehicle limit reached',
+      message:
+          'Your ${_access.planName ?? 'current'} package allows ${_access.limitOf('vehicles')} vehicle(s) and they are all in use. Upgrade for more, or deactivate one you no longer use.',
+    );
+    return true;
+  }
+
+  void _showReadOnlyPrompt() => showUpgradePrompt(
+        context,
+        title: 'This vehicle is read-only',
+        message:
+            'Your package allows fewer vehicles than you have. Your data is safe, but you cannot add or change records for this vehicle until you upgrade or deactivate another one.',
+      );
+
   void _showAddVehicleDialog() {
+    if (_vehicleLimitBlocks()) return;
     Timer? searchDebounce;
     var selectedType = 'all';
     var searchQuery = '';
@@ -1526,6 +1576,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ? _access.can(Permission.edit) || _access.can(Permission.delete)
         : _access.can(Permission.delete);
     if (!canChangeLifecycle) return;
+    if (isActive && _vehicleLimitBlocks()) return;
     final isRemoteVehicle = RegExp(
       r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
     ).hasMatch(vehicle.id);
@@ -1704,9 +1755,20 @@ class _DashboardPageState extends State<DashboardPage> {
   /// linked: changing litres or price recalculates the total (previewed live); typing a total
   /// works the price back out. The odometer reading is optional.
   void _showFuelDialog({FuelRecord? editing}) {
-    final vehicles =
+    if (editing != null && _access.isVehicleReadOnly(editing.vehicleId)) {
+      _showReadOnlyPrompt();
+      return;
+    }
+    final activeVehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
+    final vehicles = activeVehicles
+        .where((vehicle) => !_access.isVehicleReadOnly(vehicle.id))
+        .toList();
     if (vehicles.isEmpty) {
+      if (activeVehicles.isNotEmpty) {
+        _showReadOnlyPrompt();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Add a vehicle first.')),
       );
@@ -2108,6 +2170,8 @@ class _DashboardPageState extends State<DashboardPage> {
               currency: _currency,
               api: _hasSession ? _api : null,
               canExport: _access.can(Permission.analyticsExport),
+              canCosts: _access.can(Permission.costsView),
+              canFuelAlerts: _access.can(Permission.fuelAlerts),
             )
           : const SizedBox.shrink(),
     ];
@@ -2154,6 +2218,11 @@ class _DashboardPageState extends State<DashboardPage> {
                               : SyncState.offline,
               pendingCount: _pendingSyncCount,
             ),
+          ),
+          IconButton(
+            tooltip: 'Billing and packages',
+            onPressed: _openBilling,
+            icon: const Icon(Icons.workspace_premium_outlined),
           ),
           IconButton(
             tooltip: _hasSession ? 'Sign out' : 'Sign in',

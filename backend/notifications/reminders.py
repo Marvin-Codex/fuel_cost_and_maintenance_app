@@ -1,3 +1,4 @@
+from fuel.alerts import _owner_can
 from maintenance.models import MaintenanceReminder
 from maintenance.serializers import MaintenanceReminderSerializer
 from preferences.models import UserPreference
@@ -24,6 +25,8 @@ def send_due_reminder_pushes():
                 reminder.save(update_fields=['notified_status'])
             continue
         if reminder.notified_status == status:
+            continue
+        if not _owner_can(reminder.owner, reminder.vehicle, 'reminders.push'):
             continue
         prefs = UserPreference.objects.filter(user=reminder.owner).first()
         if prefs is not None and not prefs.notifications_enabled:

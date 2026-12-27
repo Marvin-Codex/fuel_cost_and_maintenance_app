@@ -19,6 +19,7 @@ const ROUTES = {
   'sa-map-moderation': '/super-admin/map-review',
   'sa-vehicle-presets': '/super-admin/vehicle-presets',
   'sa-ml': '/super-admin/ml',
+  'sa-payments': '/super-admin/payments',
 }
 
 export const platformRoute = (id) => ROUTES[id] ?? '/dashboard'
@@ -41,5 +42,6 @@ export const platformNavItems = [
   { id: 'sa-map', label: 'MAP', icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
   { id: 'sa-map-moderation', label: 'MAP REVIEW', icon: <Icon><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" /><path d="m9 12 2 2 4-4" /></Icon> },
   { id: 'sa-vehicle-presets', label: 'VEHICLE PRESETS', icon: <Icon><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon> },
+  { id: 'sa-payments', label: 'PAYMENTS', icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></Icon> },
   { id: 'sa-ml', label: 'ML DATA', icon: <Icon><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></Icon> },
 ]

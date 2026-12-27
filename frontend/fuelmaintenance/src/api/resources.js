@@ -7,6 +7,9 @@
 
 import { getActiveWorkspaceId } from './access'
 import * as auth from './auth'
+import { announceFromResponse, announcePlanGate, goToBilling } from './planGate'
+
+export { announcePlanGate, goToBilling }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : 'http://localhost:8000')
 
@@ -18,6 +21,17 @@ function headers(workspaceId, json = false) {
   if (workspace) out['X-Workspace'] = String(workspace)
   if (json) out['Content-Type'] = 'application/json'
   return out
+}
+
+/** An API failure that keeps the server's machine-readable verdict (`code`, `permission`, …). */
+export class ApiError extends Error {
+  constructor(message, { status, code, data } = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.data = data
+  }
 }
 
 function firstErrorMessage(data, fallback) {
@@ -59,11 +73,12 @@ async function request(path, { method = 'GET', body, workspaceId, errorMessage }
   }
   if (response.status === 403) {
     const data = await response.json().catch(() => ({}))
-    throw new Error(firstErrorMessage(data, 'You do not have permission for this action.'))
+    announcePlanGate(data)
+    throw new ApiError(firstErrorMessage(data, 'You do not have permission for this action.'), { status: 403, code: data?.code, data })
   }
   if (response.status === 404) throw new Error('That record no longer exists.')
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(firstErrorMessage(data, errorMessage || 'The request failed.'))
+  if (!response.ok) throw new ApiError(firstErrorMessage(data, errorMessage || 'The request failed.'), { status: response.status, code: data?.code, data })
   return data
 }
 
@@ -254,7 +269,7 @@ export async function downloadDataExport() {
     const workspace = getActiveWorkspaceId()
     if (workspace) headers['X-Workspace'] = String(workspace)
     try {
-      return await fetch(`${API_BASE_URL}/api/v1/system/export/`, { headers })
+      return announceFromResponse(await fetch(`${API_BASE_URL}/api/v1/system/export/`, { headers }))
     } catch {
       throw new Error('Cannot reach the server. Export is unavailable right now.')
     }
@@ -294,7 +309,7 @@ export async function downloadAnalyticsPdf(params = {}) {
     const workspace = getActiveWorkspaceId()
     if (workspace) headers['X-Workspace'] = String(workspace)
     try {
-      return await fetch(`${API_BASE_URL}/api/v1/dashboard/analytics/pdf/${query(params)}`, { headers })
+      return announceFromResponse(await fetch(`${API_BASE_URL}/api/v1/dashboard/analytics/pdf/${query(params)}`, { headers }))
     } catch {
       throw new Error('Cannot reach the server. The PDF export is unavailable right now.')
     }

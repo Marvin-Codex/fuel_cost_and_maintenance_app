@@ -38,7 +38,7 @@ const SHARED = { trip: { start_location: '', destination: '', started_at: TRIP.s
     let created = null
     await page.route('**/api/v1/**', async (route) => {
       const u = new URL(route.request().url()); const m = route.request().method()
-      if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: ['analytics.view', 'vehicles.view', 'trips.view', 'trips.create', 'trips.edit'], vehicle_scope: 'all', limits: {}, version: '1' }] } })
+      if (u.pathname.endsWith('/auth/me/access/')) return route.fulfill({ json: { active_workspace: 'w1', user_id: 'u1', is_superuser: false, is_staff: false, workspaces: [{ workspace: { id: 'w1', name: 'Mine', kind: 'personal' }, plan: { name: 'Free' }, role: { key: 'owner', name: 'Owner' }, permissions: ['analytics.view', 'vehicles.view', 'trips.view', 'trips.create', 'trips.edit', 'trips.share'], vehicle_scope: 'all', limits: {}, version: '1' }] } })
       if (/\/trips\/t1\/shares\/[0-9a-f-]{36}\/$/.test(u.pathname) && m === 'DELETE') { shares.length = 0; return route.fulfill({ status: 204 }) }
       if (u.pathname.endsWith('/trips/t1/shares/')) {
         if (m === 'POST') {

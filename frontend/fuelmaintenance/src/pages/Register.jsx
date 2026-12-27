@@ -87,6 +87,11 @@ export default function Register() {
     setSubmitting(true)
     try {
       await auth.register(form.username.trim(), form.email.trim(), form.password, options)
+      // Paid packages are bought in Billing after sign-in; remember the choice so it opens there.
+      const chosen = plans.find((plan) => plan.id === planId)
+      if (chosen && chosen.key !== 'personal-free' && !chosen.key?.endsWith('-free')) {
+        try { localStorage.setItem('fuelmaintenance.wantedPlan', chosen.key) } catch { /* ignore */ }
+      }
       navigate('/login', { replace: true, state: { registered: true } })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')

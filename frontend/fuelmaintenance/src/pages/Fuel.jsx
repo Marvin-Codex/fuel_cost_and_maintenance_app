@@ -11,6 +11,7 @@ import {
   listTrips,
 } from '../api/resources'
 import FuelAlerts from './FuelAlerts'
+import { UpgradeNotice } from '../components/ui/UpgradePrompt'
 import './Fuel.css'
 
 const PERIODS = {
@@ -371,7 +372,9 @@ export default function Fuel({ onBack, vehicle, access }) {
 
       {error && <p className="fuel-notice" role="alert">{error} <button type="button" onClick={() => setReloadKey((key) => key + 1)}>Retry</button></p>}
       {savedMessage && <p className="fuel-notice success" role="status">{savedMessage}</p>}
-      <FuelAlerts key={`${vehicleId}-${reloadKey}-${savedMessage}`} vehicleId={vehicleId} />
+      {access?.can('fuel.alerts')
+        ? <FuelAlerts key={`${vehicleId}-${reloadKey}-${savedMessage}`} vehicleId={vehicleId} />
+        : <UpgradeNotice compact title="Fuel anomaly alerts (leak, theft, missed logs) are part of a paid package" />}
 
       {isFormOpen && (
         <section className="fuel-panel fuel-add-panel" aria-labelledby="fuel-add-title">

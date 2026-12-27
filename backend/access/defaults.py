@@ -13,26 +13,30 @@ def _crud(*resources):
 
 _FOUR = ("vehicles", "fuel", "trips", "maintenance")
 CORE = _crud(*_FOUR) + [
-    "analytics.view", "telemetry.manage", "servicecentres.view",
-    "workspace.manage", "billing.manage",
+    "analytics.view", "servicecentres.view", "workspace.manage", "billing.manage",
 ]
-PRO = CORE + ["predictions.use", "analytics.export"]
+PRO = CORE + [
+    "predictions.use", "analytics.export", "costs.view", "fuel.alerts",
+    "trips.share", "reminders.push", "telemetry.manage",
+]
 GROUP = PRO + ["members.view", "members.invite", "members.manage"]
 ALL = sorted(ALL_CODES)
 
 PLANS = [
     dict(key="personal-free", name="Personal", kind="personal", is_default=True,
-         limits={"vehicles": 1, "members": 1}, entitlements=CORE,
+         limits={"vehicles": 1, "members": 1, "share_links": 0, "drivers": 0}, entitlements=CORE,
          description="Free. One person, one vehicle."),
     dict(key="personal-pro", name="Personal Pro", kind="personal",
-         limits={"vehicles": 5, "members": 1}, entitlements=PRO,
-         price_config={"base": 0, "per_vehicle": 0, "included_vehicles": 1},
-         description="One person, more vehicles. Price grows with vehicle count (billing later)."),
+         limits={"vehicles": 5, "members": 1, "share_links": 10, "drivers": 0}, entitlements=PRO,
+         price_config={"monthly": 10000, "currency": "UGX"},
+         description="One person, more vehicles, cost dashboard, alerts, push, sharing and export."),
     dict(key="group", name="Group", kind="group",
-         limits={"vehicles": 5, "members": 3}, entitlements=GROUP,
+         limits={"vehicles": 5, "members": 3, "share_links": 25, "drivers": 3}, entitlements=GROUP,
+         price_config={"monthly": 25000, "currency": "UGX"},
          description="A family or small group sharing the same vehicles and statistics."),
     dict(key="enterprise", name="Enterprise", kind="organization",
-         limits={"vehicles": None, "members": None}, entitlements=ALL,
+         limits={"vehicles": None, "members": None, "share_links": None, "drivers": None}, entitlements=ALL,
+         price_config={"monthly": 0, "currency": "UGX", "contact_sales": True},
          description="Registered organization with roles. Limits are set per customer."),
 ]
 
@@ -42,10 +46,12 @@ ROLES = [
     dict(key="admin", name="Administrator", permissions=[c for c in ALL if c != "billing.manage"]),
     dict(key="manager", name="Manager",
          permissions=_crud(*_FOUR) + ["analytics.view", "analytics.export", "predictions.use",
+                                      "costs.view", "fuel.alerts", "trips.share", "reminders.push",
                                       "servicecentres.view", "members.view"]),
     dict(key="member", name="Member",
          permissions=[f"{r}.{a}" for r in _FOUR for a in ("view", "add", "edit")]
-         + ["analytics.view", "predictions.use", "servicecentres.view", "members.view"]),
+         + ["analytics.view", "predictions.use", "costs.view", "fuel.alerts", "trips.share",
+            "reminders.push", "servicecentres.view", "members.view"]),
     dict(key="staff", name="Staff / Driver", default_vehicle_scope="assigned",
          permissions=["vehicles.view", "fuel.view", "fuel.add", "trips.view", "trips.add",
                       "maintenance.view", "maintenance.add", "servicecentres.view"]),

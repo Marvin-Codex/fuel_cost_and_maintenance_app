@@ -63,6 +63,9 @@ class TelemetryDeviceView(APIView):
         ).strip()
         if not name:
             raise ValidationError({'name': 'Enter a device name.'})
+        from trackers.views import one_device_per_kind
+
+        one_device_per_kind(vehicle, 'obd')
         token = secrets.token_urlsafe(32)
         device = TelemetryDevice.objects.create(
             vehicle=vehicle,

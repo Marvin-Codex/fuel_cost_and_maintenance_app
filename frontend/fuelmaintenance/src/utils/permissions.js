@@ -20,6 +20,7 @@ export const TAB_PERMISSIONS = {
   tracking: ['analytics.view'],
   analytics: ['analytics.view'],
   system: ['workspace.manage'],
+  billing: ['billing.manage'],
 }
 
 /** Permission code required for each write action in the UI. */

@@ -6,9 +6,10 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError
 
 from .odometer import advance_odometer
-from access.drf import WorkspacePermission, canonical_code
+from access.drf import WorkspacePermission
 
 from .resource_scoping import vehicles_visible_to_request
+from .plan import ensure_writable
 from .scoping import vehicles_for
 
 
@@ -55,11 +56,19 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
     def permission_for_action(self, action=None):
         action = action or getattr(self, 'action', '')
         suffix = self.action_suffix.get(action, 'view')
-        return canonical_code(f'{self._catalog_resource()}.{suffix}')
+        return f'{self._catalog_resource()}.{suffix}'
+
+    # Actions that stay possible on a read-only vehicle (they only remove or revoke things).
+    read_only_exempt_actions = {'revoke_share'}
 
     def get_queryset(self):
         _, vehicles = vehicles_visible_to_request(self.request)
         return self.queryset.model.objects.filter(vehicle__in=vehicles)
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if request.method not in ('GET', 'HEAD', 'OPTIONS') and self.action not in self.read_only_exempt_actions:
+            ensure_writable(getattr(obj, 'vehicle', None))
 
     @transaction.atomic
     def save_record(self, serializer):
@@ -69,6 +78,7 @@ class VehicleScopedViewSet(viewsets.ModelViewSet):
         )
         if vehicle is None or not vehicles.filter(pk=vehicle.pk).exists():
             raise PermissionDenied('You cannot add records for this vehicle.')
+        ensure_writable(vehicle)
         if serializer.instance is None and not vehicle.is_active:
             raise ValidationError({
                 'vehicle': 'This vehicle is inactive and cannot receive new records.'

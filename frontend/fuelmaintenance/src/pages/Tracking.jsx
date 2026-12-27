@@ -66,8 +66,8 @@ function AddTracker({ vehicles, onCreated, onCancel }) {
       <label>Name<input value={form.name} onChange={set('name')} placeholder="Hilux tracker" required maxLength={100} /></label>
       <label>IMEI or serial number<input value={form.identifier} onChange={set('identifier')} placeholder="356307042441013" required minLength={4} maxLength={64} /></label>
       <label>Vehicle
-        <select value={form.vehicle} onChange={set('vehicle')}>
-          <option value="">Not fitted yet</option>
+        <select value={form.vehicle} onChange={set('vehicle')} required>
+          <option value="" disabled>Choose a vehicle</option>
           {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}{v.license_plate ? ` · ${v.license_plate}` : ''}</option>)}
         </select>
       </label>
@@ -241,8 +241,8 @@ export default function Tracking({ vehicles = [], access, onBack }) {
                   )}
                   {canManage && (
                     <div className="tk-manage">
-                      <select value={t.vehicle ?? ''} disabled={busyId === t.id} onChange={(e) => assign(t, e.target.value)} aria-label={`Vehicle for ${t.name}`}>
-                        <option value="">Not fitted</option>
+                      <select value={t.vehicle ?? ''} disabled={busyId === t.id} onChange={(e) => e.target.value && assign(t, e.target.value)} aria-label={`Vehicle for ${t.name}`}>
+                        {!t.vehicle && <option value="" disabled>Choose a vehicle</option>}
                         {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}{v.license_plate ? ` · ${v.license_plate}` : ''}</option>)}
                       </select>
                       <button type="button" className="tk-ghost tk-danger" disabled={busyId === t.id} onClick={() => revoke(t)}>Remove</button>

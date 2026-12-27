@@ -1,3 +1,4 @@
+from access.testing import upgrade
 from datetime import date, datetime, timedelta, timezone as tz
 from decimal import Decimal
 from unittest import mock
@@ -22,6 +23,7 @@ def refill(owner, vehicle, day, litres, odo=None, full=True, price=5000):
 class CostDashboardTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username='cost-owner', password='test-pass-123')
+        upgrade(self.owner)
         self.cheap = make_vehicle(self.owner, name='Vitz', license_plate='C1')
         self.dear = make_vehicle(self.owner, name='Hilux', license_plate='C2')
         self.idle = make_vehicle(self.owner, name='Spare', license_plate='C3')
@@ -66,6 +68,7 @@ class CostDashboardTests(APITestCase):
         data = self.client.get(reverse('dashboard:costs'), {'from': '2026-04-01'}).data
         self.assertEqual({v['name']: v['total_cost'] for v in data['vehicles']}['Hilux'], 50000)
         stranger = User.objects.create_user(username='stranger', password='test-pass-123')
+        upgrade(stranger)
         self.client.force_authenticate(user=stranger)
         self.assertEqual(self.client.get(reverse('dashboard:costs')).data['vehicles'], [])
 
@@ -84,6 +87,7 @@ def drive(owner, vehicle, day, km):
 class FuelAnomalyTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username='anom-owner', password='test-pass-123')
+        upgrade(self.owner)
         self.car = make_vehicle(self.owner, name='Premio', license_plate='A1',
                                 tank_capacity_liters=Decimal('60'), combined_fuel_consumption_l_100km=Decimal('8'))
         self.client.force_authenticate(user=self.owner)

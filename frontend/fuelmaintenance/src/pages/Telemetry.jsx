@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './Telemetry.css'
+import { UpgradeNotice } from '../components/ui/UpgradePrompt'
 import {
   getLatestTelemetry,
   getTelemetryHistory,
@@ -278,6 +279,7 @@ export default function Telemetry({ onBack, vehicle, access }) {
             <p className="telemetry-empty">Only measurements received from a paired gateway are displayed. Unsupported vehicle signals remain unavailable rather than being estimated.</p>
           </section>
 
+          {!access?.can('telemetry.manage') && <UpgradeNotice title="Connecting an OBD gateway is part of a paid package" />}
           {access?.can('telemetry.manage') && (
             <section className="telemetry-section" aria-labelledby="gateway-title">
               <div className="telemetry-section-heading">

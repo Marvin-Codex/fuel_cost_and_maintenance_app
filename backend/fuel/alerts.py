@@ -5,12 +5,26 @@ from .anomalies import anomalies_for_record
 log = logging.getLogger(__name__)
 
 
+def _owner_can(user, vehicle, code):
+    """Does this user's package + role include `code` in the vehicle's workspace?"""
+    from access.services import AccessDenied, resolve_access
+
+    if vehicle.workspace_id is None:
+        return False
+    try:
+        return resolve_access(user, vehicle.workspace).can(code)
+    except AccessDenied:
+        return False
+
+
 def notify_fuel_anomalies(record):
     """Push the owner when a new refill looks wrong. Never lets an alert failure break saving a refill."""
     try:
         from notifications import fcm
         from preferences.models import UserPreference
 
+        if not _owner_can(record.owner, record.vehicle, 'fuel.alerts'):
+            return 0
         issues = anomalies_for_record(record)
         if not issues:
             return 0
