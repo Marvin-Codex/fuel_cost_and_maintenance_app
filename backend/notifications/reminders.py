@@ -18,7 +18,12 @@ def send_due_reminder_pushes():
     reminders = MaintenanceReminder.objects.filter(status=MaintenanceReminder.OPEN).select_related('vehicle', 'owner')
     for reminder in reminders:
         status = MaintenanceReminderSerializer(reminder).data['computed_status']
-        if status not in ('overdue', 'due_soon') or reminder.notified_status == status:
+        if status not in ('overdue', 'due_soon'):
+            if reminder.notified_status:  # rescheduled or back in good shape: the next time it is due, tell them again
+                reminder.notified_status = ''
+                reminder.save(update_fields=['notified_status'])
+            continue
+        if reminder.notified_status == status:
             continue
         prefs = UserPreference.objects.filter(user=reminder.owner).first()
         if prefs is not None and not prefs.notifications_enabled:

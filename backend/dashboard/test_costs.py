@@ -75,82 +75,104 @@ class CostDashboardTests(APITestCase):
         self.assertIn(self.client.get(reverse('dashboard:fuel-anomalies')).status_code, (401, 403))
 
 
+def drive(owner, vehicle, day, km):
+    at = datetime(day.year, day.month, day.day, 8, 0, tzinfo=tz.utc)
+    return Trip.objects.create(owner=owner, vehicle=vehicle, start_location='A', destination='B',
+                               started_at=at, ended_at=at + timedelta(hours=1), distance_km=Decimal(km))
+
+
 class FuelAnomalyTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username='anom-owner', password='test-pass-123')
-        self.car = make_vehicle(self.owner, name='Premio', license_plate='A1')
+        self.car = make_vehicle(self.owner, name='Premio', license_plate='A1',
+                                tank_capacity_liters=Decimal('60'), combined_fuel_consumption_l_100km=Decimal('8'))
         self.client.force_authenticate(user=self.owner)
+        self.start = date.today() - timedelta(days=90)
 
-    def steady_history(self, n=5):
-        """n normal fills of 8 L per 100 km."""
-        odo, day = 1000, date.today() - timedelta(days=60)
-        refill(self.owner, self.car, day, 40, odo)
-        for i in range(n):
-            odo += 100
+    def detect(self):
+        from fuel.anomalies import load_for_vehicle
+        records, trips = load_for_vehicle(self.car)
+        return detect_for_vehicle(self.car, records, trips)
+
+    def steady(self, cycles=8):
+        """A 20 L start, then 500 km of trips and a 40 L refill (8 L/100km) per cycle. Not full tanks, no odometer."""
+        day = self.start
+        refill(self.owner, self.car, day, 20, full=False)
+        for _ in range(cycles):
+            drive(self.owner, self.car, day + timedelta(days=4), 500)
             day += timedelta(days=5)
-            refill(self.owner, self.car, day, 8, odo)
-        return odo, day
+            refill(self.owner, self.car, day, 40, full=False)
+        return day
 
     def test_normal_history_raises_nothing(self):
-        self.steady_history()
+        self.steady()
+        self.assertEqual(self.detect(), [])
         self.assertEqual(self.client.get(reverse('dashboard:fuel-anomalies')).data['count'], 0)
 
-    def test_refill_far_above_usual_consumption_is_flagged(self):
-        odo, day = self.steady_history()
-        bad = refill(self.owner, self.car, day + timedelta(days=2), 20, odo + 100)  # 20 L/100km vs 8
+    def test_fuel_logged_far_beyond_the_distance_is_flagged_as_an_estimate(self):
+        day = self.steady()
+        found = []
+        for n in range(1, 4):  # three big refills with no driving between them
+            refill(self.owner, self.car, day + timedelta(days=n), 60, full=False)
+        found = [a for a in self.detect() if a['code'] == 'consumption_high']
+        self.assertEqual(len(found), 2)  # the 2nd and 3rd; the 1st is still explained by the tank
+        self.assertTrue(all(a['estimate'] for a in found))
+        self.assertIn('Estimate', found[0]['message'])
+        self.assertEqual(found[-1]['usual_l_per_100km'], 8.0)
         data = self.client.get(reverse('dashboard:fuel-anomalies')).data
-        codes = {(a['record_id'], a['code']) for a in data['anomalies']}
-        self.assertIn((str(bad.id), 'consumption_high'), codes)
-        flagged = [a for a in data['anomalies'] if a['code'] == 'consumption_high'][0]
-        self.assertEqual(flagged['severity'], 'high')
-        self.assertEqual(flagged['usual_l_per_100km'], 8.0)
+        self.assertEqual(data['count'], 2)
+
+    def test_one_big_refill_after_a_long_drive_is_not_flagged(self):
+        day = self.steady()
+        drive(self.owner, self.car, day + timedelta(days=4), 700)
+        refill(self.owner, self.car, day + timedelta(days=5), 58, full=False)  # tank was low
+        self.assertEqual(self.detect(), [])
+
+    def test_trips_of_every_kind_count_as_distance(self):
+        day = self.steady()
+        # An odometer-style trip with no GPS counts like any other.
+        Trip.objects.filter(vehicle=self.car).update(start_odometer_km=None, end_odometer_km=None)
+        self.assertEqual(self.detect(), [])
+        refill(self.owner, self.car, day + timedelta(days=1), 60, full=False)
+        refill(self.owner, self.car, day + timedelta(days=2), 60, full=False)
+        self.assertEqual(len([a for a in self.detect() if a['code'] == 'consumption_high']), 1)
 
     def test_over_capacity_and_unusually_large_volume(self):
-        self.car.tank_capacity_liters = Decimal('45')
-        self.car.save()
-        self.steady_history()
-        big = refill(self.owner, self.car, date.today(), 60, full=False)
-        codes = {a['code'] for a in detect_for_vehicle(self.car, FuelRecord.objects.filter(vehicle=self.car))
-                 if a['record_id'] == str(big.id)}
-        self.assertEqual(codes, {'over_capacity'})
+        self.steady()
+        big = refill(self.owner, self.car, date.today(), 70, full=False)
+        self.assertEqual({a['code'] for a in self.detect() if a['record_id'] == str(big.id)}, {'over_capacity'})
         self.car.tank_capacity_liters = None
         self.car.save()
-        codes = {a['code'] for a in detect_for_vehicle(self.car, FuelRecord.objects.filter(vehicle=self.car))
-                 if a['record_id'] == str(big.id)}
-        self.assertEqual(codes, {'volume_high'})
+        # With no tank size there is no buffer, so the same 70 L is judged on distance and size.
+        flagged = {a['code'] for a in self.detect() if a['record_id'] == str(big.id)}
+        self.assertTrue(flagged and flagged <= {'volume_high', 'consumption_high'})
 
-    def test_new_vehicle_uses_its_rating_and_needs_an_odometer(self):
-        self.car.combined_fuel_consumption_l_100km = Decimal('8')
-        self.car.save()
-        refill(self.owner, self.car, date.today() - timedelta(days=9), 40, 1000)
-        refill(self.owner, self.car, date.today(), 30, 1100)  # 30 L/100km vs rated 8
-        found = detect_for_vehicle(self.car, FuelRecord.objects.filter(vehicle=self.car))
-        self.assertEqual([a['code'] for a in found], ['consumption_high'])
-        # No odometer, no consumption check (nothing to compare)
-        FuelRecord.objects.all().delete()
-        refill(self.owner, self.car, date.today() - timedelta(days=9), 40)
-        refill(self.owner, self.car, date.today(), 30)
-        self.assertEqual(detect_for_vehicle(self.car, FuelRecord.objects.filter(vehicle=self.car)), [])
+    def test_without_distance_there_is_nothing_to_compare(self):
+        refill(self.owner, self.car, self.start, 40, full=False)
+        refill(self.owner, self.car, self.start + timedelta(days=3), 40, full=False)
+        self.assertEqual(self.detect(), [])
 
     def test_saving_a_suspicious_refill_pushes_the_owner(self):
-        odo, day = self.steady_history()
+        day = self.steady()
+        refill(self.owner, self.car, day + timedelta(days=1), 60, full=False)
         with mock.patch('notifications.fcm.send_to_user', return_value=1) as send:
             response = self.client.post('/api/v1/fuel/', {
-                'vehicle': str(self.car.id), 'date': (day + timedelta(days=1)).isoformat(),
-                'quantity_liters': '25', 'unit_price': '5000', 'odometer_km': odo + 100,
-                'is_full_tank': True, 'fuel_type': 'petrol'}, format='json')
+                'vehicle': str(self.car.id), 'date': (day + timedelta(days=2)).isoformat(),
+                'quantity_liters': '60', 'unit_price': '5000', 'fuel_type': 'petrol'}, format='json')
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(send.call_count, 1)
         self.assertEqual(send.call_args.args[3]['type'], 'fuel_anomaly')
 
     def test_normal_refill_sends_no_push_and_failure_never_blocks_saving(self):
-        odo, day = self.steady_history()
-        payload = {'vehicle': str(self.car.id), 'date': (day + timedelta(days=1)).isoformat(), 'quantity_liters': '8',
-                   'unit_price': '5000', 'odometer_km': odo + 100, 'is_full_tank': True, 'fuel_type': 'petrol'}
+        day = self.steady()
+        drive(self.owner, self.car, day + timedelta(days=4), 500)
+        payload = {'vehicle': str(self.car.id), 'date': (day + timedelta(days=5)).isoformat(),
+                   'quantity_liters': '40', 'unit_price': '5000', 'fuel_type': 'petrol'}
         with mock.patch('notifications.fcm.send_to_user', return_value=1) as send:
             r = self.client.post('/api/v1/fuel/', payload, format='json')
             self.assertEqual(r.status_code, 201, r.data)
         send.assert_not_called()
-        payload.update(quantity_liters='30', odometer_km=odo + 200, date=(day + timedelta(days=2)).isoformat())
+        refill(self.owner, self.car, day + timedelta(days=6), 60, full=False)
+        payload.update(quantity_liters='60', date=(day + timedelta(days=7)).isoformat())
         with mock.patch('notifications.fcm.send_to_user', side_effect=RuntimeError('boom')):
             self.assertEqual(self.client.post('/api/v1/fuel/', payload, format='json').status_code, 201)

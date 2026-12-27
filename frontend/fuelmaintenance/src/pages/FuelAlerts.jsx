@@ -25,7 +25,7 @@ export default function FuelAlerts({ vehicleId, days = 90, className = '' }) {
       <ul>
         {items.slice(0, 6).map((a) => (
           <li key={`${a.record_id}-${a.code}`} className={a.severity}>
-            <strong>{a.vehicle} · {a.date}</strong>
+            <strong>{a.vehicle} · {a.date}{a.estimate ? ' · ESTIMATE' : ''}</strong>
             <p>{a.message}</p>
             <small>{Number(a.liters).toLocaleString('en-UG')} L · {ugx(a.total_cost)}</small>
           </li>

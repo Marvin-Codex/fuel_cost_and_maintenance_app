@@ -95,54 +95,65 @@ void main() {
     });
   });
 
-  group('fuel anomalies', () {
-    final car = vehicle('v1', 'Premio');
+  group('fuel anomalies (estimate from logged fuel vs logged trip distance)', () {
+    final car = vehicle('v1', 'Premio', tank: 60, rated: 8);
+    final start = DateTime(2026, 1, 1);
 
-    List<FuelRecord> steady() {
-      var odo = 1000.0;
-      var day = DateTime(2026, 1, 1);
-      final out = [fill('f0', 'v1', day, 40, odo: odo)];
-      for (var i = 1; i <= 5; i++) {
-        odo += 100;
+    // 20 L to start, then per cycle: 500 km of trips and a 40 L refill (8 L/100km). Not full tanks.
+    ({List<FuelRecord> fuel, List<Trip> trips, DateTime last}) steady([int cycles = 8]) {
+      final fuel = [fill('f0', 'v1', start, 20)];
+      final trips = <Trip>[];
+      var day = start;
+      for (var i = 1; i <= cycles; i++) {
+        trips.add(trip('t$i', 'v1', day.add(const Duration(days: 4, hours: 8)), 500));
         day = day.add(const Duration(days: 5));
-        out.add(fill('f$i', 'v1', day, 8, odo: odo));
+        fuel.add(fill('f$i', 'v1', day, 40));
       }
-      return out;
+      return (fuel: fuel, trips: trips, last: day);
     }
 
     test('normal use raises nothing', () {
-      expect(detectFuelAnomalies(car, steady()), isEmpty);
+      final h = steady();
+      expect(detectFuelAnomalies(car, h.fuel, h.trips), isEmpty);
     });
 
-    test('a refill far above usual consumption is flagged as severe', () {
-      final records = steady()..add(fill('bad', 'v1', DateTime(2026, 2, 1), 20, odo: 1600));
-      final found = detectFuelAnomalies(car, records);
-      expect(found.map((a) => (a.record.id, a.kind)), [('bad', AnomalyKind.consumptionHigh)]);
-      expect(found.single.severeLevel, isTrue);
+    test('fuel logged far beyond the distance is flagged, as an estimate', () {
+      final h = steady();
+      for (var n = 1; n <= 3; n++) {
+        h.fuel.add(fill('leak$n', 'v1', h.last.add(Duration(days: n)), 60));
+      }
+      final found = detectFuelAnomalies(car, h.fuel, h.trips);
+      expect(found.map((a) => a.record.id), ['leak2', 'leak3']);
+      expect(found.every((a) => a.kind == AnomalyKind.consumptionHigh && a.isEstimate), isTrue);
+      expect(found.first.message, contains('Estimate'));
     });
 
-    test('over-capacity and unusually large refills', () {
-      final big = vehicle('v1', 'Premio', tank: 45);
-      final records = steady()..add(fill('big', 'v1', DateTime(2026, 2, 1), 60));
-      expect(detectFuelAnomalies(big, records).map((a) => a.kind), [AnomalyKind.overCapacity]);
-      expect(detectFuelAnomalies(car, records).map((a) => a.kind), [AnomalyKind.volumeHigh]);
+    test('one big refill after a long drive is not flagged', () {
+      final h = steady();
+      h.trips.add(trip('long', 'v1', h.last.add(const Duration(days: 4, hours: 8)), 700));
+      h.fuel.add(fill('big', 'v1', h.last.add(const Duration(days: 5)), 58));
+      expect(detectFuelAnomalies(car, h.fuel, h.trips), isEmpty);
     });
 
-    test('a new vehicle is judged by its rating, and needs odometer readings', () {
-      final rated = vehicle('v1', 'Premio', rated: 8);
-      final odo = [fill('a', 'v1', DateTime(2026, 1, 1), 40, odo: 1000), fill('b', 'v1', DateTime(2026, 1, 9), 30, odo: 1100)];
-      expect(detectFuelAnomalies(rated, odo).map((a) => a.kind), [AnomalyKind.consumptionHigh]);
-      final none = [fill('a', 'v1', DateTime(2026, 1, 1), 40), fill('b', 'v1', DateTime(2026, 1, 9), 30)];
-      expect(detectFuelAnomalies(rated, none), isEmpty);
+    test('over-capacity refills are flagged', () {
+      final h = steady()..fuel.add(fill('big', 'v1', DateTime(2026, 3, 1), 70));
+      expect(detectFuelAnomalies(car, h.fuel, h.trips).map((a) => a.kind), contains(AnomalyKind.overCapacity));
+    });
+
+    test('with no trips there is nothing to compare', () {
+      final fuel = [fill('a', 'v1', start, 40), fill('b', 'v1', start.add(const Duration(days: 3)), 40)];
+      expect(detectFuelAnomalies(car, fuel, const []), isEmpty);
     });
 
     test('detectAll keeps only the recent window, newest first', () {
-      final now = DateTime(2026, 3, 1);
-      final records = steady()
-        ..add(fill('old', 'v1', DateTime(2026, 1, 27), 20, odo: 1600))
-        ..add(fill('new', 'v1', DateTime(2026, 2, 25), 20, odo: 1700));
-      final found = detectAllFuelAnomalies([car], records, days: 30, now: now);
-      expect(found.map((a) => a.record.id), ['new']);
+      final h = steady();
+      for (var n = 1; n <= 3; n++) {
+        h.fuel.add(fill('leak$n', 'v1', h.last.add(Duration(days: n)), 60));
+      }
+      final now = h.last.add(const Duration(days: 4));
+      final all = detectAllFuelAnomalies([car], h.fuel, h.trips, days: 30, now: now);
+      expect(all.map((a) => a.record.id), ['leak3', 'leak2']);
+      expect(detectAllFuelAnomalies([car], h.fuel, h.trips, days: 1, now: now).map((a) => a.record.id), ['leak3']);
     });
   });
 }

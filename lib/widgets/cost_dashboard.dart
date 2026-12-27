@@ -51,7 +51,7 @@ class FuelAlertsCard extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(
-                      '${a.vehicle.label} · ${_day(a.record.filledAt!)}',
+                      '${a.vehicle.label} · ${_day(a.record.filledAt!)}${a.isEstimate ? ' · ESTIMATE' : ''}',
                       style: theme.textTheme.labelLarge,
                     ),
                     Text(a.message, style: theme.textTheme.bodySmall),

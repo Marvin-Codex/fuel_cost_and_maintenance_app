@@ -90,3 +90,38 @@ class ReminderPushTests(APITestCase):
             self.assertEqual(send_due_reminder_pushes(), 0)
         r.refresh_from_db()
         self.assertEqual(r.notified_status, '')
+
+
+class PushDiagnosticsTests(APITestCase):
+    def test_problem_explains_missing_credentials(self):
+        from unittest import mock
+        with mock.patch.dict('os.environ', {'FIREBASE_CREDENTIALS_JSON': '', 'FIREBASE_CREDENTIALS_FILE': ''}):
+            self.assertIn('not set', fcm.problem())
+        with mock.patch.dict('os.environ', {'FIREBASE_CREDENTIALS_JSON': '', 'FIREBASE_CREDENTIALS_FILE': '/nope.json'}):
+            self.assertIn('does not exist', fcm.problem())
+        with mock.patch.dict('os.environ', {'FIREBASE_CREDENTIALS_JSON': '{not json'}):
+            self.assertIn('not usable', fcm.problem())
+
+    def test_reminder_is_pushed_again_after_it_recovered(self):
+        from datetime import date, timedelta
+        from unittest import mock
+        from maintenance.models import MaintenanceReminder
+        from notifications.models import DeviceToken
+        from notifications.reminders import send_due_reminder_pushes
+        owner = User.objects.create_user(username='again', password='x-pass-12345')
+        car = make_vehicle(owner, name='Car', license_plate='AG1')
+        DeviceToken.objects.create(user=owner, token='t1', platform='android')
+        reminder = MaintenanceReminder.objects.create(
+            owner=owner, vehicle=car, service_type='Oil Change', due_date=date.today() - timedelta(days=1))
+        with mock.patch('notifications.fcm.send_to_user', return_value=1) as send:
+            self.assertEqual(send_due_reminder_pushes(), 1)
+            self.assertEqual(send_due_reminder_pushes(), 0)  # same status: not repeated
+            reminder.due_date = date.today() + timedelta(days=400)
+            reminder.save()
+            self.assertEqual(send_due_reminder_pushes(), 0)  # fine again: clears the memory
+            reminder.refresh_from_db()
+            self.assertEqual(reminder.notified_status, '')
+            reminder.due_date = date.today() - timedelta(days=1)
+            reminder.save()
+            self.assertEqual(send_due_reminder_pushes(), 1)  # due again: told again
+        self.assertEqual(send.call_count, 2)

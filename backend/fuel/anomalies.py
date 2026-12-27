@@ -1,21 +1,33 @@
-"""Fuel anomaly detection: a refill far above the vehicle's usual consumption.
+"""Fuel anomaly detection (an ESTIMATE): a refill far above what the distance driven can explain.
 
-Per vehicle, refills are replayed oldest first. A refill is flagged when:
-  consumption_high  the litres burnt since the previous full tank (full tank to full tank, both with an
-                    odometer) work out to well above this vehicle's usual l/100km (median of its earlier
-                    intervals; the manufacturer's rating when there is not enough history yet);
-  volume_high       the refill is far larger than the vehicle's usual refill;
-  over_capacity     the litres do not fit in the tank.
-A leak, theft or a refill that was never logged all show up as the first of these.
+Not every refill is a full tank and the app does not need to know which are, so this cuts the fuel
+logged against the distance logged on trips of every kind (GPS, odometer, manual) for the vehicle:
+
+  logged   litres bought over a window that ends at the refill being checked
+  driven   km of the vehicle's trips over the same window
+  allowed  tank capacity + driven x usual consumption x tolerance
+           (the tank can have gone from empty to full inside the window, so its capacity is
+           allowed on top of what the distance burns)
+
+A refill is flagged when logged > allowed. The window is the shortest stretch of history that
+covers MIN_WINDOW_RANGES tank-ranges (3), so a single big refill after a long gap is not flagged just
+because the tank was low. "Usual" is the vehicle's own record (once it has OWN_MIN_KM of history),
+otherwise the manufacturer's rating with a looser tolerance. Two simpler checks run too:
+over_capacity (litres that do not fit in the tank) and volume_high (far above its usual refill).
+Anyone who does not log all their trips will see false alarms; every message says it is an estimate.
 """
-from decimal import Decimal
+from bisect import bisect_right
 from statistics import median
 
-HIGH_RATIO = 1.35          # above 135 % of usual consumption is suspicious
-SEVERE_RATIO = 1.7
-RATED_RATIO = 1.6          # vs the rating alone, which is looser than a vehicle's own history
+OWN_TOLERANCE = 1.2
+RATED_TOLERANCE = 1.5
+SEVERE_EXTRA = 0.4          # logged beyond tolerance + this much is "high"
+MIN_WINDOW_RANGES = 3       # window must cover this many tank-ranges of driving
+DEFAULT_RANGE_KM = 500.0    # tank range when the tank size is unknown
+DEFAULT_CONSUMPTION = 9.0   # L/100km assumed for sizing the window when no rating is known
+OWN_MIN_KM = 1000.0         # own history needed before it replaces the rated figure
+OWN_MIN_REFILLS = 3
 VOLUME_RATIO = 1.6
-MIN_HISTORY_INTERVALS = 3
 MIN_HISTORY_FILLS = 4
 CAPACITY_SLACK = 1.05
 
@@ -25,83 +37,124 @@ def _f(value):
 
 
 def _order_key(r):
-    return (r.date, r.odometer_km if r.odometer_km is not None else -1, r.purchased_at or r.created_at)
+    return (r.date, r.purchased_at or r.created_at)
 
 
-def detect_for_vehicle(vehicle, records):
-    """Anomaly dicts for `records` (a vehicle's FuelRecords, any order), oldest first."""
+def detect_for_vehicle(vehicle, records, trips=()):
+    """Anomaly dicts for a vehicle's FuelRecords (any order), oldest first.
+
+    `trips` is an iterable of (date, km) for the vehicle's finished trips.
+    """
     records = sorted(records, key=_order_key)
-    capacity = _f(vehicle.tank_capacity_liters)
-    rated = _f(vehicle.combined_fuel_consumption_l_100km)
-    found = []
-    intervals = []       # l/100km of earlier full-to-full intervals
-    volumes = []         # earlier refill sizes
-    anchor = None        # previous full-tank record with an odometer
-    litres_since = 0.0   # litres added since the anchor, excluding the anchor itself
+    capacity = _f(vehicle.tank_capacity_liters) or 0.0
+    rated = _f(vehicle.combined_fuel_consumption_l_100km) or 0.0
 
-    for r in records:
-        litres = _f(r.quantity_liters) or 0.0
+    trip_days = sorted((d, float(km or 0)) for d, km in trips)
+    days = [d for d, _ in trip_days]
+    cumulative = []
+    running = 0.0
+    for _, km in trip_days:
+        running += km
+        cumulative.append(running)
+
+    def cum_km(day):  # km of trips on or before `day`
+        i = bisect_right(days, day)
+        return cumulative[i - 1] if i else 0.0
+
+    litres = [_f(r.quantity_liters) or 0.0 for r in records]
+    prefix = [0.0]
+    for amount in litres:
+        prefix.append(prefix[-1] + amount)
+    cum = [cum_km(r.date) for r in records]  # non-decreasing, records are in date order
+
+    found = []
+    volumes = []
+    for i, r in enumerate(records):
+        amount = litres[i]
         issues = []
 
-        if capacity and litres > capacity * CAPACITY_SLACK:
+        if capacity and amount > capacity * CAPACITY_SLACK:
             issues.append({
                 'code': 'over_capacity', 'severity': 'high',
-                'message': f'{litres:g} L is more than the {capacity:g} L tank can hold. Check the amount, or a refill for a can.',
+                'message': f'{amount:g} L is more than the {capacity:g} L tank can hold. Check the amount, or a refill for a can.',
             })
 
-        litres_since += litres
-        if r.is_full_tank and r.odometer_km is not None:
-            if anchor is not None and r.odometer_km > anchor.odometer_km:
-                km = r.odometer_km - anchor.odometer_km
-                l100 = litres_since / km * 100
-                if len(intervals) >= MIN_HISTORY_INTERVALS:
-                    usual, limit, basis = median(intervals), HIGH_RATIO, 'its usual'
+        if i >= 1:
+            # The window ends at this refill and starts at the latest earlier refill j that leaves at
+            # least min_km of trips in between. min_km comes from the tank and the rated figure only,
+            # so it does not move with the thing being measured.
+            tank_range = capacity / (rated or DEFAULT_CONSUMPTION) * 100 if capacity else DEFAULT_RANGE_KM
+            min_km = max(100.0, MIN_WINDOW_RANGES * tank_range)
+            j = bisect_right(cum, cum[i] - min_km, 0, i) - 1
+            if j >= 0:
+                # Usual consumption: the vehicle's own record before the window (so a leak inside
+                # the window cannot raise its own yardstick), else the manufacturer's rating.
+                baseline, tolerance, basis = None, RATED_TOLERANCE, 'its rated'
+                history_km = cum[j] - cum[0]
+                if j >= OWN_MIN_REFILLS and history_km >= OWN_MIN_KM:
+                    baseline = (prefix[j + 1] - prefix[1]) / history_km * 100
+                    tolerance, basis = OWN_TOLERANCE, 'its usual'
                 elif rated:
-                    usual, limit, basis = rated, RATED_RATIO, 'its rated'
-                else:
-                    usual = None
-                if usual and l100 > usual * limit:
-                    ratio = l100 / usual
-                    issues.append({
-                        'code': 'consumption_high',
-                        'severity': 'high' if ratio >= _severe_ratio(basis) else 'medium',
-                        'message': (
-                            f'{l100:.1f} L/100km over the last {km} km, {ratio:.1f}x {basis} {usual:.1f}. '
-                            'Could be a leak, fuel theft or a missed log.'
-                        ),
-                        'l_per_100km': round(l100, 2), 'usual_l_per_100km': round(usual, 2), 'distance_km': km,
-                    })
-                intervals.append(l100)
-            anchor, litres_since = r, 0.0
-        elif r.is_full_tank:
-            # A full tank without an odometer breaks the chain: later intervals cannot start here.
-            anchor, litres_since = None, 0.0
+                    baseline = rated
+                if baseline:
+                    driven = cum[i] - cum[j]
+                    logged = prefix[i + 1] - prefix[j + 1]  # refills after j up to and including i
+                    expected = driven * baseline / 100
+                    if logged > capacity + expected * tolerance:
+                        high = logged > capacity + expected * (tolerance + SEVERE_EXTRA)
+                        issues.append({
+                            'code': 'consumption_high', 'severity': 'high' if high else 'medium',
+                            'estimate': True,
+                            'message': (
+                                f'Estimate: {logged:.0f} L logged over {driven:.0f} km of trips '
+                                f'(about {logged / driven * 100:.1f} L/100km) against {basis} {baseline:.1f}'
+                                f'{f", with a {capacity:g} L tank" if capacity else ""}. '
+                                'Could be a leak, fuel theft or a missed log, or trips that were not recorded.'
+                            ),
+                            'logged_liters': round(logged, 1), 'distance_km': round(driven, 1),
+                            'est_l_per_100km': round(logged / driven * 100, 2), 'usual_l_per_100km': round(baseline, 2),
+                        })
 
         if not issues and len(volumes) >= MIN_HISTORY_FILLS:
             usual = median(volumes)
-            if usual > 0 and litres > usual * VOLUME_RATIO:
+            if usual > 0 and amount > usual * VOLUME_RATIO:
                 issues.append({
                     'code': 'volume_high', 'severity': 'medium',
-                    'message': f'{litres:g} L is {litres / usual:.1f}x the usual refill of about {usual:.0f} L.',
+                    'message': f'{amount:g} L is {amount / usual:.1f}x the usual refill of about {usual:.0f} L.',
                 })
-        volumes.append(litres)
+        volumes.append(amount)
+
         for issue in issues:
             found.append({
                 'record_id': str(r.id), 'vehicle_id': str(vehicle.id),
                 'vehicle': vehicle.name or vehicle.license_plate,
-                'date': r.date.isoformat(), 'liters': litres,
+                'date': r.date.isoformat(), 'liters': amount,
                 'total_cost': _f(r.total_cost), 'odometer_km': r.odometer_km, **issue,
             })
     return found
 
 
-def _severe_ratio(basis):
-    return SEVERE_RATIO if basis == 'its usual' else SEVERE_RATIO + 0.2
+_RECORD_FIELDS = ('id', 'date', 'purchased_at', 'created_at', 'quantity_liters', 'total_cost', 'odometer_km')
+
+
+def load_for_vehicle(vehicle):
+    """(records, trips) for detect_for_vehicle, fetching only the columns it needs."""
+    from django.utils import timezone
+
+    from trips.models import Trip
+
+    from .models import FuelRecord
+
+    records = list(FuelRecord.objects.filter(vehicle=vehicle).only(*_RECORD_FIELDS))
+    trips = [
+        (timezone.localtime(started).date(), km)
+        for started, km in Trip.objects.filter(vehicle=vehicle, ended_at__isnull=False)
+        .values_list('started_at', 'distance_km').iterator()
+    ]
+    return records, trips
 
 
 def anomalies_for_record(record):
     """Anomalies raised by exactly this refill (used when it is saved)."""
-    from .models import FuelRecord
-
-    siblings = FuelRecord.objects.filter(vehicle=record.vehicle, fuel_type=record.fuel_type)
-    return [a for a in detect_for_vehicle(record.vehicle, siblings) if a['record_id'] == str(record.id)]
+    records, trips = load_for_vehicle(record.vehicle)
+    return [a for a in detect_for_vehicle(record.vehicle, records, trips) if a['record_id'] == str(record.id)]

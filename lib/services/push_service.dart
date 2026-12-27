@@ -4,6 +4,8 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 
 import 'api_service.dart';
 
@@ -18,6 +20,8 @@ Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
 /// app is closed. Everything here is optional: with Firebase unavailable the app carries on and
 /// the local reminder notifications still work.
 class PushService {
+  static const _pendingResetKey = 'push.pending_token_reset';
+  static const _store = FlutterSecureStorage();
   static bool _ready = false;
   static final FlutterLocalNotificationsPlugin _local = FlutterLocalNotificationsPlugin();
 
@@ -38,8 +42,22 @@ class PushService {
         iOS: DarwinInitializationSettings(),
       ));
       _ready = true;
+      await _finishPendingReset();
     } catch (_) {
       _ready = false;
+    }
+  }
+
+  /// A sign-out that could not reach the server leaves this phone's token on the old account.
+  /// Deleting the token at Firebase makes the server's next send to it fail, and it then drops
+  /// the token, so the previous account stops getting pushes here. Retried until it works.
+  static Future<void> _finishPendingReset() async {
+    try {
+      if (await _store.read(key: _pendingResetKey) != '1') return;
+      await FirebaseMessaging.instance.deleteToken();
+      await _store.delete(key: _pendingResetKey);
+    } catch (_) {
+      // Still offline: the flag stays and this runs again on the next start.
     }
   }
 
@@ -64,16 +82,26 @@ class PushService {
     }
   }
 
-  /// Stops pushes to this phone for the account that is signing out.
+  /// Stops pushes to this phone for the account that is signing out. If the server cannot be
+  /// reached, the token is invalidated at Firebase instead (now, or on the next start).
   Future<void> unregister(ApiService api) async {
+    if (!_ready) return;
     final token = _token;
-    if (!_ready || token == null) return;
-    try {
-      await api.unregisterDevice(token);
-    } catch (_) {
-      // The server also drops tokens Firebase reports as dead.
+    var removed = false;
+    if (token != null) {
+      try {
+        await api.unregisterDevice(token);
+        removed = true;
+      } catch (_) {
+        // Offline: handled below.
+      }
     }
     _token = null;
+    if (removed) return;
+    try {
+      await _store.write(key: _pendingResetKey, value: '1');
+    } catch (_) {}
+    await _finishPendingReset();
   }
 
   Future<void> _showInForeground(RemoteMessage message) async {

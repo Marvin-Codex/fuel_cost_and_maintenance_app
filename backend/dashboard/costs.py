@@ -12,12 +12,14 @@ Refills that look wrong (see fuel.anomalies). Needs fuel.view.
 from collections import defaultdict
 from datetime import timedelta
 
+from django.db.models import Count, Max, Min, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from access.drf import WorkspacePermission
-from fuel.anomalies import detect_for_vehicle
+from fuel.anomalies import detect_for_vehicle, load_for_vehicle
 from fuel.models import FuelRecord
 from maintenance.models import MaintenanceRecord
 from trips.models import Trip
@@ -41,7 +43,7 @@ class _Vehicle:
         self.vehicle = vehicle
         self.fuel = self.service = self.trip_km = 0.0
         self.trips = 0
-        self.odometers = []
+        self.odometers = []  # lowest and highest reading seen
         self.months = defaultdict(lambda: {'fuel': 0.0, 'maintenance': 0.0, 'distance_km': 0.0, 'trips': 0})
 
     def result(self):
@@ -102,26 +104,37 @@ class VehicleCostsView(APIView):
             fuel, services = fuel.filter(date__lte=end), services.filter(service_date__lte=end)
             trips = trips.filter(started_at__date__lte=end)
 
-        for r in fuel:
-            row = rows[r.vehicle_id]
-            row.fuel += _f(r.total_cost)
-            row.months[_month(r.date)]['fuel'] += _f(r.total_cost)
-            if r.odometer_km is not None:
-                row.odometers.append(r.odometer_km)
-        for r in services:
-            row = rows[r.vehicle_id]
-            row.service += _f(r.cost)
-            row.months[_month(r.service_date)]['maintenance'] += _f(r.cost)
-            if r.odometer_km is not None:
-                row.odometers.append(r.odometer_km)
-        for t in trips:
-            row = rows[t.vehicle_id]
-            km = _f(t.distance_km)
-            row.trips += 1
+        # The database does the adding up: one row per vehicle and month, never one per record.
+        def monthly(queryset, date_field, amount_field):
+            return (queryset.annotate(m=TruncMonth(date_field)).values('vehicle_id', 'm')
+                    .annotate(total=Sum(amount_field)))
+
+        def readings(queryset):
+            return (queryset.filter(odometer_km__isnull=False).values('vehicle_id')
+                    .annotate(lo=Min('odometer_km'), hi=Max('odometer_km')))
+
+        for r in monthly(fuel, 'date', 'total_cost'):
+            row = rows[r['vehicle_id']]
+            amount = _f(r['total'])
+            row.fuel += amount
+            row.months[_month(r['m'])]['fuel'] += amount
+        for r in monthly(services, 'service_date', 'cost'):
+            row = rows[r['vehicle_id']]
+            amount = _f(r['total'])
+            row.service += amount
+            row.months[_month(r['m'])]['maintenance'] += amount
+        for queryset in (fuel, services):
+            for r in readings(queryset):
+                rows[r['vehicle_id']].odometers += [r['lo'], r['hi']]
+        for r in (trips.annotate(m=TruncMonth('started_at')).values('vehicle_id', 'm')
+                  .annotate(km=Sum('distance_km'), n=Count('id'))):
+            row = rows[r['vehicle_id']]
+            km = _f(r['km'])
+            row.trips += r['n']
             row.trip_km += km
-            month = row.months[_month(timezone.localtime(t.started_at).date())]
+            month = row.months[_month(r['m'])]
             month['distance_km'] += km
-            month['trips'] += 1
+            month['trips'] += r['n']
 
         results = [row.result() for row in rows.values()]
         ranked = sorted((r for r in results if r['comparable'] and r['cost_per_km'] is not None),
@@ -170,11 +183,7 @@ class FuelAnomaliesView(APIView):
         since = (timezone.now() - timedelta(days=days)).date()
         found = []
         for vehicle in vehicles:
-            # Replay by fuel type: a petrol car converted to diesel keeps separate histories.
-            by_type = defaultdict(list)
-            for r in FuelRecord.objects.filter(vehicle=vehicle):
-                by_type[r.fuel_type].append(r)
-            for records in by_type.values():
-                found += [a for a in detect_for_vehicle(vehicle, records) if a['date'] >= since.isoformat()]
+            records, trips = load_for_vehicle(vehicle)
+            found += [a for a in detect_for_vehicle(vehicle, records, trips) if a['date'] >= since.isoformat()]
         found.sort(key=lambda a: (a['date'], a['severity'] == 'high'), reverse=True)
         return Response({'days': days, 'count': len(found), 'anomalies': found})

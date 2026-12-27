@@ -426,6 +426,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           anomalies: detectAllFuelAnomalies(
             widget.vehicles.where((v) => _filter.vehicleIds.isEmpty || _filter.vehicleIds.contains(v.id)),
             widget.fuel,
+            widget.trips,
             days: 90,
           ),
           currency: widget.currency,

@@ -14,6 +14,7 @@ import 'features/tracking/tracking_page.dart';
 import 'features/map/map_cache.dart';
 import 'database/app_database.dart' show AppDatabase;
 import 'models/fuel_record.dart';
+import 'models/trip.dart' as domain;
 import 'models/vehicle.dart';
 import 'screens/maintenance_page.dart';
 import 'screens/plan_trip_page.dart';
@@ -2045,6 +2046,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       _FuelContent(
         records: _fuelStore.records,
+        trips: _tripStore.trips,
         vehicles: activeVehicles,
         selectedVehicleId: _selectedVehicleId,
         currency: _currency,
@@ -3117,6 +3119,7 @@ String _reminderSummary(Map<String, dynamic> reminder) {
 class _FuelContent extends StatefulWidget {
   const _FuelContent({
     required this.records,
+    required this.trips,
     required this.vehicles,
     required this.selectedVehicleId,
     required this.currency,
@@ -3126,6 +3129,7 @@ class _FuelContent extends StatefulWidget {
     this.onRefresh,
   });
   final List<FuelRecord> records;
+  final List<domain.Trip> trips;
   final List<Vehicle> vehicles;
   final String? selectedVehicleId;
   final String currency;
@@ -3184,6 +3188,7 @@ class _FuelContentState extends State<_FuelContent> {
             anomalies: detectAllFuelAnomalies(
               widget.vehicles.where((v) => _vehicleFilter == _allVehicles || v.id == _vehicleFilter),
               widget.records,
+              widget.trips,
               days: 90,
             ),
             currency: widget.currency,
