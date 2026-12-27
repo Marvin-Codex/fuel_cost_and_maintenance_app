@@ -67,14 +67,23 @@ class TrackerTests(APITestCase):
             'name': 'x', 'identifier': '356307042441013', 'vehicle': str(self.stranger_vehicle.pk)}, format='json')
         self.assertEqual(res.status_code, 400)
 
-    def test_devices_are_capped_by_the_vehicle_limit(self):
-        from access.models import Workspace
-        Workspace.objects.filter(memberships__user=self.owner).update(limit_overrides={'vehicles': 1})
+    def test_one_tracker_per_vehicle_but_obd_can_share_it(self):
         self.assertEqual(self.register().status_code, 201)
-        res = self.register(identifier='356307042441999', vehicle=self.second)
-        self.assertEqual(res.status_code, 403)
-        self.assertEqual(res.json()['code'], 'limit_exceeded')
-        self.assertEqual(res.json()['limit_key'], 'devices')
+        dup = self.register(identifier='356307042441999')
+        self.assertEqual(dup.status_code, 400)
+        self.assertIn('vehicle', dup.json())
+        # a different vehicle is fine; an OBD gateway may sit on the tracked vehicle
+        self.assertEqual(self.register(identifier='356307042441888', vehicle=self.second).status_code, 201)
+        obd = self.client.post('/api/v1/telemetry/devices/', {'vehicle': str(self.vehicle.pk), 'name': 'OBD'}, format='json')
+        self.assertEqual(obd.status_code, 201, obd.content)
+        again = self.client.post('/api/v1/telemetry/devices/', {'vehicle': str(self.vehicle.pk), 'name': 'OBD2'}, format='json')
+        self.assertEqual(again.status_code, 400)
+
+    def test_tracker_needs_a_vehicle_and_cannot_be_detached(self):
+        self.assertEqual(self.register(vehicle=False).status_code, 400)
+        tid = self.register().json()['tracker']['id']
+        res = self.client.patch(reverse('trackers:detail', args=[tid]), {'vehicle': None}, format='json')
+        self.assertEqual(res.status_code, 400)
 
     def test_cannot_attach_a_tracker_to_someone_elses_vehicle(self):
         res = self.register(vehicle=self.stranger_vehicle)
@@ -85,8 +94,6 @@ class TrackerTests(APITestCase):
         tid = self.register().data['tracker']['id']
         res = self.client.patch(reverse('trackers:detail', args=[tid]), {'vehicle': str(self.second.pk)}, format='json')
         self.assertEqual(res.data['vehicle_name'], 'Canter')
-        res = self.client.patch(reverse('trackers:detail', args=[tid]), {'vehicle': None}, format='json')
-        self.assertIsNone(res.data['vehicle'])
 
     # ---- gateway ingest ----
     def test_gateway_ingest_stores_positions_and_updates_latest(self):

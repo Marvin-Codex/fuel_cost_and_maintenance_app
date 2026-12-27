@@ -13,7 +13,6 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from access.drf import WorkspacePermission
-from access.services import check_limit
 from vehicles.resource_scoping import vehicles_visible_to_request
 
 from .authentication import GatewayAuth, TrackerIngestAuthentication, tracker_for_token
@@ -81,6 +80,17 @@ def _visible_trackers(request):
 
 # ---- management (signed-in users) ---------------------------------------------------------
 
+def one_device_per_kind(vehicle, kind):
+    """A vehicle can carry one GPS tracker AND one OBD/telemetry gateway, but not two of a kind.
+    That keeps devices tied to the vehicle count: revoke the old one to fit a replacement."""
+    from telemetry.models import TelemetryDevice
+
+    model = Tracker if kind == 'tracker' else TelemetryDevice
+    if model.objects.filter(vehicle=vehicle, revoked_at__isnull=True).exists():
+        label = 'GPS tracker' if kind == 'tracker' else 'OBD gateway'
+        raise ValidationError({'vehicle': f'This vehicle already has a {label}. Revoke it first to fit another.'})
+
+
 class TrackerListView(APIView):
     permission_classes = [WorkspacePermission]
     permission_map = {'get': 'analytics.view', 'post': 'telemetry.manage'}
@@ -106,13 +116,13 @@ class TrackerListView(APIView):
             raise ValidationError({'identifier': 'Enter the tracker IMEI or serial number.'})
         protocol = serializers.CharField(max_length=30, allow_blank=True, required=False).run_validation(
             request.data.get('protocol', '')).strip().lower()
-        vehicle = None
-        if request.data.get('vehicle'):
-            vehicle = _visible_vehicle(request, request.data.get('vehicle'))
+        if not request.data.get('vehicle'):
+            raise ValidationError({'vehicle': 'Choose the vehicle this device is fitted to.'})
+        vehicle = _visible_vehicle(request, request.data.get('vehicle'))
+        one_device_per_kind(vehicle, 'tracker')
         if Tracker.objects.filter(identifier=identifier).exists():
             raise ValidationError({'identifier': 'This tracker is already registered.'})
         token = secrets.token_urlsafe(32)
-        check_limit(request.workspace, 'devices')
         tracker = Tracker.objects.create(
             workspace=request.workspace, vehicle=vehicle, created_by=request.user, name=name,
             identifier=identifier, protocol=protocol,
@@ -137,8 +147,13 @@ class TrackerDetailView(APIView):
                 raise ValidationError({'name': 'Enter a name for the tracker.'})
             tracker.name = name
             changed.append('name')
-        if 'vehicle' in request.data:  # null/empty detaches it
-            tracker.vehicle = _visible_vehicle(request, request.data['vehicle']) if request.data['vehicle'] else None
+        if 'vehicle' in request.data:
+            if not request.data['vehicle']:
+                raise ValidationError({'vehicle': 'A device must stay on a vehicle. Move it to another vehicle, or revoke it.'})
+            vehicle = _visible_vehicle(request, request.data['vehicle'])
+            if vehicle.pk != tracker.vehicle_id:
+                one_device_per_kind(vehicle, 'tracker')
+            tracker.vehicle = vehicle
             changed.append('vehicle')
         if changed:
             tracker.save(update_fields=changed)

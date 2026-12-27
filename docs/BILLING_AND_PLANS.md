@@ -5,7 +5,7 @@ One permission system: `backend/access/` (the old `accounts` organization/subscr
 ## What a package decides
 `allowed = (role permissions + member grants) ∩ package ceiling − member denies`. A role that is allowed something the package lacks gets `403 {"code":"plan_required","permission","feature","required_plan"}`; both apps turn that into an upgrade prompt. A plain role denial stays `permission_denied`.
 
-| Package | Vehicles (= GPS/OBD devices) | Members | Share links | Drivers | Features |
+| Package | Vehicles | Members | Share links | Drivers | Features |
 |---|---|---|---|---|---|
 | Personal (free) | 1 | 1 | 0 | 0 | core logging, basic analytics, local reminders |
 | Personal Pro | 5 | 1 | 10 | 0 | + costs.view, fuel.alerts, trips.share, reminders.push, predictions.use, analytics.export, telemetry.manage |
@@ -34,4 +34,4 @@ Sign-up never grants a paid package; the chosen plan only opens the payment form
 * Schedule hourly `send_reminder_pushes` and daily `expire_plans`.
 * Flutter: `flutter pub get` (adds `image_picker`), `flutter analyze`, `flutter test`.
 
-GPS trackers and OBD gateways: the number of devices (both kinds together) can never exceed the vehicle limit.
+Devices are tied to vehicles: every GPS tracker / OBD gateway must be fitted to a vehicle, and a vehicle can carry one GPS tracker and one OBD gateway (not two of a kind). Revoke a device to fit a replacement.

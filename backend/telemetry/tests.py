@@ -37,10 +37,19 @@ class TelemetryAPITests(APITestCase):
         )
         self.client.force_authenticate(user=self.owner)
 
+    def test_a_vehicle_takes_only_one_obd_gateway(self):
+        again = self.client.post(
+            reverse('telemetry:device-list'),
+            {'vehicle': str(self.vehicle.pk), 'name': 'Second'}, format='json',
+        )
+        self.assertEqual(again.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_device_creation_returns_secret_once_and_stores_only_digest(self):
+        from vehicles.test_helpers import make_vehicle
+        spare = make_vehicle(self.owner, name='Spare', license_plate='SP1')
         response = self.client.post(
             reverse('telemetry:device-list'),
-            {'vehicle': str(self.vehicle.pk), 'name': 'Garage gateway'},
+            {'vehicle': str(spare.pk), 'name': 'Garage gateway'},
             format='json',
         )
 
@@ -52,7 +61,7 @@ class TelemetryAPITests(APITestCase):
         )
         self.assertNotEqual(device.token_digest, token)
         listed = self.client.get(
-            reverse('telemetry:device-list'), {'vehicle': str(self.vehicle.pk)}
+            reverse('telemetry:device-list'), {'vehicle': str(spare.pk)}
         )
         self.assertEqual(listed.status_code, status.HTTP_200_OK)
         self.assertNotIn('token', listed.data[0])
