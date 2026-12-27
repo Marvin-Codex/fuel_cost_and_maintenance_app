@@ -214,7 +214,7 @@ class _TrackingPageState extends State<TrackingPage> {
                       child: Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
-                          'No trackers yet. Add one from the web dashboard to see your vehicles live here.',
+                          'No trackers yet. Add one from the web dashboard (each tracker is fitted to a vehicle) to see your vehicles live here.',
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -238,7 +238,9 @@ class _TrackingPageState extends State<TrackingPage> {
                               backgroundColor: _color(t.state, scheme),
                             ),
                             title: Text(t.title),
-                            subtitle: Text('${_label(t)} · ${_ago(t.last?.observedAt)}'),
+                            subtitle: Text(t.vehicleId == null
+                                ? 'Not fitted to a vehicle - choose one on the web dashboard'
+                                : '${_label(t)} · ${_ago(t.last?.observedAt)}'),
                             onTap: t.last == null ? null : () => _map.move(t.last!.point, 16),
                             trailing: t.vehicleId == null
                                 ? null
