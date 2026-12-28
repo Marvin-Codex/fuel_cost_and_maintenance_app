@@ -140,6 +140,11 @@ class RoadReport(models.Model):
         FLOOD = 'flood', 'Flooding'
         BREAKDOWN = 'breakdown', 'Broken-down vehicle'
         HAZARD = 'hazard', 'Other hazard'
+        # Security: areas rather than single spots, and they linger much longer.
+        THEFT = 'theft', 'Theft hotspot'
+        ROBBERY = 'robbery', 'Robbery / hijacking'
+        UNSAFE = 'unsafe', 'Unsafe area'
+        SUSPICIOUS = 'suspicious', 'Suspicious activity'
 
     class Status(models.TextChoices):
         ACTIVE = 'active', 'Active'
@@ -150,7 +155,10 @@ class RoadReport(models.Model):
     TTL_HOURS = {
         'accident': 3, 'police': 2, 'roadblock': 6, 'traffic': 1,
         'pothole': 24 * 14, 'flood': 12, 'breakdown': 2, 'hazard': 6,
+        'theft': 24 * 14, 'robbery': 24 * 14, 'unsafe': 24 * 30, 'suspicious': 24 * 3,
     }
+    # Danger zones are drawn as a circle of this radius (metres); other kinds are pins.
+    ZONE_RADIUS_M = {'theft': 300, 'robbery': 400, 'unsafe': 500, 'suspicious': 200}
     CLEAR_THRESHOLD = 3   # net 'cleared' votes that end a report early
     MAX_LIFE_FACTOR = 3   # confirmations can stretch life to at most 3x the base TTL
 

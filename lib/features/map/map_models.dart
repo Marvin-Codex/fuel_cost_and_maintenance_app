@@ -186,11 +186,15 @@ const reportKinds = <ReportKind>[
   ReportKind('flood', 'Flooding', Color(0xFF0891B2), Icons.water_rounded),
   ReportKind('breakdown', 'Broken-down vehicle', Color(0xFF64748B), Icons.build_circle_rounded),
   ReportKind('hazard', 'Other hazard', Color(0xFFD97706), Icons.report_problem_rounded),
+  ReportKind('theft', 'Theft hotspot', Color(0xFFBE123C), Icons.lock_open_rounded),
+  ReportKind('robbery', 'Robbery / hijacking', Color(0xFF9F1239), Icons.gpp_bad_rounded),
+  ReportKind('unsafe', 'Unsafe area', Color(0xFFB91C1C), Icons.dangerous_rounded),
+  ReportKind('suspicious', 'Suspicious activity', Color(0xFFC2410C), Icons.visibility_rounded),
 ];
 
 ReportKind reportKindFor(String value) => reportKinds.firstWhere(
       (k) => k.value == value,
-      orElse: () => reportKinds.last,
+      orElse: () => reportKinds.firstWhere((k) => k.value == 'hazard'),
     );
 
 class RoadReport {
@@ -206,8 +210,11 @@ class RoadReport {
     this.myVote,
     this.distanceM,
     this.submittedBy,
+    this.zoneRadiusM,
   });
 
+  /// Danger zones (theft, robbery, ...) cover an area of this many metres around the point.
+  final int? zoneRadiusM;
   final String id;
   final String kind;
   final String note;
@@ -224,6 +231,7 @@ class RoadReport {
 
   factory RoadReport.fromJson(Map<String, dynamic> json) => RoadReport(
         id: json['id'].toString(),
+        zoneRadiusM: (json['zone_radius_m'] as num?)?.toInt(),
         kind: (json['kind'] ?? 'hazard').toString(),
         note: (json['note'] ?? '').toString(),
         point: LatLng(_toDouble(json['latitude']), _toDouble(json['longitude'])),
