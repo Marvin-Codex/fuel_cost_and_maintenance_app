@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'screens/profile_page.dart';
 import 'services/device_integrity.dart';
 import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
@@ -850,7 +851,21 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
-  Future<void> _showAccountDialog() async {
+  /// The account icon: the profile page when signed in (where sign out lives), else sign in.
+  Future<void> _openAccount() async {
+    if (!_hasSession) return _showAccountDialog();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProfilePage(
+        api: _api,
+        access: _access,
+        onSignOut: _signOut,
+        onOpenBilling: _openBilling,
+      ),
+    ));
+  }
+
+  Future<void> _signOut() async {
     if (_hasSession) {
       await _push.unregister(_api);
       await _api.setToken(null);
@@ -866,8 +881,11 @@ class _DashboardPageState extends State<DashboardPage> {
           _dashboardReminders = const [];
         });
       }
-      return;
     }
+  }
+
+  Future<void> _showAccountDialog() async {
+    if (_hasSession) return _signOut();
     await showDialog<void>(
       context: context,
       builder: (context) => _AccountDialog(
@@ -2297,10 +2315,11 @@ class _DashboardPageState extends State<DashboardPage> {
             icon: const Icon(Icons.workspace_premium_outlined),
           ),
           IconButton(
-            tooltip: _hasSession ? 'Sign out' : 'Sign in',
-            onPressed: _showAccountDialog,
-            icon: Icon(
-                _hasSession ? Icons.logout_outlined : Icons.login_outlined),
+            tooltip: _hasSession ? 'Profile' : 'Sign in',
+            onPressed: _openAccount,
+            icon: Icon(_hasSession
+                ? Icons.account_circle_outlined
+                : Icons.login_outlined),
           ),
           IconButton(
             tooltip: 'Settings',
