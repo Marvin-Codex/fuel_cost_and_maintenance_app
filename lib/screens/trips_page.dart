@@ -1,13 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../services/gps_service.dart';
 import '../core/app_theme.dart';
+import '../features/map/danger_zones.dart';
+import '../services/danger_alerts.dart';
 import '../features/map/map_api.dart';
+import '../features/map/map_cache.dart';
 import '../features/tracking/tracker_api.dart';
 import '../features/tracking/tracker_models.dart';
 import '../features/tracking/tracker_position_source.dart';
@@ -43,7 +47,11 @@ class TripsPage extends StatefulWidget {
     this.priceFor,
     this.api,
     this.vehicleStore,
+    this.mapCache,
   });
+
+  /// Offline copy of danger zones for alerts without a connection.
+  final MapCache? mapCache;
 
   /// When given, a vehicle with a live GPS tracker records trips from the tracker, not the phone.
   final ApiService? api;
@@ -93,6 +101,44 @@ class _TripsPageState extends State<TripsPage>
   String _historyRange = 'all';
 
   final Set<String> _localTripIds = {};
+
+  // Danger-zone alerts while recording: zones are refreshed every few minutes or kilometres.
+  DangerZones _zones = DangerZones.empty;
+  LatLng? _zonesAt;
+  DateTime _zonesAtTime = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _zonesLoading = false;
+  final Set<String> _warnedZones = {};
+
+  void _checkDangerZones(LatLng here) {
+    final api = widget.api;
+    if (api == null) return;
+    final stale = DateTime.now().difference(_zonesAtTime).inMinutes >= 5 ||
+        (_zonesAt != null &&
+            const Distance().as(LengthUnit.Meter, _zonesAt!, here) > 4000);
+    if (stale && !_zonesLoading) {
+      _zonesLoading = true;
+      DangerZones.load(MapApi(api, cache: widget.mapCache), [here], radiusM: 8000).then((z) {
+        _zones = z;
+        _zonesAt = here;
+        _zonesAtTime = DateTime.now();
+        _zonesLoading = false;
+      });
+    }
+    for (final z in _zones.containing(here)) {
+      if (!_warnedZones.add(z.id) || !mounted) continue;
+      HapticFeedback.heavyImpact();
+      unawaited(DangerAlerts.notify('Danger zone ahead',
+          'Reported ${z.info.label.toLowerCase()} nearby. Stay alert.'));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          backgroundColor: z.info.color,
+          content: Text(
+              'Reported ${z.info.label.toLowerCase()} nearby. Stay alert and keep your doors locked.'),
+        ));
+    }
+  }
 
   // Refills logged for the trip being recorded (the trip's client id is fixed when it starts).
   String? _tripClientId;
@@ -280,6 +326,7 @@ class _TripsPageState extends State<TripsPage>
       _localTripIds.clear();
       setState(() {
         _tracking = true;
+        _warnedZones.clear();
         _usingTracker = tracker != null;
         _error = null;
       });
@@ -359,6 +406,7 @@ class _TripsPageState extends State<TripsPage>
     // A tracker's own timestamp is the truth; the phone's callback time is close enough.
     final now = _usingTracker ? position.timestamp : DateTime.now();
     final point = LatLng(position.latitude, position.longitude);
+    if (_tracking) _checkDangerZones(point);
 
     // "Whichever first" filter: emit if 5s OR 10m since last point
     final timeDelta = now.difference(_lastPointTime).inSeconds;

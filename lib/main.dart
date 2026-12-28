@@ -10,6 +10,7 @@ import 'services/device_integrity.dart';
 import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
 import 'features/map/map_icon_size.dart';
+import 'services/danger_watch.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
 import 'features/tracking/tracker_api.dart';
@@ -345,6 +346,9 @@ class _DashboardPageState extends State<DashboardPage> {
         await _vehicleStore.setting(FuelPriceBook.storageKey));
     MapIconSize.current.value =
         MapIconSize.parse(await _vehicleStore.setting(MapIconSize.storageKey));
+    if ((await _vehicleStore.setting(DangerWatch.storageKey)) == 'on') {
+      unawaited(DangerWatch.instance.start(_api, cache: _mapCache));
+    }
     await _fuelStore.load();
     await _tripStore.load();
     await _maintenanceStore.load();
@@ -973,6 +977,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
     var askOdometer = await _vehicleStore.askForOdometer;
     var mapIcons = MapIconSize.current.value;
+    var dangerWatch = DangerWatch.instance.running;
     if (!mounted) return;
 
     showDialog<void>(
@@ -1161,6 +1166,30 @@ class _DashboardPageState extends State<DashboardPage> {
                       value: notificationsEnabled,
                       onChanged: (value) =>
                           setDialogState(() => notificationsEnabled = value),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Danger zone alerts'),
+                      subtitle: const Text(
+                          'Warn me when I enter an area with reported theft or robbery, even when no trip is recording. Uses some battery.'),
+                      value: dangerWatch,
+                      onChanged: (value) async {
+                        if (value) {
+                          final ok = await DangerWatch.instance.start(_api, cache: _mapCache);
+                          if (!ok && mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Allow location access to turn this on.')));
+                            return;
+                          }
+                        } else {
+                          await DangerWatch.instance.stop();
+                        }
+                        unawaited(_vehicleStore.putSetting(
+                            DangerWatch.storageKey, value ? 'on' : 'off'));
+                        setDialogState(() => dangerWatch = value);
+                      },
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -2250,6 +2279,7 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         api: _api,
         vehicleStore: _vehicleStore,
+        mapCache: _mapCache,
         fuelStore: _fuelStore,
         priceFor: _priceFor,
         onChanged: () => setState(() {}),
@@ -2263,7 +2293,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onSync: _syncNow,
         onChanged: () => setState(() {}),
       ),
-      PlanTripPage(api: _api),
+      PlanTripPage(api: _api, cache: _mapCache),
       TelemetryPage(
         api: _api,
         vehicle: _vehicleStore.vehicles

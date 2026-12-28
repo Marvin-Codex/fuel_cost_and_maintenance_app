@@ -103,6 +103,10 @@ export const REPORT_KINDS = [
   { value: 'flood', label: 'Flooding', color: '#0891b2' },
   { value: 'breakdown', label: 'Broken-down vehicle', color: '#64748b' },
   { value: 'hazard', label: 'Other hazard', color: '#d97706' },
+  { value: 'theft', label: 'Theft hotspot', color: '#be123c' },
+  { value: 'robbery', label: 'Robbery / hijacking', color: '#9f1239' },
+  { value: 'unsafe', label: 'Unsafe area', color: '#b91c1c' },
+  { value: 'suspicious', label: 'Suspicious activity', color: '#c2410c' },
 ]
 
 export const nearbyReports = ({ lat, lng, radius, limit = 100 }, signal) =>

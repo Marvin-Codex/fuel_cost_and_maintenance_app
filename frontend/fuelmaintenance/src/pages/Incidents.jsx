@@ -8,6 +8,7 @@ import './Incidents.css'
 const KIND_COLORS = {
   accident: '#e5484d', police: '#3b82f6', roadblock: '#7c3aed', traffic: '#f59e0b',
   pothole: '#a16207', flood: '#0ea5e9', breakdown: '#64748b', hazard: '#ec4899',
+  theft: '#be123c', robbery: '#9f1239', unsafe: '#b91c1c', suspicious: '#c2410c',
 }
 const STATUS_LABEL = { active: 'Active', resolved: 'Cleared', hidden: 'Hidden' }
 const KAMPALA = [0.3476, 32.5825]

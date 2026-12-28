@@ -1,3 +1,4 @@
+import '../widgets/offline_notice.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -274,6 +275,7 @@ class _ProfilePageState extends State<ProfilePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const OfflineBanner('Your profile', margin: EdgeInsets.only(bottom: 12)),
           if (_loadError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

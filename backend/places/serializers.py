@@ -94,17 +94,21 @@ class RoadReportSerializer(serializers.ModelSerializer):
     my_vote = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
     submitted_by = serializers.SerializerMethodField()
+    zone_radius_m = serializers.SerializerMethodField()
 
     class Meta:
         model = RoadReport
         fields = [
             'id', 'kind', 'kind_label', 'note', 'latitude', 'longitude', 'status',
             'confirm_count', 'clear_count', 'distance_m', 'my_vote', 'is_mine', 'submitted_by',
-            'created_at', 'expires_at',
+            'created_at', 'expires_at', 'zone_radius_m',
         ]
         read_only_fields = [
             'id', 'status', 'confirm_count', 'clear_count', 'created_at', 'expires_at',
         ]
+
+    def get_zone_radius_m(self, obj):
+        return RoadReport.ZONE_RADIUS_M.get(obj.kind)
 
     def get_distance_m(self, obj):
         d = getattr(obj, 'distance_m', None)

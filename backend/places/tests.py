@@ -314,6 +314,16 @@ class RoadReportTests(PlacesTestBase):
         kinds = [r['kind'] for r in self.client.get(self.url, self.near()).json()['results']]
         self.assertEqual(kinds, ['accident'])
 
+    def test_danger_zone_lingers_and_has_a_radius(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        res = self.post_report(self.user, kind='theft')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()['zone_radius_m'], 300)
+        life = RoadReport.objects.get(pk=res.json()['id']).expires_at - timezone.now()
+        self.assertGreater(life, timedelta(days=13))
+        self.assertIsNone(self.post_report(self.other, kind='accident').json()['zone_radius_m'])
+
     def test_duplicate_nearby_same_kind_is_rejected_with_existing_id(self):
         first = self.post_report(self.user).json()
         res = self.post_report(self.other)

@@ -1,3 +1,4 @@
+import '../../widgets/offline_notice.dart';
 import '../../services/units.dart';
 import 'dart:async';
 
@@ -157,6 +158,7 @@ class _TrackingPageState extends State<TrackingPage> {
     final located = [for (final t in _trackers) if (t.last != null) t];
     return Column(
       children: [
+        const OfflineBanner('Fleet tracking', margin: EdgeInsets.fromLTRB(12, 8, 12, 0)),
         if (_error != null)
           Container(
             width: double.infinity,

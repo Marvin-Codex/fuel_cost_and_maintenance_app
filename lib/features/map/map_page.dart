@@ -737,6 +737,18 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'fuel_cost_and_maintenance_app',
                   ),
+                  CircleLayer(circles: [
+                    for (final report in _reports)
+                      if (report.zoneRadiusM != null)
+                        CircleMarker(
+                          point: report.point,
+                          radius: report.zoneRadiusM!.toDouble(),
+                          useRadiusInMeter: true,
+                          color: report.info.color.withOpacity(0.18),
+                          borderColor: report.info.color.withOpacity(0.7),
+                          borderStrokeWidth: 2,
+                        ),
+                  ]),
                   MarkerLayer(
                     markers: [
                       if (_user != null)

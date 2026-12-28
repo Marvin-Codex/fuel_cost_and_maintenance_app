@@ -157,6 +157,7 @@ class MapApi {
     required double lat,
     required double lng,
     required double radiusM,
+    Set<String>? kinds,
   }) async {
     final center = LatLng(lat, lng);
     final radius = radiusM.round().clamp(1, 25000);
@@ -166,15 +167,20 @@ class MapApi {
         'lng': lng.toString(),
         'radius': radius.toString(),
         'limit': '100',
+        if (kinds != null) 'kind': kinds.join(','),
       });
       final raw = _rawResults(data);
       await _safeCache(() => _cache?.saveReports(raw,
-          center: center, radiusM: radius.toDouble(), authoritative: raw.length < 100));
+          center: center,
+          radiusM: radius.toDouble(),
+          authoritative: raw.length < 100,
+          kinds: kinds));
       return raw.map(RoadReport.fromJson).toList();
     } on MapApiException catch (e) {
       final cache = _cache;
       if (!e.isOffline || cache == null) rethrow;
-      final raw = await cache.reportsNear(center: center, radiusM: radius.toDouble());
+      final raw = await cache.reportsNear(
+          center: center, radiusM: radius.toDouble(), kinds: kinds);
       return raw.map(RoadReport.fromJson).toList();
     }
   }
