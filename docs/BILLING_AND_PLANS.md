@@ -41,7 +41,7 @@ Devices are tied to vehicles: every GPS tracker / OBD gateway must be fitted to 
 - The payment form asks for the amount the customer sent (`amount_paid`); staff see it next to the expected amount and a mismatch is flagged.
 - Expiry is applied inside `resolve_access`, so every server path (API, push jobs) sees an expired plan as Free.
 - The Flutter app also judges expiry on the device clock (`Access.isExpired`): once `plan_expires_at` has passed, even offline, permissions fall back to the Free set, limits to Free limits, and vehicles beyond the Free limit become read-only.
-- Run `python manage.py migrate` for `billing.0002_amount_paid`.
+- Run `python manage.py migrate` for `billing.0002_amount_paid` and `0003_proofs_as_files`.
 
 ## 30-day online check-in (Flutter)
 
@@ -60,3 +60,7 @@ In release builds the app checks the phone at startup (native `fuelapp/integrity
 ## Signed-in sessions
 
 Each login creates an `accounts.UserSession` and puts its id in the JWTs (`sid` claim). Revoking the session (`DELETE /api/v1/auth/sessions/<id>/`, `POST .../sessions/revoke-others/`) ends both its access and refresh tokens. Changing the password revokes every other session, voids older tokens that have no `sid` (`User.tokens_valid_after`), and returns a fresh token pair for the current device. Run `python manage.py migrate` for `accounts.0006`.
+
+## Payment screenshots (files under MEDIA_ROOT)
+
+Proofs are recompressed JPEGs saved as files at `MEDIA_ROOT/payment_proofs/YYYY/MM/<random>.jpg` (`MEDIA_ROOT` env var, default `backend/media/`; mount a persistent disk there in production and back it up). They are deliberately **not** served from `MEDIA_URL`: the authenticated endpoint `/api/v1/billing/requests/<id>/proofs/<n>/` streams them only to the customer who sent them or platform staff. Deleting a request deletes its files. Migration `0003` moves any proofs already stored in the database into files.

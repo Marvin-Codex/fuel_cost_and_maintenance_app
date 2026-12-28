@@ -45,3 +45,6 @@ app.*.map.json
 # Firebase service-account keys (server secret, never commit)
 *-firebase-adminsdk-*.json
 firebase-service-account.json
+
+# Uploaded files (payment screenshots)
+backend/media/

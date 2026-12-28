@@ -11,6 +11,8 @@ from rest_framework.exceptions import ValidationError
 from access.models import Plan, PlanChange, Workspace
 from access.services import apply_expiry, default_plan, record_plan_change
 
+from django.core.files.base import ContentFile
+
 from .models import PaymentProof, PaymentRequest
 
 PERIOD_DAYS = 30
@@ -92,7 +94,10 @@ def submit_request(user, workspace, plan, months, phone, reference, images, note
                 payer_phone=phone, reference=reference, note=(note or "")[:300], amount_paid=paid,
             )
             for i, (data, ctype) in enumerate(processed):
-                PaymentProof.objects.create(request=req, position=i, data=data, content_type=ctype)
+                PaymentProof.objects.create(
+                    request=req, position=i, content_type=ctype,
+                    image=ContentFile(data, name="proof.jpg"),
+                )
     except IntegrityError:
         raise ValidationError({"detail": "You already have a payment waiting for review."})
     return req
