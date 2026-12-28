@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { changePassword, fetchProfile, updateProfile } from '../api/auth'
+import { changePassword, fetchProfile, fetchSessions, revokeOtherSessions, revokeSession, updateProfile } from '../api/auth'
 import { useAccess } from '../hooks/useAccess'
 import './Billing.css'
 import './Profile.css'
@@ -16,6 +16,27 @@ export default function Profile() {
   const [pw, setPw] = useState({ current: '', next: '', again: '' })
   const [pwBusy, setPwBusy] = useState(false)
   const [pwMsg, setPwMsg] = useState(null)
+
+  const [sessions, setSessions] = useState(null)
+  const [sessionMsg, setSessionMsg] = useState(null)
+
+  const loadSessions = () => fetchSessions().then(setSessions).catch((err) => setSessionMsg({ ok: false, text: err.message }))
+
+  useEffect(() => { loadSessions() }, [])
+
+  async function signOutDevice(id) {
+    setSessionMsg(null)
+    try { await revokeSession(id); await loadSessions() } catch (err) { setSessionMsg({ ok: false, text: err.message }) }
+  }
+
+  async function signOutOthers() {
+    setSessionMsg(null)
+    try {
+      const { signed_out: count } = await revokeOtherSessions()
+      setSessionMsg({ ok: true, text: count ? `Signed out ${count} other device${count === 1 ? '' : 's'}.` : 'No other devices were signed in.' })
+      await loadSessions()
+    } catch (err) { setSessionMsg({ ok: false, text: err.message }) }
+  }
 
   useEffect(() => {
     let live = true
@@ -54,7 +75,8 @@ export default function Profile() {
     try {
       await changePassword(pw.current, pw.next)
       setPw({ current: '', next: '', again: '' })
-      setPwMsg({ ok: true, text: 'Password changed.' })
+      setPwMsg({ ok: true, text: 'Password changed. Your other devices were signed out.' })
+      loadSessions()
     } catch (err) {
       setPwMsg({ ok: false, text: err.message })
     } finally {
@@ -119,6 +141,25 @@ export default function Profile() {
               <button type="submit" className="denied-button" disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update password'}</button>
             </div>
           </form>
+        </section>
+
+        <section className="bill-card">
+          <div className="bill-current">
+            <h3>Signed-in devices</h3>
+            <button type="button" className="denied-button" onClick={signOutOthers} disabled={!sessions || sessions.length < 2}>Sign out all other devices</button>
+          </div>
+          {sessionMsg ? <p className={sessionMsg.ok ? 'bill-muted' : 'bill-error'} role="status">{sessionMsg.text}</p> : null}
+          {sessions === null ? <p className="bill-muted">Loading…</p> : sessions.map((row) => (
+            <div className="bill-row session-row" key={row.id}>
+              <div>
+                <strong>{row.device}</strong>{row.current ? <span className="bill-status approved">This device</span> : null}
+                <div className="bill-muted">
+                  {row.ip_address ? `${row.ip_address} · ` : ''}last active {new Date(row.last_seen_at).toLocaleString()} · signed in {new Date(row.created_at).toLocaleDateString()}
+                </div>
+              </div>
+              {row.current ? null : <button type="button" className="denied-button" onClick={() => signOutDevice(row.id)}>Sign out</button>}
+            </div>
+          ))}
         </section>
       </div>
     </main>

@@ -147,7 +147,7 @@ CORS_ALLOW_ALL_ORIGINS = DEBUG
 # Django REST Framework — every endpoint requires JWT auth by default
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'accounts.sessions.SessionJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',

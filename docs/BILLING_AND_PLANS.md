@@ -56,3 +56,7 @@ The phone records the last time it reached the server (`last_online_check`, upda
 ## Rooted / jailbroken phones
 
 In release builds the app checks the phone at startup (native `fuelapp/integrity` channel: `su`/Magisk files and test-keys on Android; jailbreak files and a sandbox write test on iOS). If it looks compromised the app shows "This device is not supported" and starts nothing (no push, no background sync). This is app-side only; nothing is sent to the server. Debug builds and emulators are exempt. Hidden root (e.g. Magisk DenyList) can bypass it.
+
+## Signed-in sessions
+
+Each login creates an `accounts.UserSession` and puts its id in the JWTs (`sid` claim). Revoking the session (`DELETE /api/v1/auth/sessions/<id>/`, `POST .../sessions/revoke-others/`) ends both its access and refresh tokens. Changing the password revokes every other session, voids older tokens that have no `sid` (`User.tokens_valid_after`), and returns a fresh token pair for the current device. Run `python manage.py migrate` for `accounts.0006`.

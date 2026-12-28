@@ -261,5 +261,9 @@ class LoginSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
+        from .sessions import start_session, token_pair
+
+        session = start_session(self.user, self.context.get('request'))
+        data.update(token_pair(self.user, session))
         data['user'] = UserSerializer(self.user).data
         return data

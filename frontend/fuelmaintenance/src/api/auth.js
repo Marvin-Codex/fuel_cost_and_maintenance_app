@@ -380,13 +380,34 @@ export async function updateProfile(fields) {
 }
 
 /** Change the signed-in user's password. */
-export function changePassword(currentPassword, newPassword) {
-  return sendJson(
+export async function changePassword(currentPassword, newPassword) {
+  const data = await sendJson(
     'POST',
     '/api/v1/auth/password/',
     { current_password: currentPassword, new_password: newPassword },
     'Unable to change your password.',
   )
+  // Every other device was signed out; this one carries on with the fresh tokens.
+  const session = readSession()
+  if (data.access && session?.store) saveTokens(data.access, data.refresh, session.store)
+  return data
+}
+
+/** Devices currently signed in to this account. */
+export function fetchSessions() {
+  return sendJson('GET', '/api/v1/auth/sessions/', undefined, 'Unable to load your sessions.')
+}
+
+/** Sign one device out. */
+export function revokeSession(id) {
+  return authenticatedFetch(`/api/v1/auth/sessions/${id}/`, { method: 'DELETE' }).then((response) => {
+    if (!response.ok && response.status !== 404) throw new Error('Unable to sign that device out.')
+  })
+}
+
+/** Sign out every device except this one. */
+export function revokeOtherSessions() {
+  return sendJson('POST', '/api/v1/auth/sessions/revoke-others/', {}, 'Unable to sign out the other devices.')
 }
 
 function cacheUser(user) {
