@@ -196,6 +196,7 @@ class MapCache {
     required LatLng center,
     required double radiusM,
     required bool authoritative,
+    Set<String>? kinds,
   }) async {
     await _ensure();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -210,6 +211,10 @@ class MapCache {
       if (authoritative) {
         final keep = reports.map((r) => r['id'].toString()).toSet();
         for (final row in await _within('map_reports', center, radiusM)) {
+          if (kinds != null &&
+              !kinds.contains((jsonDecode(row.$2) as Map)['kind'])) {
+            continue; // a filtered fetch says nothing about other kinds
+          }
           if (!keep.contains(row.$1)) {
             await _db.customStatement('DELETE FROM map_reports WHERE id = ?', [row.$1]);
           }
@@ -219,7 +224,7 @@ class MapCache {
   }
 
   Future<List<Map<String, dynamic>>> reportsNear(
-      {required LatLng center, required double radiusM}) async {
+      {required LatLng center, required double radiusM, Set<String>? kinds}) async {
     await _ensure();
     final now = DateTime.now().millisecondsSinceEpoch;
     final out = <Map<String, dynamic>>[];
@@ -227,6 +232,7 @@ class MapCache {
       final r = jsonDecode(row.$2) as Map<String, dynamic>;
       final exp = DateTime.tryParse('${r['expires_at']}')?.millisecondsSinceEpoch;
       if (exp != null && exp < now) continue; // expired reports are never shown
+      if (kinds != null && !kinds.contains(r['kind'])) continue;
       r['distance_m'] = _distance
           .as(LengthUnit.Meter, center, LatLng(_d(r['latitude']), _d(r['longitude'])))
           .round();

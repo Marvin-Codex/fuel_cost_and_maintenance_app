@@ -347,7 +347,7 @@ class _DashboardPageState extends State<DashboardPage> {
     MapIconSize.current.value =
         MapIconSize.parse(await _vehicleStore.setting(MapIconSize.storageKey));
     if ((await _vehicleStore.setting(DangerWatch.storageKey)) == 'on') {
-      unawaited(DangerWatch.instance.start(_api));
+      unawaited(DangerWatch.instance.start(_api, cache: _mapCache));
     }
     await _fuelStore.load();
     await _tripStore.load();
@@ -1175,7 +1175,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       value: dangerWatch,
                       onChanged: (value) async {
                         if (value) {
-                          final ok = await DangerWatch.instance.start(_api);
+                          final ok = await DangerWatch.instance.start(_api, cache: _mapCache);
                           if (!ok && mounted) {
                             ScaffoldMessenger.of(this.context).showSnackBar(
                                 const SnackBar(
@@ -2279,6 +2279,7 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         api: _api,
         vehicleStore: _vehicleStore,
+        mapCache: _mapCache,
         fuelStore: _fuelStore,
         priceFor: _priceFor,
         onChanged: () => setState(() {}),
@@ -2292,7 +2293,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onSync: _syncNow,
         onChanged: () => setState(() {}),
       ),
-      PlanTripPage(api: _api),
+      PlanTripPage(api: _api, cache: _mapCache),
       TelemetryPage(
         api: _api,
         vehicle: _vehicleStore.vehicles

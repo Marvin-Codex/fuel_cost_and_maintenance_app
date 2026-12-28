@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../features/map/danger_zones.dart';
 import '../features/map/map_api.dart';
+import '../features/map/map_cache.dart';
 import 'api_service.dart';
 import 'danger_alerts.dart';
 
@@ -28,7 +29,7 @@ class DangerWatch {
   bool get running => _sub != null;
 
   /// Starts watching. Returns false when location permission is refused.
-  Future<bool> start(ApiService api) async {
+  Future<bool> start(ApiService api, {MapCache? cache}) async {
     if (running) return true;
     if (!await Geolocator.isLocationServiceEnabled()) return false;
     var permission = await Geolocator.checkPermission();
@@ -39,7 +40,7 @@ class DangerWatch {
         permission == LocationPermission.deniedForever) {
       return false;
     }
-    final map = MapApi(api);
+    final map = MapApi(api, cache: cache);
     _sub = Geolocator.getPositionStream(locationSettings: _settings()).listen(
       (p) => _onPosition(map, LatLng(p.latitude, p.longitude)),
       onError: (_) {},

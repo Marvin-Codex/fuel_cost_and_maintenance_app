@@ -33,13 +33,18 @@ class DangerZones {
 
   /// Loads active zones around the points (spaced along a route, or just the one position).
   /// Failures are swallowed: a warning is a bonus, never a reason to block a trip.
+  /// Kinds drawn as zones; asking only for these keeps pins out of the 100-report limit.
+  static const kinds = {'theft', 'robbery', 'unsafe', 'suspicious'};
+
+  /// Zones come from the offline cache when there is no connection. They keep the expiry the
+  /// server gave them and only get a later one when the phone syncs again.
   static Future<DangerZones> load(MapApi api, List<LatLng> around,
       {double radiusM = 15000}) async {
     final seen = <String, RoadReport>{};
     for (final p in around) {
       try {
         final found = await api.reportsNearby(
-            lat: p.latitude, lng: p.longitude, radiusM: radiusM);
+            lat: p.latitude, lng: p.longitude, radiusM: radiusM, kinds: kinds);
         for (final r in onlyZones(found)) {
           seen[r.id] = r;
         }

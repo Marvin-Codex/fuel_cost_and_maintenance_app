@@ -11,6 +11,7 @@ import '../core/app_theme.dart';
 import '../features/map/danger_zones.dart';
 import '../services/danger_alerts.dart';
 import '../features/map/map_api.dart';
+import '../features/map/map_cache.dart';
 import '../features/tracking/tracker_api.dart';
 import '../features/tracking/tracker_models.dart';
 import '../features/tracking/tracker_position_source.dart';
@@ -46,7 +47,11 @@ class TripsPage extends StatefulWidget {
     this.priceFor,
     this.api,
     this.vehicleStore,
+    this.mapCache,
   });
+
+  /// Offline copy of danger zones for alerts without a connection.
+  final MapCache? mapCache;
 
   /// When given, a vehicle with a live GPS tracker records trips from the tracker, not the phone.
   final ApiService? api;
@@ -112,7 +117,7 @@ class _TripsPageState extends State<TripsPage>
             const Distance().as(LengthUnit.Meter, _zonesAt!, here) > 4000);
     if (stale && !_zonesLoading) {
       _zonesLoading = true;
-      DangerZones.load(MapApi(api), [here], radiusM: 8000).then((z) {
+      DangerZones.load(MapApi(api, cache: widget.mapCache), [here], radiusM: 8000).then((z) {
         _zones = z;
         _zonesAt = here;
         _zonesAtTime = DateTime.now();

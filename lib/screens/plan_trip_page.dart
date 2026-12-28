@@ -6,14 +6,16 @@ import 'package:latlong2/latlong.dart';
 import '../core/app_theme.dart';
 import '../features/map/danger_zones.dart';
 import '../features/map/map_api.dart';
+import '../features/map/map_cache.dart';
 import '../services/api_service.dart';
 import '../services/units.dart';
 import '../widgets/place_search_field.dart';
 import '../widgets/pull_to_refresh.dart';
 
 class PlanTripPage extends StatefulWidget {
-  const PlanTripPage({super.key, required this.api});
+  const PlanTripPage({super.key, required this.api, this.cache});
   final ApiService api;
+  final MapCache? cache;
 
   @override
   State<PlanTripPage> createState() => _PlanTripPageState();
@@ -39,7 +41,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
   LatLng? _origin;
   LatLng? _destination;
   final MapController _mapController = MapController();
-  late final MapApi _places = MapApi(widget.api);
+  late final MapApi _places = MapApi(widget.api, cache: widget.cache);
 
   @override
   void dispose() {
