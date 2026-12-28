@@ -10,9 +10,12 @@ import '../services/api_service.dart';
 /// the customer pays a mobile-money number, then sends the reference and up to five
 /// screenshots; staff approve or reject (with a reason) and the package changes.
 class BillingPage extends StatefulWidget {
-  const BillingPage({super.key, required this.api});
+  const BillingPage({super.key, required this.api, this.welcome = false});
 
   final ApiService api;
+
+  /// Shown right after sign-up: explains the Free start and lets the person skip.
+  final bool welcome;
 
   @override
   State<BillingPage> createState() => _BillingPageState();
@@ -84,11 +87,21 @@ class _BillingPageState extends State<BillingPage> {
     return '$currency $grouped';
   }
 
+  static const _gap = SizedBox(height: 12);
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
     return Scaffold(
-      appBar: AppBar(title: const Text('Billing')),
+      appBar: AppBar(
+        title: Text(widget.welcome ? 'Choose your package' : 'Billing'),
+        actions: [
+          if (widget.welcome)
+            TextButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Text('Skip')),
+        ],
+      ),
       body: data == null
           ? Center(
               child: _error != null
@@ -99,17 +112,19 @@ class _BillingPageState extends State<BillingPage> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   if (_error != null)
-                    Text(_error!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  _current(data),
-                  const SizedBox(height: 12),
-                  _usage(data),
-                  const SizedBox(height: 12),
-                  if (data['pending'] != null) _pending(data['pending']),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(_error!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ),
+                  if (widget.welcome) ...[_welcomeCard(), _gap],
+                  _hero(data),
+                  _gap,
+                  if (data['pending'] != null) ...[_pending(data['pending']), _gap],
                   if (_choice != null)
                     _PayForm(
                       api: widget.api,
@@ -122,11 +137,20 @@ class _BillingPageState extends State<BillingPage> {
                         _load();
                       },
                     )
-                  else
+                  else ...[
+                    _sectionTitle('Packages'),
                     ..._plans(data),
-                  const SizedBox(height: 12),
+                  ],
+                  if (widget.welcome && _choice == null) ...[
+                    _gap,
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: const Text('Continue with Free for now'),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
                   _requests(data),
-                  const SizedBox(height: 12),
+                  _gap,
                   _history(data),
                 ],
               ),
@@ -134,40 +158,135 @@ class _BillingPageState extends State<BillingPage> {
     );
   }
 
-  Widget _current(Map<String, dynamic> d) {
+  Widget _sectionTitle(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      );
+
+  Widget _welcomeCard() {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withOpacity(0.6),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.celebration_outlined, color: theme.colorScheme.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text("Welcome! You're starting on the Free package",
+                style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+                'Free covers one vehicle with fuel, trips and service tracking. Want more vehicles, reports and alerts? Pick a package below, or skip and upgrade any time from your profile.',
+                style: theme.textTheme.bodySmall),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// Current package, how long it lasts, and how much of each limit is used.
+  Widget _hero(Map<String, dynamic> d) {
     final plan = d['plan'] as Map;
     final theme = Theme.of(context);
     final scheduled = d['scheduled_plan'] as String?;
     final expires = d['expires_at'] as String?;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Current package', style: theme.textTheme.labelMedium),
-          Text('${plan['name']}', style: theme.textTheme.headlineSmall),
-          if (expires != null)
-            Text(
-                'Active until ${_day(expires)}${d['days_left'] != null ? ' · ${d['days_left']} days left' : ''}')
-          else
-            Text(plan['monthly'] == 0 ? 'Free package' : 'No expiry date'),
-          if (scheduled != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                  'Moves to $scheduled when this period ends. Your data stays; vehicles beyond the new limit become read-only.',
-                  style: TextStyle(color: theme.colorScheme.tertiary)),
-            ),
-          const SizedBox(height: 8),
-          if (scheduled != null)
-            OutlinedButton(
-                onPressed: _busy ? null : () => _downgrade(false),
-                child: const Text('Keep my package'))
-          else if (expires != null)
-            OutlinedButton(
-                onPressed: _busy ? null : () => _confirmDowngrade(),
-                child: const Text('Downgrade to Free')),
-        ]),
+    final daysLeft = d['days_left'];
+    final limits = Map<String, dynamic>.from(d['limits'] as Map);
+    final onGrad = theme.colorScheme.onPrimary;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [theme.colorScheme.primary, theme.colorScheme.tertiary],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
       ),
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('CURRENT PACKAGE',
+              style: theme.textTheme.labelSmall
+                  ?.copyWith(color: onGrad.withOpacity(0.8), letterSpacing: 1.2)),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+                color: onGrad.withOpacity(0.18),
+                borderRadius: BorderRadius.circular(20)),
+            child: Text(
+                expires == null
+                    ? (plan['monthly'] == 0 ? 'Free' : 'No expiry')
+                    : (daysLeft != null ? '$daysLeft days left' : 'Active'),
+                style: theme.textTheme.labelSmall?.copyWith(color: onGrad)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('${plan['name']}',
+            style: theme.textTheme.headlineMedium
+                ?.copyWith(color: onGrad, fontWeight: FontWeight.w700)),
+        if (expires != null)
+          Text('Active until ${_day(expires)}',
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: onGrad.withOpacity(0.9))),
+        if (scheduled != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+                'Moves to $scheduled when this period ends. Your data stays; vehicles beyond the new limit become read-only.',
+                style: theme.textTheme.bodySmall?.copyWith(color: onGrad)),
+          ),
+        const SizedBox(height: 16),
+        for (final e in limits.entries) _usageBar(e.key, e.value as Map, onGrad),
+        if (scheduled != null || expires != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: scheduled != null
+                ? TextButton(
+                    style: TextButton.styleFrom(foregroundColor: onGrad),
+                    onPressed: _busy ? null : () => _downgrade(false),
+                    child: const Text('Keep my package'))
+                : TextButton(
+                    style: TextButton.styleFrom(foregroundColor: onGrad),
+                    onPressed: _busy ? null : _confirmDowngrade,
+                    child: const Text('Downgrade to Free')),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _usageBar(String key, Map v, Color onGrad) {
+    final limit = v['limit'] as num?;
+    final used = (v['used'] as num?) ?? 0;
+    final frac = limit == null || limit == 0 ? 0.0 : (used / limit).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text(_limitLabels[key] ?? key,
+                  style: TextStyle(color: onGrad.withOpacity(0.9)))),
+          Text('$used / ${limit ?? '∞'}',
+              style: TextStyle(color: onGrad, fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: limit == null ? 0.04 : frac,
+            minHeight: 6,
+            backgroundColor: onGrad.withOpacity(0.2),
+            valueColor: AlwaysStoppedAnimation(
+                frac >= 1 ? Colors.amberAccent : onGrad),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -205,91 +324,109 @@ class _BillingPageState extends State<BillingPage> {
     'drivers': 'Assigned drivers',
   };
 
-  Widget _usage(Map<String, dynamic> d) {
-    final limits = Map<String, dynamic>.from(d['limits'] as Map);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Usage', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 6),
-          for (final e in limits.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(children: [
-                Expanded(child: Text(_limitLabels[e.key] ?? e.key)),
-                Text(
-                    '${(e.value as Map)['used']} / ${(e.value as Map)['limit'] ?? 'Unlimited'}',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-              ]),
-            ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _pending(Map p) => Card(
-        color: Theme.of(context).colorScheme.tertiaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-              'Payment waiting for review: ${p['plan_name']} · ${p['months']} month(s) · ref ${p['reference']}. You will be notified when it is reviewed.'),
+  Widget _pending(Map p) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.tertiaryContainer,
+          borderRadius: BorderRadius.circular(14),
         ),
+        child: Row(children: [
+          const Icon(Icons.hourglass_top_rounded),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+                'Payment waiting for review: ${p['plan_name']} · ${p['months']} month(s) · ref ${p['reference']}. You will be notified when it is reviewed.'),
+          ),
+        ]),
       );
 
   List<Widget> _plans(Map<String, dynamic> d) {
     final pending = d['pending'] != null;
+    final theme = Theme.of(context);
+    final plans = (d['plans'] as List).cast<Map>();
     return [
-      for (final raw in d['plans'] as List)
+      for (var i = 0; i < plans.length; i++)
         Builder(builder: (context) {
-          final p = Map<String, dynamic>.from(raw as Map);
+          final p = Map<String, dynamic>.from(plans[i]);
           final limits = Map<String, dynamic>.from(p['limits'] as Map);
-          return Card(
-            shape: p['is_current'] == true
-                ? RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                        color: Theme.of(context).colorScheme.primary))
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${p['name']}',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    Text(
-                        p['contact_sales'] == true
-                            ? 'Contact us'
-                            : (p['monthly'] as num) > 0
-                                ? '${_money(p['monthly'] as num, '${p['currency']}')} / month'
-                                : 'Free',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    if ((p['description'] as String?)?.isNotEmpty ?? false)
-                      Text('${p['description']}',
-                          style: Theme.of(context).textTheme.bodySmall),
-                    const SizedBox(height: 6),
-                    for (final e in limits.entries)
-                      Text(
-                          '• ${e.value ?? 'Unlimited'} ${(_limitLabels[e.key] ?? e.key).toLowerCase()}'),
-                    for (final f in (p['features'] as List).cast<String>())
-                      if (_featureLabels.containsKey(f))
-                        Text('• ${_featureLabels[f]}'),
-                    const SizedBox(height: 8),
-                    if (p['purchasable'] == true)
-                      FilledButton(
-                        onPressed:
-                            pending ? null : () => setState(() => _choice = p),
-                        child: Text(p['is_current'] == true ? 'Renew' : 'Choose'),
-                      )
-                    else if (p['is_current'] == true)
-                      const Text('Current'),
-                  ]),
+          final isCurrent = p['is_current'] == true;
+          final price = p['contact_sales'] == true
+              ? 'Contact us'
+              : (p['monthly'] as num) > 0
+                  ? _money(p['monthly'] as num, '${p['currency']}')
+                  : 'Free';
+          final perMonth = p['contact_sales'] != true && (p['monthly'] as num) > 0;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isCurrent
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outlineVariant,
+                width: isCurrent ? 2 : 1,
+              ),
             ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text('${p['name']}',
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                if (isCurrent)
+                  Chip(
+                      label: const Text('Current'),
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: theme.colorScheme.primaryContainer),
+              ]),
+              const SizedBox(height: 4),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(price,
+                    style: theme.textTheme.headlineSmall
+                        ?.copyWith(color: theme.colorScheme.primary)),
+                if (perMonth)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, bottom: 3),
+                    child: Text('/ month', style: theme.textTheme.bodySmall),
+                  ),
+              ]),
+              if ((p['description'] as String?)?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 6),
+                Text('${p['description']}', style: theme.textTheme.bodySmall),
+              ],
+              const SizedBox(height: 12),
+              for (final e in limits.entries)
+                _tick('${e.value ?? 'Unlimited'} ${(_limitLabels[e.key] ?? e.key).toLowerCase()}'),
+              for (final f in (p['features'] as List).cast<String>())
+                if (_featureLabels.containsKey(f)) _tick(_featureLabels[f]!),
+              if (p['purchasable'] == true) ...[
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: pending ? null : () => setState(() => _choice = p),
+                    child: Text(isCurrent ? 'Renew' : 'Choose ${p['name']}'),
+                  ),
+                ),
+              ],
+            ]),
           );
         }),
     ];
   }
+
+  Widget _tick(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.check_circle_outline,
+              size: 18, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text)),
+        ]),
+      );
 
   static const _featureLabels = {
     'predictions.use': 'Fuel predictions',
@@ -302,14 +439,24 @@ class _BillingPageState extends State<BillingPage> {
     'members.manage': 'Team members',
   };
 
+  Color _statusColor(String status, ColorScheme c) => switch (status) {
+        'approved' => Colors.green,
+        'rejected' => c.error,
+        _ => Colors.orange,
+      };
+
   Widget _requests(Map<String, dynamic> d) {
     final list = (d['requests'] as List).cast<Map>();
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Payments', style: Theme.of(context).textTheme.titleMedium),
-          if (list.isEmpty) const Text('No payments yet.'),
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text('Payments (${list.length})'),
+        initiallyExpanded: list.isNotEmpty && list.length <= 3,
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        children: [
+          if (list.isEmpty) const Align(alignment: Alignment.centerLeft, child: Text('No payments yet.')),
           for (final r in list)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -319,9 +466,13 @@ class _BillingPageState extends State<BillingPage> {
                   '${_day('${r['created_at']}')} · ref ${r['reference']}'
                   '${(r['review_message'] as String).isNotEmpty ? '\n${r['review_message']}' : ''}'),
               isThreeLine: (r['review_message'] as String).isNotEmpty,
-              trailing: Chip(label: Text('${r['status']}')),
+              trailing: Text('${r['status']}'.toUpperCase(),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _statusColor('${r['status']}', Theme.of(context).colorScheme))),
             ),
-        ]),
+        ],
       ),
     );
   }
@@ -329,12 +480,14 @@ class _BillingPageState extends State<BillingPage> {
   Widget _history(Map<String, dynamic> d) {
     final list = (d['history'] as List).cast<Map>();
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Package history',
-              style: Theme.of(context).textTheme.titleMedium),
-          if (list.isEmpty) const Text('No changes yet.'),
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text('Package history (${list.length})'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        children: [
+          if (list.isEmpty) const Align(alignment: Alignment.centerLeft, child: Text('No changes yet.')),
           for (final c in list)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -343,7 +496,7 @@ class _BillingPageState extends State<BillingPage> {
               subtitle: Text(
                   '${_day('${c['created_at']}')}${c['note'] != '' ? ' · ${c['note']}' : ''}'),
             ),
-        ]),
+        ],
       ),
     );
   }
@@ -435,24 +588,37 @@ class _PayFormState extends State<_PayForm> {
     final monthly = widget.plan['monthly'] as num;
     final currency = '${widget.plan['currency']}';
     final number = '${widget.pay['number'] ?? ''}';
+    final theme = Theme.of(context);
+    const gap = SizedBox(height: 16);
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Pay for ${widget.plan['name']}',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          Text('Pay for ${widget.plan['name']}', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer.withOpacity(0.5),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Step 1 · Send ${widget.money(monthly * _months, currency)} by mobile money to',
+                  style: theme.textTheme.bodySmall),
+              const SizedBox(height: 6),
+              SelectableText(
+                  number.isEmpty ? 'the number the administrator will provide' : number,
+                  style: theme.textTheme.headlineSmall),
+              if ('${widget.pay['name'] ?? ''}'.isNotEmpty) Text('${widget.pay['name']}'),
+            ]),
+          ),
+          const SizedBox(height: 14),
           Text(
-              '1. Send ${widget.money(monthly * _months, currency)} by mobile money to:'),
-          SelectableText(
-              number.isEmpty ? 'the number the administrator will provide' : number,
-              style: Theme.of(context).textTheme.titleLarge),
-          if ('${widget.pay['name'] ?? ''}'.isNotEmpty)
-            Text('${widget.pay['name']}'),
-          const SizedBox(height: 6),
-          const Text(
-              '2. Enter the details below and attach up to 5 screenshots of the payment message.\n3. We check it and activate your package; you will be notified.'),
-          const SizedBox(height: 12),
+              'Step 2 · Enter the details and attach up to 5 screenshots of the payment message.\nStep 3 · We check it and activate your package; you will be notified.',
+              style: theme.textTheme.bodySmall),
+          gap,
           DropdownButtonFormField<int>(
             value: _months,
             decoration: const InputDecoration(labelText: 'Months'),
@@ -465,23 +631,27 @@ class _PayFormState extends State<_PayForm> {
             ],
             onChanged: (v) => setState(() => _months = v ?? 1),
           ),
+          gap,
           TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
               decoration:
                   const InputDecoration(labelText: 'Phone number you paid from')),
+          gap,
           TextField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: 'Amount you sent ($currency)')),
+          gap,
           TextField(
               controller: _reference,
               decoration: const InputDecoration(
                   labelText: 'Transaction reference / ID')),
+          gap,
           TextField(
               controller: _note,
               decoration: const InputDecoration(labelText: 'Note (optional)')),
-          const SizedBox(height: 10),
+          gap,
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (var i = 0; i < _images.length; i++)
               Stack(children: [
