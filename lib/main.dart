@@ -251,7 +251,7 @@ class _DashboardPageState extends State<DashboardPage> {
           snapshotUser != null &&
           snapshotUser.isNotEmpty &&
           snapshotUser == cachedUserId;
-      if (snapshotUsable) applyAccessSnapshot(snapshot);
+      if (snapshotUsable) applyAccessSnapshot(snapshot, fromServer: false);
       if (mounted) {
         setState(() {
           _hasSession = token != null && token.isNotEmpty;
@@ -328,6 +328,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _loadStores() async {
     await _vehicleStore.load();
+    unawaited(_loadCheckIn());
     _priceBook = FuelPriceBook.fromJsonString(
         await _vehicleStore.setting(FuelPriceBook.storageKey));
     await _fuelStore.load();
@@ -762,7 +763,36 @@ class _DashboardPageState extends State<DashboardPage> {
     await _syncNow();
   }
 
-  void applyAccessSnapshot(Map<String, dynamic> snapshot) {
+  static const _checkInKey = 'last_online_check';
+  DateTime? _lastOnlineCheck;
+
+  Future<void> _loadCheckIn() async {
+    final raw = await _vehicleStore.setting(_checkInKey);
+    var at = raw == null ? null : DateTime.tryParse(raw);
+    if (at == null) {
+      // First run of this version: the 30 days start now.
+      at = DateTime.now();
+      await _vehicleStore.putSetting(_checkInKey, at.toIso8601String());
+    }
+    if (mounted) setState(() => _lastOnlineCheck = at);
+  }
+
+  int get _daysSinceCheckIn => _lastOnlineCheck == null
+      ? 0
+      : Access.clock().difference(_lastOnlineCheck!).inDays;
+
+  bool get _checkInOverdue =>
+      _hasSession && _daysSinceCheckIn >= Access.checkInDays;
+
+  /// Paid packages are locked until the phone syncs; Free ones only get a reminder.
+  bool get _mustGoOnline => _checkInOverdue && _access.isPaid;
+
+  void applyAccessSnapshot(Map<String, dynamic> snapshot, {bool fromServer = true}) {
+    if (fromServer) {
+      final now = DateTime.now();
+      _lastOnlineCheck = now;
+      unawaited(_vehicleStore.putSetting(_checkInKey, now.toIso8601String()));
+    }
     unawaited(_api.cacheAccessSnapshot(snapshot));
     final workspaces = (snapshot['workspaces'] as List?)
             ?.whereType<Map<String, dynamic>>()
@@ -2246,14 +2276,33 @@ class _DashboardPageState extends State<DashboardPage> {
         ],
       ),
       body: SafeArea(
-        child: AnimatedSwitcher(
+        child: _mustGoOnline
+            ? _CheckInRequired(
+                days: _daysSinceCheckIn,
+                syncing: _syncing,
+                online: _isOnline,
+                onSync: _syncNow)
+            : Column(children: [
+          if (_checkInOverdue)
+            MaterialBanner(
+              content: Text(
+                  "You haven't synced in $_daysSinceCheckIn days. Connect to the internet and sync to keep your data backed up."),
+              leading: const Icon(Icons.cloud_off_outlined),
+              actions: [
+                TextButton(
+                    onPressed: _syncing ? null : _syncNow,
+                    child: const Text('Sync now')),
+              ],
+            ),
+          Expanded(child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
           switchInCurve: Curves.easeOutCubic,
           child: KeyedSubtree(
             key: ValueKey(safeIndex),
             child: pages[safeIndex],
           ),
-        ),
+        )),
+        ]),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
@@ -3633,3 +3682,47 @@ IconData _vehicleIcon(VehicleType type) => switch (type) {
       VehicleType.van => Icons.airport_shuttle_outlined,
       _ => Icons.directions_car_outlined,
     };
+
+/// Shown instead of the app when a paid package has not checked in for 30 days.
+class _CheckInRequired extends StatelessWidget {
+  const _CheckInRequired({
+    required this.days,
+    required this.syncing,
+    required this.online,
+    required this.onSync,
+  });
+
+  final int days;
+  final bool syncing;
+  final bool online;
+  final VoidCallback onSync;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_sync_outlined, size: 56),
+            const SizedBox(height: 16),
+            Text('Go online to continue',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              "This phone hasn't synced in $days days. Your package needs a periodic online check, and your offline records stay safe on this phone. Connect to the internet and sync to continue.",
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: syncing ? null : onSync,
+              icon: syncing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.sync),
+              label: Text(online ? 'Sync now' : 'Waiting for connection'),
+            ),
+          ]),
+        ),
+      );
+}

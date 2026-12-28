@@ -42,3 +42,9 @@ Devices are tied to vehicles: every GPS tracker / OBD gateway must be fitted to 
 - Expiry is applied inside `resolve_access`, so every server path (API, push jobs) sees an expired plan as Free.
 - The Flutter app also judges expiry on the device clock (`Access.isExpired`): once `plan_expires_at` has passed, even offline, permissions fall back to the Free set, limits to Free limits, and vehicles beyond the Free limit become read-only.
 - Run `python manage.py migrate` for `billing.0002_amount_paid`.
+
+## 30-day online check-in (Flutter)
+
+The phone records the last time it reached the server (`last_online_check`, updated whenever an access snapshot is fetched). After 30 days without one:
+- **Paid packages**: the app shows a "Go online to continue" screen until a sync succeeds (offline records stay on the phone).
+- **Free package**: only a "You haven't synced in N days" banner with a Sync now button.

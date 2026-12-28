@@ -237,6 +237,13 @@ class Access {
     'vehicles': freeVehicleLimit, 'members': 1, 'share_links': 0, 'drivers': 0,
   };
 
+  /// Days a phone may stay offline before it must check in with the server.
+  static const checkInDays = 30;
+
+  /// On a paid, unexpired package (anything beyond the Free permissions).
+  bool get isPaid =>
+      !isSuperuser && !isExpired && permissions.any((c) => !freeCodes.contains(c));
+
   /// The paid period has ended. Judged on the device clock, so it applies even offline,
   /// without waiting for the server to say so: an expired package behaves as Free.
   bool get isExpired {

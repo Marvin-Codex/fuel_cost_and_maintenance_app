@@ -61,4 +61,15 @@ void main() {
     expect(access.isVehicleReadOnly('a', activeIdsOldestFirst: order), isFalse);
     expect(access.isVehicleReadOnly('b', activeIdsOldestFirst: order), isTrue);
   });
+
+  test('only paid, unexpired packages count as paid for the check-in rule', () {
+    Access.clock = DateTime.now;
+    final pro = Access.fromSnapshot({
+      'permissions': ['vehicles.view', 'costs.view'],
+      'plan_expires_at': '2099-01-01T00:00:00Z',
+    });
+    final free = Access.fromSnapshot({'permissions': ['vehicles.view']});
+    expect(pro.isPaid, isTrue);
+    expect(free.isPaid, isFalse);
+  });
 }
