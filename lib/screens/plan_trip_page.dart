@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../core/app_theme.dart';
+import '../features/map/danger_zones.dart';
 import '../features/map/map_api.dart';
 import '../services/api_service.dart';
 import '../services/units.dart';
@@ -34,6 +35,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
   String? _error;
   List<_RouteOption> _routes = const [];
   int _selectedIndex = 0;
+  DangerZones _zones = DangerZones.empty;
   LatLng? _origin;
   LatLng? _destination;
   final MapController _mapController = MapController();
@@ -178,7 +180,15 @@ class _PlanTripPageState extends State<PlanTripPage> {
         _loading = false;
         _routes = parsed;
         _selectedIndex = 0;
+        _zones = DangerZones.empty;
       });
+      if (parsed.isNotEmpty) {
+        // Reported danger zones near the first route (alternatives run close to it).
+        DangerZones.load(_places, DangerZones.sample(parsed.first.points))
+            .then((zones) {
+          if (mounted) setState(() => _zones = zones);
+        });
+      }
       if (parsed.isNotEmpty && parsed.first.points.isNotEmpty) {
         _mapController.fitCamera(
           CameraFit.coordinates(
@@ -193,6 +203,36 @@ class _PlanTripPageState extends State<PlanTripPage> {
         _error = 'Route failed: $e';
       });
     }
+  }
+
+  /// Warning for the chosen route when it crosses reported danger zones.
+  Widget _dangerCard() {
+    if (_routes.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final hits = _zones.alongRoute(_routes[_selectedIndex].points);
+    if (hits.isEmpty) return const SizedBox.shrink();
+    final kinds = {for (final z in hits) z.info.label}.join(', ');
+    final safer = [
+      for (var i = 0; i < _routes.length; i++)
+        if (i != _selectedIndex && _zones.alongRoute(_routes[i].points).isEmpty)
+          i + 1
+    ];
+    return AppCard(
+      color: scheme.errorContainer,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.warning_amber_rounded, color: scheme.error),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'This route passes ${hits.length} reported danger zone'
+            '${hits.length == 1 ? '' : 's'} ($kinds).'
+            '${safer.isEmpty ? '' : ' Route ${safer.first} avoids them.'} '
+            'Reports come from other drivers and may be out of date.',
+            style: TextStyle(color: scheme.onErrorContainer),
+          ),
+        ),
+      ]),
+    );
   }
 
   LatLng? _parse(String value) {
@@ -391,6 +431,17 @@ class _PlanTripPageState extends State<PlanTripPage> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'fuel_cost_and_maintenance_app',
               ),
+              CircleLayer(circles: [
+                for (final z in _zones.zones)
+                  CircleMarker(
+                    point: z.point,
+                    radius: z.zoneRadiusM!.toDouble(),
+                    useRadiusInMeter: true,
+                    color: z.info.color.withOpacity(0.18),
+                    borderColor: z.info.color.withOpacity(0.7),
+                    borderStrokeWidth: 2,
+                  ),
+              ]),
               PolylineLayer(
                 polylines: [
                   for (int i = 0; i < _routes.length; i++)
@@ -447,6 +498,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
           ),
         ),
         if (_routes.isNotEmpty) ...[
+          _dangerCard(),
           const SectionHeader('Route alternatives'),
           for (int i = 0; i < _routes.length; i++)
             AppCard(
