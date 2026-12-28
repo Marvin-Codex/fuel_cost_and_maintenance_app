@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import 'incident_stats_page.dart';
 import 'map_api.dart';
 import 'map_models.dart';
 
@@ -41,6 +42,7 @@ class _MapModerationPageState extends State<MapModerationPage> {
               ButtonSegment(value: 1, label: Text('Edits')),
               ButtonSegment(value: 2, label: Text('Flags')),
               ButtonSegment(value: 3, label: Text('Activity')),
+              ButtonSegment(value: 4, label: Text('Incidents')),
             ],
             selected: {_tab},
             onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -51,7 +53,8 @@ class _MapModerationPageState extends State<MapModerationPage> {
             0 => _PlacesQueue(key: const ValueKey('places'), api: widget.api),
             1 => _EditsQueue(key: const ValueKey('edits'), api: widget.api),
             2 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
-            _ => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
+            3 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
+            _ => IncidentStatsPage(key: const ValueKey('incidents'), api: widget.api),
           },
         ),
       ],

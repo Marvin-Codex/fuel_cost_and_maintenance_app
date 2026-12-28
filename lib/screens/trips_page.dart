@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import '../services/gps_service.dart';
 import '../core/app_theme.dart';
 import '../features/map/danger_zones.dart';
+import '../services/danger_alerts.dart';
 import '../features/map/map_api.dart';
 import '../features/tracking/tracker_api.dart';
 import '../features/tracking/tracker_models.dart';
@@ -121,6 +122,8 @@ class _TripsPageState extends State<TripsPage>
     for (final z in _zones.containing(here)) {
       if (!_warnedZones.add(z.id) || !mounted) continue;
       HapticFeedback.heavyImpact();
+      unawaited(DangerAlerts.notify('Danger zone ahead',
+          'Reported ${z.info.label.toLowerCase()} nearby. Stay alert.'));
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
