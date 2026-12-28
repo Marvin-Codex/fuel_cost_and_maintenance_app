@@ -303,12 +303,14 @@ class _ProfilePageState extends State<ProfilePage> {
             decoration: const InputDecoration(labelText: 'First name'),
             onChanged: (_) => setState(() {}),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: _last,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Last name'),
             onChanged: (_) => setState(() {}),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
@@ -330,16 +332,19 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           const Divider(height: 32),
           Text('Change password', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
           TextField(
             controller: _current,
             obscureText: true,
             decoration: const InputDecoration(labelText: 'Current password'),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: _next,
             obscureText: true,
             decoration: const InputDecoration(labelText: 'New password (8+ characters)'),
           ),
+          const SizedBox(height: 12),
           TextField(
             controller: _again,
             obscureText: true,

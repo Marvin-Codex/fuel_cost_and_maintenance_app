@@ -4,7 +4,8 @@ URL configuration for fuelmaintenance project.
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework.permissions import AllowAny
+from django.conf import settings
+from rest_framework.permissions import AllowAny, IsAdminUser
 
 from access.drf import my_access
 
@@ -34,12 +35,12 @@ urlpatterns = [
     # OpenAPI schema (public � both clients codegen/reference from it).
     path(
         'api/schema/',
-        SpectacularAPIView.as_view(permission_classes=[AllowAny]),
+        SpectacularAPIView.as_view(permission_classes=[AllowAny] if settings.DEBUG else [IsAdminUser]),
         name='schema',
     ),
     path(
         'api/docs/',
-        SpectacularSwaggerView.as_view(url_name='schema', permission_classes=[AllowAny]),
+        SpectacularSwaggerView.as_view(url_name='schema', permission_classes=[AllowAny] if settings.DEBUG else [IsAdminUser]),
         name='docs',
     ),
 ]

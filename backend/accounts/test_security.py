@@ -1,0 +1,256 @@
+"""Security regression tests: authentication, tenant isolation, privilege escalation, tokens,
+brute force. Sweeps every URL the project exposes so new endpoints are covered automatically."""
+import re
+import time
+import uuid
+from datetime import date
+
+from django.test import override_settings
+from django.urls import get_resolver
+from rest_framework.test import APIClient, APITestCase
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+
+from access.testing import upgrade
+from accounts.models import User
+from vehicles.test_helpers import make_vehicle
+
+# Endpoints that are meant to be reachable without signing in (reads of public data, sign-in
+# itself, device keys, share links). Everything else must answer 401/403 to an anonymous caller.
+PUBLIC_PREFIXES = (
+    'api/v1/auth/login', 'api/v1/auth/refresh', 'api/v1/auth/register',
+    'api/v1/auth/organizations/public', 'api/v1/auth/plans/public',
+    'api/v1/place-categories', 'api/v1/place-specializations', 'api/v1/place-search',
+    'api/v1/shared-trips', 'api/v1/trackers/osmand', 'api/v1/trackers/ingest',
+    'api/v1/places', 'api/v1/road-reports',  # public reads; writes are checked separately
+    'api/v1/telemetry/ingest', 'api/v1/schema', 'api/v1/docs',
+)
+
+
+def all_routes():
+    def walk(patterns, prefix=''):
+        for p in patterns:
+            s = prefix + str(p.pattern)
+            if hasattr(p, 'url_patterns'):
+                yield from walk(p.url_patterns, s)
+            else:
+                yield s
+    for raw in walk(get_resolver().url_patterns):
+        if raw.startswith('admin') or '(?P<format>' in raw or '<drf_format' in raw:
+            continue
+        path = raw.replace('^', '').replace('$', '').replace('\\Z', '')
+        has_params = bool(re.search(r'\(\?P<\w+>|<\w+(:\w+)?>', path))
+        path = re.sub(r'\(\?P<\w+>[^)]*\)', '1', path)
+        path = re.sub(r'<uuid:\w+>', str(uuid.uuid4()), path)
+        path = re.sub(r'<int:\w+>', '1', path)
+        path = re.sub(r'<\w+:\w+>', 'x', path)
+        path = path.replace('\\.', '.')
+        if path.startswith('api/'):
+            yield '/' + path, has_params
+
+
+class SecurityBase(APITestCase):
+    def setUp(self):
+        self.a = User.objects.create_user('alice', email='a@x.com', password='alice-pass-123')
+        self.b = User.objects.create_user('bob', email='b@x.com', password='bob-pass-1234')
+        upgrade(self.a)
+        upgrade(self.b)
+        self.va = make_vehicle(self.a, name='SECRET-ALICE-CAR', license_plate='SECRETPLATE')
+        self.vb = make_vehicle(self.b, name='Bobs', license_plate='BOB1')
+        made = self.as_user(self.a).post('/api/v1/fuel-records/', {
+            'vehicle': str(self.va.id), 'date': str(date.today()), 'odometer_km': 1000,
+            'quantity_liters': '10', 'unit_price': '5000', 'fuel_type': 'petrol',
+            'station': 'SECRET-STATION'}, format='json')
+        assert made.status_code == 201, made.content
+
+    def as_user(self, user):
+        c = APIClient()
+        c.force_authenticate(user)
+        return c
+
+
+class AnonymousAccessTests(SecurityBase):
+    def test_every_private_endpoint_rejects_anonymous_callers(self):
+        anon = APIClient()
+        leaks = []
+        for path, _ in all_routes():
+            if path[1:].startswith(PUBLIC_PREFIXES):
+                continue
+            for method in ('get', 'post', 'patch', 'delete'):
+                r = getattr(anon, method)(path, {}, format='json')
+                if r.status_code not in (401, 403, 404, 405):
+                    leaks.append((method.upper(), path, r.status_code))
+        self.assertEqual(leaks, [], f'Anonymous callers got through: {leaks}')
+
+    def test_public_endpoints_never_accept_anonymous_writes_to_user_data(self):
+        anon = APIClient()
+        for path in ('/api/v1/places/', '/api/v1/road-reports/'):
+            r = anon.post(path, {'name': 'x'}, format='json')
+            self.assertIn(r.status_code, (401, 403), path)
+
+
+class TenantIsolationTests(SecurityBase):
+    def test_other_users_never_see_alices_data_in_any_list(self):
+        bob = self.as_user(self.b)
+        for path, has_params in all_routes():
+            if has_params or not path.endswith('/') or path.startswith(('/api/v1/auth', '/api/schema', '/api/docs')):
+                continue
+            r = bob.get(path)
+            if r.status_code == 200:
+                self.assertNotIn('SECRET', r.content.decode('utf-8', 'ignore'), path)
+
+    def test_other_users_cannot_open_alices_objects_by_id(self):
+        alice, bob = self.as_user(self.a), self.as_user(self.b)
+        checked = 0
+        for path, has_params in all_routes():
+            if has_params or not path.endswith('/') or path.startswith(('/api/v1/auth', '/api/schema', '/api/docs')):
+                continue
+            r = alice.get(path)
+            if r.status_code != 200 or 'json' not in r.headers.get('Content-Type', ''):
+                continue
+            data = r.json()
+            rows = data.get('results', data) if isinstance(data, dict) else data
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, dict) or 'id' not in row:
+                    continue
+                url = f"{path}{row['id']}/"
+                if alice.get(url).status_code != 200:
+                    continue
+                checked += 1
+                for method in ('get', 'patch', 'delete'):
+                    got = getattr(bob, method)(url, {}, format='json')
+                    self.assertIn(got.status_code, (403, 404, 405), f'{method} {url} -> {got.status_code}')
+        self.assertGreater(checked, 0, 'The sweep found nothing to check: the test is not exercising anything.')
+
+    def test_cannot_write_into_another_workspace_by_header_or_vehicle_id(self):
+        bob = self.as_user(self.b)
+        r = bob.get('/api/v1/vehicles/', HTTP_X_WORKSPACE=str(self.va.workspace_id))
+        self.assertIn(r.status_code, (403, 404))
+        r = bob.post('/api/v1/fuel-records/', {
+            'vehicle': str(self.va.id), 'date': str(date.today()), 'quantity_liters': 5,
+            'unit_price': 5000, 'odometer_km': 1200}, format='json')
+        self.assertIn(r.status_code, (400, 403, 404))
+        r = bob.post('/api/v1/trips/', {'vehicle': str(self.va.id), 'start_location': 'a',
+                                        'end_location': 'b', 'distance_km': 5}, format='json')
+        self.assertIn(r.status_code, (400, 403, 404))
+
+
+class PrivilegeEscalationTests(SecurityBase):
+    def test_profile_update_cannot_grant_rights(self):
+        r = self.as_user(self.b).patch('/api/v1/auth/me/', {
+            'is_superuser': True, 'is_staff': True, 'username': 'root', 'first_name': 'B'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.b.refresh_from_db()
+        self.assertFalse(self.b.is_superuser or self.b.is_staff)
+        self.assertEqual(self.b.username, 'bob')
+
+    def test_registration_cannot_create_staff_or_pick_a_paid_plan(self):
+        r = APIClient().post('/api/v1/auth/register/', {
+            'username': 'mallory', 'password': 'mallory-pass-123', 'email': 'm@x.com',
+            'is_staff': True, 'is_superuser': True, 'plan': 'enterprise', 'plan_id': 1}, format='json')
+        self.assertIn(r.status_code, (200, 201, 400), r.content)
+        user = User.objects.filter(username='mallory').first()
+        if user:
+            self.assertFalse(user.is_staff or user.is_superuser)
+            from access.models import Workspace
+            ws = Workspace.objects.get(kind='personal', memberships__user=user)
+            self.assertEqual(ws.plan.key, 'personal-free')
+
+    def test_regular_users_cannot_reach_admin_or_moderation_apis(self):
+        bob = self.as_user(self.b)
+        for path in ('/api/v1/access/users/', '/api/v1/access/superadmin/overview/',
+                     '/api/v1/access/permissions/', '/api/v1/billing/admin/payments/',
+                     '/api/v1/community-audit/', '/api/v1/place-edits/'):
+            self.assertIn(bob.get(path).status_code, (403, 404), path)
+        self.assertIn(bob.post(f'/api/v1/billing/admin/payments/{uuid.uuid4()}/approve/').status_code, (403, 404))
+        self.assertIn(bob.post(f'/api/v1/billing/admin/workspaces/{uuid.uuid4()}/grant/',
+                               {'plan': 'enterprise'}, format='json').status_code, (403, 404))
+
+    def test_owner_cannot_self_assign_a_plan(self):
+        ws = self.va.workspace
+        r = self.as_user(self.a).patch(f'/api/v1/access/workspaces/{ws.pk}/', {'plan': 'enterprise'}, format='json')
+        ws.refresh_from_db()
+        self.assertEqual(ws.plan.key, 'personal-pro')
+        self.assertIn(r.status_code, (200, 400, 403))
+
+
+class TokenTests(SecurityBase):
+    def bearer(self, token):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        return c
+
+    def test_forged_and_unsigned_tokens_are_rejected(self):
+        import base64, json
+
+        good = str(AccessToken.for_user(self.a))
+        head, body, sig = good.split('.')
+        pad = lambda s: s + '=' * (-len(s) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(pad(body)))
+        claims['user_id'] = str(self.b.pk)
+        forged_body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip('=')
+        none_head = base64.urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').decode().rstrip('=')
+        for token in (f'{head}.{forged_body}.{sig}', f'{none_head}.{forged_body}.', good[:-3] + 'abc', 'garbage', ''):
+            self.assertEqual(self.bearer(token).get('/api/v1/auth/me/').status_code, 401, token[:20])
+
+    def test_refresh_token_is_not_accepted_as_an_access_token(self):
+        refresh = str(RefreshToken.for_user(self.a))
+        self.assertEqual(self.bearer(refresh).get('/api/v1/auth/me/').status_code, 401)
+
+    def test_deactivated_user_loses_access_immediately(self):
+        token = str(AccessToken.for_user(self.a))
+        self.a.is_active = False
+        self.a.save()
+        self.assertEqual(self.bearer(token).get('/api/v1/auth/me/').status_code, 401)
+
+    def test_one_user_cannot_revoke_anothers_session(self):
+        from accounts.models import UserSession
+
+        s = UserSession.objects.create(user=self.a)
+        r = self.as_user(self.b).delete(f'/api/v1/auth/sessions/{s.id}/')
+        self.assertEqual(r.status_code, 404)
+        s.refresh_from_db()
+        self.assertIsNone(s.revoked_at)
+
+
+RATES = {'login_ip': '15/minute', 'login_user': '8/hour', 'register_ip': '10/hour'}
+
+
+class PlanVisibilityTests(SecurityBase):
+    def test_private_custom_plans_are_not_listed_to_regular_users(self):
+        from access.models import Plan
+
+        Plan.objects.create(key='secret-deal', name='SECRET-DEAL', is_public=False, is_active=True)
+        body = self.as_user(self.b).get('/api/v1/access/plans/').content.decode()
+        self.assertNotIn('SECRET-DEAL', body)
+
+
+@override_settings(AUTH_THROTTLE_RATES=RATES)
+class BruteForceTests(SecurityBase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        super().setUp()
+
+    def test_one_account_cannot_be_guessed_from_many_addresses(self):
+        codes = [APIClient().post('/api/v1/auth/login/', {'username': 'Alice', 'password': f'nope-{i}'},
+                                  format='json', REMOTE_ADDR=f'10.0.0.{i}').status_code for i in range(12)]
+        self.assertIn(429, codes, 'Rotating addresses defeats the login limit.')
+        ok = APIClient().post('/api/v1/auth/login/', {'username': 'alice', 'password': 'alice-pass-123'},
+                              format='json', REMOTE_ADDR='10.9.9.9')
+        self.assertEqual(ok.status_code, 429, 'Even the right password is refused while the account is locked.')
+
+    def test_login_is_rate_limited(self):
+        c = APIClient()
+        codes = [c.post('/api/v1/auth/login/', {'username': f'user{i}', 'password': 'wrong'},
+                        format='json').status_code for i in range(40)]
+        self.assertIn(429, codes, 'Unlimited password guessing is possible on /auth/login/.')
+
+    def test_registration_is_rate_limited(self):
+        c = APIClient()
+        codes = [c.post('/api/v1/auth/register/', {'username': f'spam{i}', 'password': 'spam-pass-12345',
+                                                   'email': f's{i}@x.com'}, format='json').status_code
+                 for i in range(15)]
+        self.assertIn(429, codes, 'Unlimited account creation is possible on /auth/register/.')

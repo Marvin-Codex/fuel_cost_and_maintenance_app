@@ -2,6 +2,7 @@ from rest_framework.routers import DefaultRouter
 
 from django.urls import path
 
+from .incidents import IncidentStatsView
 from .search import PlaceSearchView
 from .views import (
     AuditLogViewSet, CategoryViewSet, FlagViewSet, PlaceEditViewSet, PlaceViewSet,
@@ -19,4 +20,7 @@ router.register('place-specializations', SpecializationViewSet, basename='place-
 router.register('place-edits', PlaceEditViewSet, basename='place-edit')
 router.register('places', PlaceViewSet, basename='place')
 
-urlpatterns = [path('place-search/', PlaceSearchView.as_view(), name='place-search')] + router.urls
+urlpatterns = [
+    path('place-search/', PlaceSearchView.as_view(), name='place-search'),
+    path('incident-stats/', IncidentStatsView.as_view(), name='incident-stats'),
+] + router.urls

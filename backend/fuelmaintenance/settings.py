@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -34,7 +35,8 @@ load_dotenv(BASE_DIR.parent / '.env')  # backend/.env
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+# Off unless explicitly turned on, so a missing variable in production fails safe.
+DEBUG = os.environ.get('DEBUG', 'False').lower() in ('1', 'true', 'yes')
 # Where the web app lives; used to build links people can open (shared trips).
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
 
@@ -143,6 +145,31 @@ AUTH_USER_MODEL = 'accounts.User'
 # The Vite dev server proxies /api to this host, so the browser never crosses
 # origins. CORS_ALLOW_ALL_ORIGINS is a DEV safety net for remote hosts/tunnels.
 CORS_ALLOW_ALL_ORIGINS = DEBUG
+CORS_ALLOWED_ORIGINS = [
+    o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', FRONTEND_URL).split(',') if o.strip()
+]
+
+# Transport security. Off in development; on by default when DEBUG is off. Behind a TLS-terminating
+# proxy set SECURE_PROXY_SSL=1 so Django knows the original request was HTTPS.
+if os.environ.get('SECURE_PROXY_SSL') == '1':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT') == '1'
+    SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+
+# Sign-in / sign-up brute-force limits (see accounts/throttles.py). Test runs get generous limits
+# so the suite's many logins don't trip them; the security tests override these explicitly.
+_TESTING = 'test' in sys.argv
+AUTH_THROTTLE_RATES = {
+    'login_ip': os.environ.get('LOGIN_IP_RATE', '100000/min' if _TESTING else '20/minute'),
+    'login_user': os.environ.get('LOGIN_USER_RATE', '100000/min' if _TESTING else '10/hour'),
+    'register_ip': os.environ.get('REGISTER_IP_RATE', '100000/min' if _TESTING else '20/hour'),
+}
 
 # Django REST Framework — every endpoint requires JWT auth by default
 REST_FRAMEWORK = {

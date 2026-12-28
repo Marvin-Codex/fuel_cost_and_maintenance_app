@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 class UpgradeHub {
   UpgradeHub._();
   static VoidCallback? openBilling;
+
+  /// Whether an account is signed in. Without one, upgrading starts with signing in.
+  static bool Function() isSignedIn = () => true;
 }
 
 /// A modal prompt for a package rule: a feature the plan lacks, a limit reached, or a
@@ -14,11 +17,14 @@ Future<void> showUpgradePrompt(
   String title = 'Upgrade to use this',
   required String message,
 }) {
+  final signedIn = UpgradeHub.isSignedIn();
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: Text(signedIn
+          ? message
+          : '$message\n\nSign in or create a free account to upgrade.'),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
@@ -29,7 +35,7 @@ Future<void> showUpgradePrompt(
             Navigator.of(ctx).pop();
             UpgradeHub.openBilling?.call();
           },
-          child: const Text('See packages'),
+          child: Text(signedIn ? 'See packages' : 'Sign in to upgrade'),
         ),
       ],
     ),
@@ -48,7 +54,7 @@ class UpgradeBanner extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
-      color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.45),
+      color: theme.colorScheme.secondaryContainer.withOpacity(0.45),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
@@ -67,7 +73,7 @@ class UpgradeBanner extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => UpgradeHub.openBilling?.call(),
-            child: const Text('See packages'),
+            child: Text(UpgradeHub.isSignedIn() ? 'See packages' : 'Sign in to upgrade'),
           ),
         ]),
       ),

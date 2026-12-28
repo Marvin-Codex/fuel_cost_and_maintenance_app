@@ -188,8 +188,7 @@ const vehiclePresets = [
 ];
 
 /// Drift-backed persistent store for vehicles. All operations are asynchronous
-/// and survive app restarts. Falls back to the in-memory preset vehicle on
-/// first launch if the database is empty.
+/// and survive app restarts. A fresh install starts empty.
 /// Trips and GPS points point at a vehicle row, so trips in an unknown vehicle point at this hidden,
 /// inactive placeholder. It is never listed, synced or counted as one of the person's vehicles.
 Future<void> ensureUnknownVehicleRow(AppDatabase db) => db.customStatement(
@@ -207,13 +206,35 @@ class LocalVehicleStore {
   final List<domain.Vehicle> _cache = [];
 
   Future<void> _initialize() async {
-    final existing = (await _db.select(_db.vehicles).get()).where((r) => r.id != 'unknown');
-    if (existing.isEmpty) {
-      await _db.into(_db.vehicles).insert(
-            _vehicleCompanion(vehiclePresets.first.toVehicle('vehicle-1')),
-          );
-    }
+    // A new install starts with no vehicles: people add their own. Older installs were given a
+    // placeholder Toyota Corolla; drop it if nothing has ever been attached to it.
+    await _removeUntouchedPlaceholder();
     await _loadCache();
+  }
+
+  Future<void> _removeUntouchedPlaceholder() async {
+    final row = await (_db.select(_db.vehicles)..where((v) => v.id.equals('vehicle-1')))
+        .getSingleOrNull();
+    if (row == null || row.manufacturer != 'Toyota' || row.model != 'Corolla') return;
+    Future<int> count(String sql) async {
+      try {
+        final rows = await _db.customSelect(sql, variables: [Variable.withString('vehicle-1')]).get();
+        return rows.first.read<int>('n');
+      } catch (_) {
+        return 0; // table not created yet: nothing references it
+      }
+    }
+
+    final used = await count('SELECT COUNT(*) AS n FROM fuel_records WHERE vehicle_id = ?') +
+        await count('SELECT COUNT(*) AS n FROM trips WHERE vehicle_id = ?') +
+        await count('SELECT COUNT(*) AS n FROM gps_points WHERE vehicle_id = ?') +
+        await count('SELECT COUNT(*) AS n FROM maintenance_records WHERE vehicle_id = ?') +
+        await count('SELECT COUNT(*) AS n FROM sync_queue WHERE record_id = ?') +
+        await count('SELECT COUNT(*) AS n FROM vehicle_plates WHERE vehicle_id = ?') +
+        await count('SELECT COUNT(*) AS n FROM vehicle_odometer WHERE vehicle_id = ?');
+    if (used == 0) {
+      await (_db.delete(_db.vehicles)..where((v) => v.id.equals('vehicle-1'))).go();
+    }
   }
 
   // Number plates live in their own small table (created here with raw SQL) so the generated

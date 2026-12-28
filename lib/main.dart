@@ -9,6 +9,7 @@ import 'screens/profile_page.dart';
 import 'services/device_integrity.dart';
 import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
+import 'features/map/map_icon_size.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
 import 'features/tracking/tracker_api.dart';
@@ -196,6 +197,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     UpgradeHub.openBilling = _openBilling;
+    UpgradeHub.isSignedIn = () => _hasSession;
     _restoreCachedSession();
     unawaited(_restoreCachedPreferences());
     _loadStores();
@@ -341,6 +343,8 @@ class _DashboardPageState extends State<DashboardPage> {
     unawaited(_loadCheckIn());
     _priceBook = FuelPriceBook.fromJsonString(
         await _vehicleStore.setting(FuelPriceBook.storageKey));
+    MapIconSize.current.value =
+        MapIconSize.parse(await _vehicleStore.setting(MapIconSize.storageKey));
     await _fuelStore.load();
     await _tripStore.load();
     await _maintenanceStore.load();
@@ -890,7 +894,7 @@ class _DashboardPageState extends State<DashboardPage> {
       context: context,
       builder: (context) => _AccountDialog(
         api: _api,
-        onAuthenticated: (profile) async {
+        onAuthenticated: (profile, registered) async {
           await _api.cacheUserProfile(profile);
           unawaited(_push.register(_api));
           if (mounted) {
@@ -900,6 +904,8 @@ class _DashboardPageState extends State<DashboardPage> {
             });
           }
           await _syncNow();
+          // New accounts start on Free; show the packages straight away (they can skip).
+          if (registered && mounted) _openBilling(welcome: true);
         },
       ),
     );
@@ -966,6 +972,7 @@ class _DashboardPageState extends State<DashboardPage> {
     var selectedThemeMode = widget.themeMode;
 
     var askOdometer = await _vehicleStore.askForOdometer;
+    var mapIcons = MapIconSize.current.value;
     if (!mounted) return;
 
     showDialog<void>(
@@ -1020,6 +1027,25 @@ class _DashboardPageState extends State<DashboardPage> {
                           final mode = selection.first;
                           setDialogState(() => selectedThemeMode = mode);
                           widget.onThemeModeChanged(mode);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text('Map icon size',
+                        style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<MapIconSize>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final size in MapIconSize.values)
+                            ButtonSegment(value: size, label: Text(size.label)),
+                        ],
+                        selected: {mapIcons},
+                        onSelectionChanged: (selection) {
+                          setDialogState(() => mapIcons = selection.first);
+                          MapIconSize.current.value = selection.first;
                         },
                       ),
                     ),
@@ -1238,6 +1264,8 @@ class _DashboardPageState extends State<DashboardPage> {
                   };
                   unawaited(_api.cachePreferences(patch));
                   unawaited(_vehicleStore.setAskForOdometer(askOdometer));
+                  unawaited(_vehicleStore.putSetting(
+                      MapIconSize.storageKey, mapIcons.name));
                   widget.onThemeModeChanged(selectedThemeMode);
                   newPrices.forEach(
                       (type, value) => unawaited(_rememberFuelPrice(type, value)));
@@ -1300,7 +1328,7 @@ class _DashboardPageState extends State<DashboardPage> {
       };
 
   /// Opens Billing, or asks the person to sign in first (billing belongs to an account).
-  void _openBilling() {
+  void _openBilling({bool welcome = false}) {
     if (!mounted) return;
     if (!_hasSession) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1309,7 +1337,8 @@ class _DashboardPageState extends State<DashboardPage> {
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => BillingPage(api: _api)),
+      MaterialPageRoute<void>(
+          builder: (_) => BillingPage(api: _api, welcome: welcome)),
     );
   }
 
@@ -1585,6 +1614,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     : () async {
                         final preset = selectedPreset;
                         if (preset == null) return;
+                        if (_vehicleLimitBlocks()) return;
                         await _vehicleStore.addVehicle(preset: preset);
                         if (!mounted) return;
                         setState(() {});
@@ -1603,6 +1633,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _showVehicleEditorDialog({Vehicle? vehicle}) {
+    if (vehicle == null && _vehicleLimitBlocks()) return;
     showDialog<void>(
       context: context,
       builder: (context) => _VehicleEditorDialog(
@@ -1613,6 +1644,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _saveVehicle(Vehicle vehicle, {Vehicle? original}) async {
+    if (original == null && _vehicleLimitBlocks()) return;
     await _vehicleStore.upsertVehicle(vehicle);
     String? notice;
     final isRemoteVehicle = RegExp(
@@ -2512,7 +2544,8 @@ class _AccountDialog extends StatefulWidget {
   const _AccountDialog({required this.api, required this.onAuthenticated});
 
   final ApiService api;
-  final Future<void> Function(Map<String, dynamic> profile) onAuthenticated;
+  final Future<void> Function(Map<String, dynamic> profile, bool registered)
+      onAuthenticated;
 
   @override
   State<_AccountDialog> createState() => _AccountDialogState();
@@ -2576,6 +2609,7 @@ class _AccountDialogState extends State<_AccountDialog> {
         user is Map
             ? Map<String, dynamic>.from(user)
             : <String, dynamic>{'username': username},
+        _registering,
       );
     } catch (error) {
       if (mounted) {
@@ -2643,6 +2677,13 @@ class _AccountDialogState extends State<_AccountDialog> {
                     prefixIcon: Icon(Icons.lock_outline),
                   ),
                   onSubmitted: (_) => _submit(),
+                ),
+              ],
+              if (_registering) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'New accounts start on the Free package. You can upgrade any time.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
               if (_error != null) ...[
