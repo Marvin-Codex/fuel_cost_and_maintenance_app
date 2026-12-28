@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'services/device_integrity.dart';
 import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
 import 'features/map/map_moderation_page.dart';
@@ -61,6 +62,14 @@ String? _displayName(Map<String, dynamic>? profile) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final api = ApiService();
+  final compromised = await DeviceIntegrity.compromisedReason();
+  if (compromised != null) {
+    // Rooted / jailbroken: report it and refuse to run. No push, no background sync.
+    unawaited(DeviceIntegrity.report(api, compromised));
+    runApp(const _BlockedApp());
+    return;
+  }
   await PushService.init();
   unawaited(scheduleBackgroundSync());
   runApp(const FuelMaintenanceApp());
@@ -3755,6 +3764,39 @@ class _CheckInRequired extends StatelessWidget {
               label: Text(online ? 'Sync now' : 'Waiting for connection'),
             ),
           ]),
+        ),
+      );
+}
+
+
+/// Shown instead of the app on rooted / jailbroken phones.
+class _BlockedApp extends StatelessWidget {
+  const _BlockedApp();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        home: const Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.gpp_bad_outlined, size: 56),
+                  SizedBox(height: 16),
+                  Text('This device is not supported',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  SizedBox(height: 8),
+                  Text(
+                    'To protect your data and your account, the app does not run on rooted or jailbroken phones. Use a standard device, or the web app.',
+                    textAlign: TextAlign.center,
+                  ),
+                ]),
+              ),
+            ),
+          ),
         ),
       );
 }

@@ -52,3 +52,7 @@ The phone records the last time it reached the server (`last_online_check`, upda
 ### Clock tampering
 
 `TrustedClock` (Flutter) keeps a high-water mark of the latest time seen; expiry and the 30-day check-in use it, so it never runs backwards. If the device clock reads earlier than the mark (5 min tolerance), paid packages are locked until an online sync, which re-anchors to the `server_time` returned by `/api/me/access/`.
+
+## Rooted / jailbroken phones
+
+In release builds the app checks the phone at startup (native `fuelapp/integrity` channel: `su`/Magisk files and test-keys on Android; jailbreak files and sandbox write test on iOS). If it looks compromised the app shows "This device is not supported", starts no push or background sync, and reports the install to `POST /api/v1/auth/integrity/report/` (throttled; `INTEGRITY_REPORT_RATE`, default 20/hour). Staff review flagged phones in Django admin under *Compromised devices*. Debug builds and emulators are exempt. Detection can be bypassed by hiding root (e.g. Magisk DenyList); it raises the bar, it is not a guarantee. Run `python manage.py migrate` for `accounts.0006`.

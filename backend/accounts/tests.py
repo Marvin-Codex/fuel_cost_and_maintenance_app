@@ -133,3 +133,28 @@ class WorkspaceAPITests(APITestCase):
             HTTP_X_WORKSPACE=str(ws.pk),
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+
+
+class IntegrityReportTests(APITestCase):
+    URL = '/api/v1/auth/integrity/report/'
+
+    def test_flags_a_device_once_and_counts_repeat_reports(self):
+        from rest_framework.test import APIClient
+
+        from .models import CompromisedDevice
+
+        c = APIClient()
+        body = {'install_id': 'abcdef123456', 'platform': 'android', 'reason': 'su binary found'}
+        self.assertEqual(c.post(self.URL, body, format='json').status_code, 201)
+        self.assertEqual(c.post(self.URL, body, format='json').status_code, 200)
+        device = CompromisedDevice.objects.get()
+        self.assertEqual((device.reports, device.reason), (2, 'su binary found'))
+
+    def test_bad_token_is_ignored_and_short_id_rejected(self):
+        from rest_framework.test import APIClient
+
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer not-a-token')
+        ok = c.post(self.URL, {'install_id': 'abcdef123456'}, format='json')
+        self.assertEqual(ok.status_code, 201)
+        self.assertEqual(c.post(self.URL, {'install_id': 'x'}, format='json').status_code, 400)
