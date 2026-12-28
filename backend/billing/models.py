@@ -18,6 +18,7 @@ class PaymentRequest(models.Model):
     plan = models.ForeignKey("access.Plan", on_delete=models.PROTECT, related_name="+")
     months = models.PositiveSmallIntegerField(default=1)
     amount = models.DecimalField(max_digits=12, decimal_places=2)  # what the price list says it should be
+    amount_paid = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)  # what the customer says they sent
     currency = models.CharField(max_length=8, default="UGX")
     payer_phone = models.CharField(max_length=32)
     reference = models.CharField(max_length=64)

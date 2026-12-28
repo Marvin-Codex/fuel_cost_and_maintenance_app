@@ -47,6 +47,7 @@ function PayForm({ plan, pay, onDone, onCancel }) {
   const [months, setMonths] = useState(1)
   const [phone, setPhone] = useState('')
   const [reference, setReference] = useState('')
+  const [amountPaid, setAmountPaid] = useState('')
   const [note, setNote] = useState('')
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
@@ -64,7 +65,7 @@ function PayForm({ plan, pay, onDone, onCancel }) {
     setBusy(true)
     setError('')
     try {
-      await submitPayment({ plan: plan.key, months, payerPhone: phone, reference, note, images: files })
+      await submitPayment({ plan: plan.key, months, payerPhone: phone, amountPaid, reference, note, images: files })
       onDone()
     } catch (err) {
       setError(err.message)
@@ -88,6 +89,9 @@ function PayForm({ plan, pay, onDone, onCancel }) {
       </label>
       <label>Phone number you paid from
         <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" required minLength={7} maxLength={32} placeholder="07…" />
+      </label>
+      <label>Amount you sent ({plan.currency})
+        <input value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} inputMode="decimal" required placeholder={String(plan.monthly * months)} />
       </label>
       <label>Transaction reference / ID
         <input value={reference} onChange={(e) => setReference(e.target.value)} required minLength={4} maxLength={64} />

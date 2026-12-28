@@ -200,6 +200,12 @@ class ApiService {
     return Uri.parse('$_baseUrl$p').replace(queryParameters: query);
   }
 
+  /// Replaces the stored token pair (after a password change hands this device fresh ones).
+  Future<void> storeTokens(String access, String? refresh) async {
+    await _storage.write(key: 'access_token', value: access);
+    if (refresh != null) await _storage.write(key: 'refresh_token', value: refresh);
+  }
+
   Future<Map<String, dynamic>?> login(String username, String password) async {
     final res = await http.post(
       _uri('/api/v1/auth/login/'),

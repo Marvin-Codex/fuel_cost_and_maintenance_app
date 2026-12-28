@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'screens/profile_page.dart';
+import 'services/device_integrity.dart';
+import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
@@ -60,6 +63,12 @@ String? _displayName(Map<String, dynamic>? profile) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final compromised = await DeviceIntegrity.compromisedReason();
+  if (compromised != null) {
+    // Rooted / jailbroken: refuse to run. No push, no background sync.
+    runApp(const _BlockedApp());
+    return;
+  }
   await PushService.init();
   unawaited(scheduleBackgroundSync());
   runApp(const FuelMaintenanceApp());
@@ -224,6 +233,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _startPendingSyncMonitor() {
     _pendingSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(_tickClock);
       _updatePendingSyncCount();
     });
     _updatePendingSyncCount();
@@ -251,7 +261,7 @@ class _DashboardPageState extends State<DashboardPage> {
           snapshotUser != null &&
           snapshotUser.isNotEmpty &&
           snapshotUser == cachedUserId;
-      if (snapshotUsable) applyAccessSnapshot(snapshot);
+      if (snapshotUsable) applyAccessSnapshot(snapshot, fromServer: false);
       if (mounted) {
         setState(() {
           _hasSession = token != null && token.isNotEmpty;
@@ -328,6 +338,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _loadStores() async {
     await _vehicleStore.load();
+    unawaited(_loadCheckIn());
     _priceBook = FuelPriceBook.fromJsonString(
         await _vehicleStore.setting(FuelPriceBook.storageKey));
     await _fuelStore.load();
@@ -762,7 +773,61 @@ class _DashboardPageState extends State<DashboardPage> {
     await _syncNow();
   }
 
-  void applyAccessSnapshot(Map<String, dynamic> snapshot) {
+  static const _checkInKey = 'last_online_check';
+  static const _markKey = 'clock_high_water';
+  static const _tamperKey = 'clock_tampered';
+  final TrustedClock _clock = TrustedClock();
+
+  /// Advance the never-backwards clock and persist it when it moved or was caught going back.
+  void _tickClock() {
+    _clock.now();
+    if (!_clock.needsSave) return;
+    _clock.needsSave = false;
+    final mark = _clock.highWater;
+    if (mark != null) {
+      unawaited(_vehicleStore.putSetting(_markKey, mark.toIso8601String()));
+    }
+    unawaited(_vehicleStore.putSetting(_tamperKey, _clock.tampered ? '1' : ''));
+  }
+
+  DateTime? _lastOnlineCheck;
+
+  Future<void> _loadCheckIn() async {
+    _clock.restore(await _vehicleStore.setting(_markKey),
+        wasTampered: (await _vehicleStore.setting(_tamperKey)) == '1');
+    Access.clock = _clock.now;
+    _tickClock();
+    final raw = await _vehicleStore.setting(_checkInKey);
+    var at = raw == null ? null : DateTime.tryParse(raw);
+    if (at == null) {
+      // First run of this version: the 30 days start now.
+      at = DateTime.now();
+      await _vehicleStore.putSetting(_checkInKey, at.toIso8601String());
+    }
+    if (mounted) setState(() => _lastOnlineCheck = at);
+  }
+
+  int get _daysSinceCheckIn => _lastOnlineCheck == null
+      ? 0
+      : Access.clock().difference(_lastOnlineCheck!).inDays;
+
+  bool get _checkInOverdue =>
+      _hasSession && _daysSinceCheckIn >= Access.checkInDays;
+
+  /// Paid packages are locked until the phone syncs; Free ones only get a reminder.
+  bool get _mustGoOnline =>
+      (_checkInOverdue || _clock.tampered) && _access.isPaid;
+
+  void applyAccessSnapshot(Map<String, dynamic> snapshot, {bool fromServer = true}) {
+    if (fromServer) {
+      // Anchor to the server's clock when it gave one, so a wrong phone clock can't skew it.
+      final now = DateTime.tryParse('${snapshot['server_time'] ?? ''}')?.toLocal() ??
+          DateTime.now();
+      _clock.anchor(now);
+      _tickClock();
+      _lastOnlineCheck = now;
+      unawaited(_vehicleStore.putSetting(_checkInKey, now.toIso8601String()));
+    }
     unawaited(_api.cacheAccessSnapshot(snapshot));
     final workspaces = (snapshot['workspaces'] as List?)
             ?.whereType<Map<String, dynamic>>()
@@ -786,7 +851,21 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
-  Future<void> _showAccountDialog() async {
+  /// The account icon: the profile page when signed in (where sign out lives), else sign in.
+  Future<void> _openAccount() async {
+    if (!_hasSession) return _showAccountDialog();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProfilePage(
+        api: _api,
+        access: _access,
+        onSignOut: _signOut,
+        onOpenBilling: _openBilling,
+      ),
+    ));
+  }
+
+  Future<void> _signOut() async {
     if (_hasSession) {
       await _push.unregister(_api);
       await _api.setToken(null);
@@ -802,8 +881,11 @@ class _DashboardPageState extends State<DashboardPage> {
           _dashboardReminders = const [];
         });
       }
-      return;
     }
+  }
+
+  Future<void> _showAccountDialog() async {
+    if (_hasSession) return _signOut();
     await showDialog<void>(
       context: context,
       builder: (context) => _AccountDialog(
@@ -1230,6 +1312,11 @@ class _DashboardPageState extends State<DashboardPage> {
       MaterialPageRoute<void>(builder: (_) => BillingPage(api: _api)),
     );
   }
+
+  List<String> get _activeVehicleIds => [
+        for (final v in _vehicleStore.vehicles)
+          if (v.isActive) v.id,
+      ];
 
   int get _activeVehicleCount =>
       _vehicleStore.vehicles.where((v) => v.isActive).length;
@@ -1755,14 +1842,17 @@ class _DashboardPageState extends State<DashboardPage> {
   /// linked: changing litres or price recalculates the total (previewed live); typing a total
   /// works the price back out. The odometer reading is optional.
   void _showFuelDialog({FuelRecord? editing}) {
-    if (editing != null && _access.isVehicleReadOnly(editing.vehicleId)) {
+    if (editing != null &&
+        _access.isVehicleReadOnly(editing.vehicleId,
+            activeIdsOldestFirst: _activeVehicleIds)) {
       _showReadOnlyPrompt();
       return;
     }
     final activeVehicles =
         _vehicleStore.vehicles.where((vehicle) => vehicle.isActive).toList();
     final vehicles = activeVehicles
-        .where((vehicle) => !_access.isVehicleReadOnly(vehicle.id))
+        .where((vehicle) => !_access.isVehicleReadOnly(vehicle.id,
+            activeIdsOldestFirst: _activeVehicleIds))
         .toList();
     if (vehicles.isEmpty) {
       if (activeVehicles.isNotEmpty) {
@@ -2225,10 +2315,11 @@ class _DashboardPageState extends State<DashboardPage> {
             icon: const Icon(Icons.workspace_premium_outlined),
           ),
           IconButton(
-            tooltip: _hasSession ? 'Sign out' : 'Sign in',
-            onPressed: _showAccountDialog,
-            icon: Icon(
-                _hasSession ? Icons.logout_outlined : Icons.login_outlined),
+            tooltip: _hasSession ? 'Profile' : 'Sign in',
+            onPressed: _openAccount,
+            icon: Icon(_hasSession
+                ? Icons.account_circle_outlined
+                : Icons.login_outlined),
           ),
           IconButton(
             tooltip: 'Settings',
@@ -2238,14 +2329,34 @@ class _DashboardPageState extends State<DashboardPage> {
         ],
       ),
       body: SafeArea(
-        child: AnimatedSwitcher(
+        child: _mustGoOnline
+            ? _CheckInRequired(
+                days: _daysSinceCheckIn,
+                clockIssue: _clock.tampered,
+                syncing: _syncing,
+                online: _isOnline,
+                onSync: _syncNow)
+            : Column(children: [
+          if (_checkInOverdue)
+            MaterialBanner(
+              content: Text(
+                  "You haven't synced in $_daysSinceCheckIn days. Connect to the internet and sync to keep your data backed up."),
+              leading: const Icon(Icons.cloud_off_outlined),
+              actions: [
+                TextButton(
+                    onPressed: _syncing ? null : _syncNow,
+                    child: const Text('Sync now')),
+              ],
+            ),
+          Expanded(child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
           switchInCurve: Curves.easeOutCubic,
           child: KeyedSubtree(
             key: ValueKey(safeIndex),
             child: pages[safeIndex],
           ),
-        ),
+        )),
+        ]),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
@@ -3625,3 +3736,84 @@ IconData _vehicleIcon(VehicleType type) => switch (type) {
       VehicleType.van => Icons.airport_shuttle_outlined,
       _ => Icons.directions_car_outlined,
     };
+
+/// Shown instead of the app when a paid package has not checked in for 30 days.
+class _CheckInRequired extends StatelessWidget {
+  const _CheckInRequired({
+    required this.days,
+    required this.clockIssue,
+    required this.syncing,
+    required this.online,
+    required this.onSync,
+  });
+
+  final int days;
+  final bool clockIssue;
+  final bool syncing;
+  final bool online;
+  final VoidCallback onSync;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_sync_outlined, size: 56),
+            const SizedBox(height: 16),
+            Text('Go online to continue',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              clockIssue
+                  ? "This phone's date and time look wrong. Connect to the internet and sync to confirm them. Your offline records are safe on this phone."
+                  : "This phone hasn't synced in $days days. Your package needs a periodic online check, and your offline records stay safe on this phone. Connect to the internet and sync to continue.",
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: syncing ? null : onSync,
+              icon: syncing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.sync),
+              label: Text(online ? 'Sync now' : 'Waiting for connection'),
+            ),
+          ]),
+        ),
+      );
+}
+
+
+/// Shown instead of the app on rooted / jailbroken phones.
+class _BlockedApp extends StatelessWidget {
+  const _BlockedApp();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        home: const Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.gpp_bad_outlined, size: 56),
+                  SizedBox(height: 16),
+                  Text('This device is not supported',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  SizedBox(height: 8),
+                  Text(
+                    'To protect your data and your account, the app does not run on rooted or jailbroken phones. Use a standard device, or the web app.',
+                    textAlign: TextAlign.center,
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}

@@ -35,3 +35,28 @@ Sign-up never grants a paid package; the chosen plan only opens the payment form
 * Flutter: `flutter pub get` (adds `image_picker`), `flutter analyze`, `flutter test`.
 
 Devices are tied to vehicles: every GPS tracker / OBD gateway must be fitted to a vehicle, and a vehicle can carry one GPS tracker and one OBD gateway (not two of a kind). Revoke a device to fit a replacement.
+
+## Amount paid and expiry
+
+- The payment form asks for the amount the customer sent (`amount_paid`); staff see it next to the expected amount and a mismatch is flagged.
+- Expiry is applied inside `resolve_access`, so every server path (API, push jobs) sees an expired plan as Free.
+- The Flutter app also judges expiry on the device clock (`Access.isExpired`): once `plan_expires_at` has passed, even offline, permissions fall back to the Free set, limits to Free limits, and vehicles beyond the Free limit become read-only.
+- Run `python manage.py migrate` for `billing.0002_amount_paid`.
+
+## 30-day online check-in (Flutter)
+
+The phone records the last time it reached the server (`last_online_check`, updated whenever an access snapshot is fetched). After 30 days without one:
+- **Paid packages**: the app shows a "Go online to continue" screen until a sync succeeds (offline records stay on the phone).
+- **Free package**: only a "You haven't synced in N days" banner with a Sync now button.
+
+### Clock tampering
+
+`TrustedClock` (Flutter) keeps a high-water mark of the latest time seen; expiry and the 30-day check-in use it, so it never runs backwards. If the device clock reads earlier than the mark (5 min tolerance), paid packages are locked until an online sync, which re-anchors to the `server_time` returned by `/api/me/access/`.
+
+## Rooted / jailbroken phones
+
+In release builds the app checks the phone at startup (native `fuelapp/integrity` channel: `su`/Magisk files and test-keys on Android; jailbreak files and a sandbox write test on iOS). If it looks compromised the app shows "This device is not supported" and starts nothing (no push, no background sync). This is app-side only; nothing is sent to the server. Debug builds and emulators are exempt. Hidden root (e.g. Magisk DenyList) can bypass it.
+
+## Signed-in sessions
+
+Each login creates an `accounts.UserSession` and puts its id in the JWTs (`sid` claim). Revoking the session (`DELETE /api/v1/auth/sessions/<id>/`, `POST .../sessions/revoke-others/`) ends both its access and refresh tokens. Changing the password revokes every other session, voids older tokens that have no `sid` (`User.tokens_valid_after`), and returns a fresh token pair for the current device. Run `python manage.py migrate` for `accounts.0006`.

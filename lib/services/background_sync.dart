@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../database/app_database.dart' show AppDatabase;
+import 'device_integrity.dart';
 import 'api_service.dart';
 import 'local_fuel_store.dart';
 import 'local_gps_store.dart';
@@ -22,6 +23,7 @@ const _taskId = 'fm.periodic-sync';
 @pragma('vm:entry-point')
 void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, inputData) async {
+    if (await DeviceIntegrity.compromisedReason() != null) return true;
     final db = AppDatabase();
     try {
       final api = ApiService();

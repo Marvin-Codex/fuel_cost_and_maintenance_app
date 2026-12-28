@@ -1,0 +1,4 @@
+.profile-page { min-height: 100vh; padding: 24px 16px; box-sizing: border-box; }
+.profile-page .billing { max-width: 640px; }
+.profile-page input:disabled { opacity: 0.6; }
+.session-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }

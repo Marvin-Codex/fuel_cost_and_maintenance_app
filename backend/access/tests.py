@@ -332,6 +332,7 @@ class Switching(TestCase):
 
     def test_me_access_endpoint(self):
         body = client(mkuser('u')).get(ME_ACCESS_URL).json()
+        self.assertIn('server_time', body)  # clients anchor offline clocks to it
         self.assertEqual(
             (body['active_workspace'], body['is_superuser'], len(body['workspaces'])),
             (body['workspaces'][0]['workspace']['id'], False, 1),

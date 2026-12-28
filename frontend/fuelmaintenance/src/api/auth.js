@@ -341,3 +341,81 @@ export function logout() {
     /* storage unavailable — nothing to clear */
   }
 }
+
+function firstError(data, fallback) {
+  const walk = (value) => {
+    if (typeof value === 'string') return value
+    if (Array.isArray(value)) return value.map(walk).find(Boolean)
+    if (value && typeof value === 'object') return Object.values(value).map(walk).find(Boolean)
+    return undefined
+  }
+  return walk(data) || fallback
+}
+
+async function sendJson(method, path, body, fallback) {
+  const response = await authenticatedFetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(firstError(data, fallback))
+  return data
+}
+
+/** The signed-in user's own account details (also refreshes the locally cached copy). */
+export async function fetchProfile() {
+  const response = await authenticatedFetch('/api/v1/auth/me/')
+  if (!response.ok) throw new Error('Unable to load your profile.')
+  const data = await response.json()
+  cacheUser(data)
+  return data
+}
+
+/** Update first name, last name and email. */
+export async function updateProfile(fields) {
+  const data = await sendJson('PATCH', '/api/v1/auth/me/', fields, 'Unable to save your profile.')
+  cacheUser(data)
+  return data
+}
+
+/** Change the signed-in user's password. */
+export async function changePassword(currentPassword, newPassword) {
+  const data = await sendJson(
+    'POST',
+    '/api/v1/auth/password/',
+    { current_password: currentPassword, new_password: newPassword },
+    'Unable to change your password.',
+  )
+  // Every other device was signed out; this one carries on with the fresh tokens.
+  const session = readSession()
+  if (data.access && session?.store) saveTokens(data.access, data.refresh, session.store)
+  return data
+}
+
+/** Devices currently signed in to this account. */
+export function fetchSessions() {
+  return sendJson('GET', '/api/v1/auth/sessions/', undefined, 'Unable to load your sessions.')
+}
+
+/** Sign one device out. */
+export function revokeSession(id) {
+  return authenticatedFetch(`/api/v1/auth/sessions/${id}/`, { method: 'DELETE' }).then((response) => {
+    if (!response.ok && response.status !== 404) throw new Error('Unable to sign that device out.')
+  })
+}
+
+/** Sign out every device except this one. */
+export function revokeOtherSessions() {
+  return sendJson('POST', '/api/v1/auth/sessions/revoke-others/', {}, 'Unable to sign out the other devices.')
+}
+
+function cacheUser(user) {
+  try {
+    for (const store of [sessionStorage, localStorage]) {
+      if (store.getItem(USER_KEY)) store.setItem(USER_KEY, JSON.stringify({ ...JSON.parse(store.getItem(USER_KEY)), ...user }))
+    }
+  } catch {
+    /* cached copy is optional */
+  }
+}

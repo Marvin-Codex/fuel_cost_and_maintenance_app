@@ -9,6 +9,8 @@ class User(AbstractUser):
     """Application user; tenancy is represented by memberships, not user roles."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Sign-in tokens issued before this moment are void (set when the password changes).
+    tokens_valid_after = models.DateTimeField(null=True, blank=True)
 
 
 class Organization(models.Model):
@@ -139,3 +141,21 @@ class Membership(models.Model):
 
     def __str__(self):
         return f'{self.user} — {self.organization} ({self.role})'
+
+
+class UserSession(models.Model):
+    """One signed-in device/browser. Its id rides inside the JWTs as the `sid` claim, so revoking
+    the row ends both the access and refresh tokens."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sessions')
+    device_label = models.CharField(max_length=120, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-last_seen_at']
+        indexes = [models.Index(fields=['user', 'revoked_at'])]

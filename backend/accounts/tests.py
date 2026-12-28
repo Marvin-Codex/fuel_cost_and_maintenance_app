@@ -133,3 +133,126 @@ class WorkspaceAPITests(APITestCase):
             HTTP_X_WORKSPACE=str(ws.pk),
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+
+
+class ProfileTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            'pat', email='pat@example.com', password='old-pass-123'
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_update_name_and_email_but_not_username(self):
+        r = self.client.patch(
+            '/api/v1/auth/me/',
+            {'first_name': 'Pat', 'last_name': 'Lee', 'email': 'new@example.com', 'username': 'hax'},
+            format='json',
+        )
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.email, self.user.username),
+                         ('Pat', 'new@example.com', 'pat'))
+
+    def test_email_must_be_unique(self):
+        get_user_model().objects.create_user('sam', email='Sam@Example.com', password='x-pass-1234')
+        r = self.client.patch('/api/v1/auth/me/', {'email': 'sam@example.com'}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_change_password(self):
+        bad = self.client.post('/api/v1/auth/password/',
+                               {'current_password': 'nope', 'new_password': 'brand-new-pass-9'}, format='json')
+        self.assertEqual(bad.status_code, 400)
+        same = self.client.post('/api/v1/auth/password/',
+                                {'current_password': 'old-pass-123', 'new_password': 'old-pass-123'}, format='json')
+        self.assertEqual(same.status_code, 400)
+        ok = self.client.post('/api/v1/auth/password/',
+                              {'current_password': 'old-pass-123', 'new_password': 'brand-new-pass-9'}, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('brand-new-pass-9'))
+
+    def test_requires_login(self):
+        from rest_framework.test import APIClient
+
+        self.assertEqual(APIClient().patch('/api/v1/auth/me/', {}, format='json').status_code, 401)
+        self.assertEqual(APIClient().post('/api/v1/auth/password/', {}, format='json').status_code, 401)
+
+
+class SessionTests(APITestCase):
+    def login(self, ua='Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537'):
+        from rest_framework.test import APIClient
+
+        c = APIClient()
+        r = c.post('/api/v1/auth/login/', {'username': 'pat', 'password': 'old-pass-123'},
+                   format='json', HTTP_USER_AGENT=ua)
+        self.assertEqual(r.status_code, 200)
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.json()['access']}")
+        return c, r.json()
+
+    def setUp(self):
+        get_user_model().objects.create_user('pat', email='p@x.com', password='old-pass-123')
+
+    def test_login_lists_sessions_and_marks_current(self):
+        a, _ = self.login()
+        self.login(ua='Dart/3.4 (dart:io)')
+        rows = a.get('/api/v1/auth/sessions/').json()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([r['current'] for r in rows].count(True), 1)
+        self.assertIn('Chrome on Windows', {r['device'] for r in rows})
+        self.assertIn('Mobile app', {r['device'] for r in rows})
+
+    def test_revoking_a_session_kills_its_tokens(self):
+        a, _ = self.login()
+        b, b_tokens = self.login()
+        other = [r for r in a.get('/api/v1/auth/sessions/').json() if not r['current']][0]
+        self.assertEqual(a.delete(f"/api/v1/auth/sessions/{other['id']}/").status_code, 204)
+        self.assertEqual(b.get('/api/v1/auth/me/').status_code, 401)
+        from rest_framework.test import APIClient
+
+        r = APIClient().post('/api/v1/auth/refresh/', {'refresh': b_tokens['refresh']}, format='json')
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(a.get('/api/v1/auth/me/').status_code, 200)
+
+    def test_refresh_keeps_the_session(self):
+        from rest_framework.test import APIClient
+
+        _, tokens = self.login()
+        r = APIClient().post('/api/v1/auth/refresh/', {'refresh': tokens['refresh']}, format='json')
+        self.assertEqual(r.status_code, 200)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.json()['access']}")
+        self.assertEqual(len(c.get('/api/v1/auth/sessions/').json()), 1)
+
+    def test_password_change_signs_out_other_devices_only(self):
+        a, _ = self.login()
+        b, _ = self.login()
+        r = a.post('/api/v1/auth/password/',
+                   {'current_password': 'old-pass-123', 'new_password': 'brand-new-pass-9'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b.get('/api/v1/auth/me/').status_code, 401)
+        a.credentials(HTTP_AUTHORIZATION=f"Bearer {r.json()['access']}")
+        self.assertEqual(a.get('/api/v1/auth/me/').status_code, 200)
+        self.assertEqual(len(a.get('/api/v1/auth/sessions/').json()), 1)
+
+    def test_revoke_others(self):
+        a, _ = self.login()
+        self.login()
+        self.login()
+        r = a.post('/api/v1/auth/sessions/revoke-others/')
+        self.assertEqual(r.json()['signed_out'], 2)
+        self.assertEqual(len(a.get('/api/v1/auth/sessions/').json()), 1)
+
+    def test_legacy_token_without_sid_dies_on_password_change(self):
+        from rest_framework.test import APIClient
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        user = get_user_model().objects.get(username='pat')
+        legacy = APIClient()
+        legacy.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(user).access_token}')
+        self.assertEqual(legacy.get('/api/v1/auth/me/').status_code, 200)
+        a, _ = self.login()
+        a.post('/api/v1/auth/password/',
+               {'current_password': 'old-pass-123', 'new_password': 'brand-new-pass-9'}, format='json')
+        import time
+        time.sleep(1.1)  # iat has one-second resolution
+        self.assertEqual(legacy.get('/api/v1/auth/me/').status_code, 401)

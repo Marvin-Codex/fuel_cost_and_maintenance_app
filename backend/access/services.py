@@ -89,6 +89,7 @@ def resolve_access(user, workspace):
     """
     if not workspace.is_active:
         raise AccessDenied("workspace_inactive", "This workspace is switched off.")
+    workspace = apply_expiry(workspace)  # every code path sees the package as it is right now
     membership = (
         Membership.objects.select_related("role")
         .filter(user=user, workspace=workspace, is_active=True)

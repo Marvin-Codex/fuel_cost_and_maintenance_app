@@ -1,4 +1,5 @@
 from rest_framework.decorators import api_view, permission_classes
+from django.utils import timezone
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
@@ -87,6 +88,8 @@ def my_access(request):
             # cached snapshot that belongs to a previous account on the same browser.
             "is_staff": request.user.is_staff,
             "user_id": str(request.user.pk),
+            # Lets clients anchor offline expiry/check-in logic to the server, not the phone clock.
+            "server_time": timezone.now().isoformat(),
             "workspaces": workspaces,
         }
     )

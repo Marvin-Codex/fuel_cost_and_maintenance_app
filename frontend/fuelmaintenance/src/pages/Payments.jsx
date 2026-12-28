@@ -48,6 +48,7 @@ function Row({ request, onChanged }) {
       <div className="pay-meta">
         <div><span>Package</span>{request.plan_name} · {request.months} mo</div>
         <div><span>Expected amount</span>{money(request.amount, request.currency)}</div>
+        <div><span>Customer says they sent</span>{request.amount_paid == null ? '—' : <strong className={Number(request.amount_paid) === Number(request.amount) ? '' : 'bill-error'}>{money(request.amount_paid, request.currency)}{Number(request.amount_paid) === Number(request.amount) ? '' : ' ≠ expected'}</strong>}</div>
         <div><span>Paid from</span>{request.payer_phone}</div>
         <div><span>Reference</span><code>{request.reference}</code></div>
         <div><span>Customer</span>{request.user}{request.user_email ? ` · ${request.user_email}` : ''}</div>
