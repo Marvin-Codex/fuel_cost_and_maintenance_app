@@ -16,3 +16,6 @@ Run it: `python manage.py test accounts.test_security`.
 - `/api/schema/` and `/api/docs/` are staff-only unless `DEBUG` is on.
 - Keep dependencies patched: `pip-audit -r backend/requirements.txt` and `npm audit --omit=dev`. Pillow has an advisory with no fixed release yet; payment images are re-encoded after validation, which limits exposure.
 - The MapTiler key in `frontend/fuelmaintenance/.env` ships to browsers by design; restrict it by domain in the MapTiler dashboard.
+
+## Incident history
+Road reports are never deleted when they expire, are cleared or hidden; `purge_road_reports` does nothing unless `--days N` (N >= 365) is passed. `GET /api/v1/incident-stats/?period=week|month|3months|6months|year[&kind=][&status=]` (staff/superuser only) returns totals, ~1 km hotspot cells with repeat counts, per-day counts and up to 2,000 points. The web page lives at `/super-admin/incidents` and in the staff sidebar as INCIDENTS.

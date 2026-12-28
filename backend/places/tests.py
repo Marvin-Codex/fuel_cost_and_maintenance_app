@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import User
 
@@ -702,3 +702,64 @@ class PlaceSearchTests(PlacesTestBase):
         with self.osm(*junk):
             res = self.search('zzzz')
         self.assertEqual(res.data['results'], [])
+
+
+class IncidentStatsTests(APITestCase):
+    URL = '/api/v1/incident-stats/'
+
+    def setUp(self):
+        from datetime import timedelta
+
+        self.staff = User.objects.create_user('mod', password='x-pass-1234', is_staff=True)
+        self.user = User.objects.create_user('plain', password='x-pass-1234')
+        now = timezone.now()
+
+        def report(kind, lat, lng, days_ago, status='active'):
+            r = RoadReport.objects.create(
+                kind=kind, latitude=lat, longitude=lng, status=status, created_by=self.user,
+                expires_at=now - timedelta(days=days_ago) + timedelta(hours=1),
+            )
+            RoadReport.objects.filter(pk=r.pk).update(created_at=now - timedelta(days=days_ago))
+        report('accident', 0.3476, 32.5825, 1)
+        report('pothole', 0.3479, 32.5828, 3)
+        report('accident', 0.3470, 32.5820, 20, status='resolved')
+        report('flood', 0.5000, 32.9000, 100, status='hidden')
+        report('police', 0.9000, 33.1000, 300)
+
+    def test_only_staff_can_see_incident_history(self):
+        self.assertEqual(APIClient().get(self.URL).status_code, 401)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)
+
+    def test_periods_widen_the_window_and_history_includes_cleared_and_hidden(self):
+        self.client.force_authenticate(self.staff)
+        totals = {p: self.client.get(self.URL, {'period': p}).json()['total']
+                  for p in ('week', 'month', '3months', '6months', 'year')}
+        self.assertEqual(totals, {'week': 2, 'month': 3, '3months': 3, '6months': 4, 'year': 5})
+        body = self.client.get(self.URL, {'period': 'year'}).json()
+
+        self.assertIn('hidden', body['by_status'])
+
+    def test_repeat_areas_are_grouped_and_ranked_first(self):
+        self.client.force_authenticate(self.staff)
+        body = self.client.get(self.URL, {'period': 'month'}).json()
+        top = body['hotspots'][0]
+        self.assertEqual(top['count'], 3)
+        self.assertTrue(top['repeat'])
+        self.assertEqual(body['repeat_areas'], 1)
+        self.assertEqual(len(body['points']), 3)
+
+    def test_kind_filter_and_unknown_period(self):
+        self.client.force_authenticate(self.staff)
+        body = self.client.get(self.URL, {'period': 'banana', 'kind': 'accident'}).json()
+        self.assertEqual((body['period'], body['total']), ('month', 2))
+
+    def test_expired_reports_are_kept_by_the_purge_command(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        before = RoadReport.objects.count()
+        call_command('purge_road_reports', stdout=StringIO())
+        call_command('purge_road_reports', '--days', '30', stderr=StringIO(), stdout=StringIO())
+        self.assertEqual(RoadReport.objects.count(), before)

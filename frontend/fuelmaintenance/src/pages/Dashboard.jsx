@@ -28,6 +28,7 @@ import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
 import Billing from './Billing'
+import Incidents from './Incidents'
 import Payments from './Payments'
 import UpgradeDialog, { UpgradeNotice } from '../components/ui/UpgradePrompt'
 import Services from './Services'
@@ -539,6 +540,9 @@ function DashboardContent() {
       : []),
     // Payment review: platform staff / superusers only (the API enforces it as well).
     ...(isModerator
+      ? [{ id: 'incidents', label: 'INCIDENTS', allowed: true, icon: <Icon><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" /></Icon> }]
+      : []),
+    ...(isModerator
       ? [{ id: 'payments', label: 'PAYMENTS', allowed: true, icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></Icon> }]
       : []),
     { id: 'billing', label: 'BILLING', allowed: access.tabs.billing, icon: <Icon><path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.8 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3" /></Icon> },
@@ -552,7 +556,7 @@ function DashboardContent() {
   // Tabs outside TAB_PERMISSIONS: the map is open to all; moderation needs the staff flag.
   // A remembered 'map-moderation' tab from a previous (staff) session falls back here.
   const visibleTab =
-    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'payments' && isModerator)
+    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'payments' && isModerator) || (activeTab === 'incidents' && isModerator)
       ? activeTab
       : permittedTab
 
@@ -717,7 +721,7 @@ function DashboardContent() {
   // map and its moderation tools. Without this they would land on "Access restricted" with no
   // sidebar at all. Only the two community pages are offered; every workspace tab stays hidden.
   if (isModerator && accessState === 'ready' && !access.canAny(Object.values(TAB_PERMISSIONS).flat())) {
-    const modTab = activeTab === 'map-moderation' || activeTab === 'payments' ? activeTab : 'map'
+    const modTab = ['map-moderation', 'payments', 'incidents'].includes(activeTab) ? activeTab : 'map'
     return (
       <main className={`dashboard-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <UpgradeDialog />
@@ -730,7 +734,7 @@ function DashboardContent() {
           onSignOut={signOut}
         />
         <Sidebar
-          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'map-moderation' || item.id === 'payments')}
+          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'map-moderation' || item.id === 'payments' || item.id === 'incidents')}
           activeTab={modTab}
           onTabChange={setActiveTab}
           collapsed={sidebarCollapsed}
@@ -742,6 +746,8 @@ function DashboardContent() {
         <section className="dashboard-content">
           {modTab === 'map-moderation'
             ? <MapModeration isModerator onBack={() => setActiveTab('map')} />
+            : modTab === 'incidents'
+              ? <Incidents onBack={() => setActiveTab('map')} />
             : modTab === 'payments'
               ? <Payments onBack={() => setActiveTab('map')} />
               : <CommunityMap isModerator onBack={() => setActiveTab('map')} />}
@@ -893,6 +899,8 @@ function DashboardContent() {
           <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'map-moderation' && isModerator ? (
           <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'incidents' && isModerator ? (
+          <Incidents onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'payments' && isModerator ? (
           <Payments onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'billing' ? (
