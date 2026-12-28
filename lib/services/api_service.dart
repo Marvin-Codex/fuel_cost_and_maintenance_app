@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -33,16 +32,6 @@ class ApiService {
   }
 
   String get baseUrl => _baseUrl;
-
-  /// A random id for this install, created on first use. Used to flag compromised phones.
-  Future<String> installId() async {
-    final existing = await _storage.read(key: 'install_id');
-    if (existing != null && existing.length >= 8) return existing;
-    final rng = Random.secure();
-    final id = List.generate(32, (_) => rng.nextInt(16).toRadixString(16)).join();
-    await _storage.write(key: 'install_id', value: id);
-    return id;
-  }
 
   Future<String?> getToken() => _storage.read(key: 'access_token');
 

@@ -62,11 +62,9 @@ String? _displayName(Map<String, dynamic>? profile) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final api = ApiService();
   final compromised = await DeviceIntegrity.compromisedReason();
   if (compromised != null) {
-    // Rooted / jailbroken: report it and refuse to run. No push, no background sync.
-    unawaited(DeviceIntegrity.report(api, compromised));
+    // Rooted / jailbroken: refuse to run. No push, no background sync.
     runApp(const _BlockedApp());
     return;
   }

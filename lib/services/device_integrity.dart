@@ -1,13 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'api_service.dart';
-
-/// Detects rooted / jailbroken phones. The app refuses to run on them and reports the device
-/// to the server so staff can review it. Only enforced in release builds, so emulators and
-/// developer phones keep working.
+/// Detects rooted / jailbroken phones. The app refuses to run on them. Only enforced in release
+/// builds, so emulators and developer phones keep working.
 class DeviceIntegrity {
   static const _channel = MethodChannel('fuelapp/integrity');
 
@@ -22,17 +17,5 @@ class DeviceIntegrity {
     } on PlatformException {
       return null;
     }
-  }
-
-  /// Tells the server this install is on a compromised phone. Best effort; retried next launch.
-  static Future<void> report(ApiService api, String reason) async {
-    try {
-      final id = await api.installId();
-      await api.request('POST', '/api/v1/auth/integrity/report/', body: {
-        'install_id': id,
-        'platform': Platform.isIOS ? 'ios' : 'android',
-        'reason': reason,
-      });
-    } catch (_) {}
   }
 }

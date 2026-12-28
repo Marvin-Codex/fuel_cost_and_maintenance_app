@@ -158,7 +158,6 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'access.drf.access_exception_handler',
     'DEFAULT_THROTTLE_RATES': {
         'routing': '60/minute',
-        'integrity': os.environ.get('INTEGRITY_REPORT_RATE', '20/hour'),
         # Community map: generous per-minute reads (pan/zoom), strict hourly writes.
         'places_read': os.environ.get('PLACES_READ_RATE', '120/minute'),
         'places_write': os.environ.get('PLACES_WRITE_RATE', '30/hour'),
