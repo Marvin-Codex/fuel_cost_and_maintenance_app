@@ -1,0 +1,18 @@
+# Security notes
+
+`backend/accounts/test_security.py` is the automated attack suite. It sweeps every URL the project exposes, so new endpoints are covered automatically. It checks:
+
+- anonymous callers get 401/403 on every non-public endpoint;
+- one user can never list, read, edit or delete another user's objects (every list endpoint is crawled as the owner, then each returned id is attacked as a stranger);
+- profile / registration / workspace edits cannot grant staff, superuser or a paid plan;
+- forged, unsigned, refresh-as-access and deactivated-user tokens are rejected; sessions of other users cannot be revoked;
+- sign-in is rate limited per address and per username; sign-up is rate limited.
+
+Run it: `python manage.py test accounts.test_security`.
+
+## Production checklist
+- `DEBUG` is off unless `DEBUG=True` is set. Set `SECRET_KEY` (50+ random chars), `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`.
+- Behind HTTPS: `SECURE_PROXY_SSL=1`, then `SECURE_SSL_REDIRECT=1`, then `SECURE_HSTS_SECONDS=31536000`.
+- `/api/schema/` and `/api/docs/` are staff-only unless `DEBUG` is on.
+- Keep dependencies patched: `pip-audit -r backend/requirements.txt` and `npm audit --omit=dev`. Pillow has an advisory with no fixed release yet; payment images are re-encoded after validation, which limits exposure.
+- The MapTiler key in `frontend/fuelmaintenance/.env` ships to browsers by design; restrict it by domain in the MapTiler dashboard.

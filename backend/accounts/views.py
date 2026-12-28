@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .sessions import start_session, token_pair
+from .throttles import LoginAddressThrottle, LoginUsernameThrottle, RegisterAddressThrottle
 from .serializers import (
     AccessPlanSerializer,
     LoginSerializer,
@@ -21,12 +22,14 @@ from .serializers import (
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [RegisterAddressThrottle]
 
 
 class LoginView(TokenObtainPairView):
     """POST /api/v1/auth/login/ — username + password → JWT pair + user."""
 
     serializer_class = LoginSerializer
+    throttle_classes = [LoginAddressThrottle, LoginUsernameThrottle]
 
 
 class PublicPlanListView(generics.ListAPIView):
