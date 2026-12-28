@@ -1,4 +1,4 @@
-from django.http import HttpResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions
@@ -135,7 +135,10 @@ class ProofView(APIView):
         u = request.user
         if not (u.is_staff or u.is_superuser or proof.request.user_id == u.pk):
             raise PermissionDenied("Not allowed.")
-        res = HttpResponse(bytes(proof.data), content_type=proof.content_type)
+        try:
+            res = FileResponse(proof.image.open("rb"), content_type=proof.content_type)
+        except (FileNotFoundError, ValueError):
+            raise Http404("Image not found.")
         res["Cache-Control"] = "private, no-store"
         res["X-Content-Type-Options"] = "nosniff"
         return res

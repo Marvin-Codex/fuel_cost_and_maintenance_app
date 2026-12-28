@@ -1,4 +1,5 @@
 import io
+import tempfile
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -25,7 +26,10 @@ def png(color='red'):
     return SimpleUploadedFile('p.png', buf.getvalue(), content_type='image/png')
 
 
-@override_settings(BILLING_PAY_NUMBER='0700000000', BILLING_PAY_NAME='Shop')
+_MEDIA = tempfile.mkdtemp(prefix='proofs-')
+
+
+@override_settings(BILLING_PAY_NUMBER='0700000000', BILLING_PAY_NAME='Shop', MEDIA_ROOT=_MEDIA)
 class BillingFlowTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='cust', password='pw-123456', email='c@x.com')

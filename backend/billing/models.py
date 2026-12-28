@@ -2,6 +2,9 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.utils import timezone
 
 
 class PaymentRequest(models.Model):
@@ -39,14 +42,27 @@ class PaymentRequest(models.Model):
         ]
 
 
+def proof_path(instance, filename):
+    """Random, unguessable name under MEDIA_ROOT/payment_proofs/YYYY/MM/. The files are never
+    served by URL: ProofView streams them after checking who is asking."""
+    now = timezone.now()
+    return f"payment_proofs/{now:%Y/%m}/{uuid.uuid4().hex}.jpg"
+
+
 class PaymentProof(models.Model):
-    """A screenshot of the payment, recompressed and kept in the database (no file storage needed)."""
+    """A payment screenshot, recompressed to JPEG and stored as a file under MEDIA_ROOT."""
 
     request = models.ForeignKey(PaymentRequest, on_delete=models.CASCADE, related_name="proofs")
     position = models.PositiveSmallIntegerField(default=0)
-    data = models.BinaryField()
+    image = models.FileField(upload_to=proof_path, max_length=200)
     content_type = models.CharField(max_length=40, default="image/jpeg")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["position", "id"]
+
+
+@receiver(post_delete, sender=PaymentProof)
+def _delete_proof_file(sender, instance, **kwargs):
+    if instance.image:
+        instance.image.delete(save=False)
