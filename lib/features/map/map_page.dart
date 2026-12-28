@@ -167,7 +167,15 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
     }
   }
 
+  double _zoom = 15;
+
+  /// Scales a marker dimension: only "Auto" follows the zoom level.
+  double _s(double v) => v * MapIconSize.current.value.factor(_zoom);
+
   void _reportViewport(MapCamera camera) {
+    final before = _s(100).round();
+    _zoom = camera.zoom;
+    if (_s(100).round() != before && mounted) setState(() {});
     final center = camera.center;
     final radius = const Distance()
         .as(LengthUnit.Meter, center, camera.visibleBounds.northEast)
@@ -734,8 +742,8 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                       if (_user != null)
                         Marker(
                           point: _user!,
-                          width: MapIconSize.current.value.you,
-                          height: MapIconSize.current.value.you,
+                          width: _s(MapIconSize.current.value.you),
+                          height: _s(MapIconSize.current.value.you),
                           child: IgnorePointer(
                             child: Semantics(
                               label: 'You are here',
@@ -759,21 +767,22 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                       for (final place in _places)
                         Marker(
                           point: place.point,
-                          width: MapIconSize.current.value.pin,
-                          height: MapIconSize.current.value.pin,
+                          width: _s(MapIconSize.current.value.pin),
+                          height: _s(MapIconSize.current.value.pin),
                           child: GestureDetector(
                             onTap: (_adding || _reporting) ? null : () => _openPlace(place),
                             child: _Pin(
                               place: place,
                               selected: place.id == _selectedId,
+                              iconSize: _s(MapIconSize.current.value.pinIcon),
                             ),
                           ),
                         ),
                       for (final report in _reports)
                         Marker(
                           point: report.point,
-                          width: MapIconSize.current.value.report,
-                          height: MapIconSize.current.value.report,
+                          width: _s(MapIconSize.current.value.report),
+                          height: _s(MapIconSize.current.value.report),
                           child: GestureDetector(
                             onTap: (_adding || _reporting)
                                 ? null
@@ -796,7 +805,7 @@ class _CommunityMapPageState extends State<CommunityMapPage> {
                                 ),
                                 child: Icon(report.info.icon,
                                     color: Colors.white,
-                                    size: MapIconSize.current.value.reportIcon),
+                                    size: _s(MapIconSize.current.value.reportIcon)),
                               ),
                             ),
                           ),
@@ -938,7 +947,9 @@ class _UpdatingChip extends StatelessWidget {
 }
 
 class _Pin extends StatelessWidget {
-  const _Pin({required this.place, required this.selected});
+  const _Pin(
+      {required this.place, required this.selected, required this.iconSize});
+  final double iconSize;
   final MapPlace place;
   final bool selected;
 
@@ -961,7 +972,7 @@ class _Pin extends StatelessWidget {
             ],
           ),
           child: Icon(place.icon,
-              color: Colors.white, size: MapIconSize.current.value.pinIcon),
+              color: Colors.white, size: iconSize),
         ),
       ),
     );

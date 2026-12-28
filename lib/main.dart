@@ -197,6 +197,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     UpgradeHub.openBilling = _openBilling;
+    UpgradeHub.isSignedIn = () => _hasSession;
     _restoreCachedSession();
     unawaited(_restoreCachedPreferences());
     _loadStores();
@@ -1613,6 +1614,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     : () async {
                         final preset = selectedPreset;
                         if (preset == null) return;
+                        if (_vehicleLimitBlocks()) return;
                         await _vehicleStore.addVehicle(preset: preset);
                         if (!mounted) return;
                         setState(() {});
@@ -1631,6 +1633,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _showVehicleEditorDialog({Vehicle? vehicle}) {
+    if (vehicle == null && _vehicleLimitBlocks()) return;
     showDialog<void>(
       context: context,
       builder: (context) => _VehicleEditorDialog(
@@ -1641,6 +1644,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _saveVehicle(Vehicle vehicle, {Vehicle? original}) async {
+    if (original == null && _vehicleLimitBlocks()) return;
     await _vehicleStore.upsertVehicle(vehicle);
     String? notice;
     final isRemoteVehicle = RegExp(
