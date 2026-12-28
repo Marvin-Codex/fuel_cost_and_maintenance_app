@@ -1,3 +1,4 @@
+import '../../widgets/offline_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
@@ -33,6 +34,7 @@ class _MapModerationPageState extends State<MapModerationPage> {
     if (!widget.isModerator) return const SizedBox.shrink();
     return Column(
       children: [
+        const OfflineBanner('Moderation', margin: EdgeInsets.fromLTRB(16, 12, 16, 0)),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: SegmentedButton<int>(

@@ -9,6 +9,7 @@ import '../features/map/map_api.dart';
 import '../features/map/map_cache.dart';
 import '../services/api_service.dart';
 import '../services/units.dart';
+import '../widgets/offline_notice.dart';
 import '../widgets/place_search_field.dart';
 import '../widgets/pull_to_refresh.dart';
 
@@ -147,7 +148,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
       if (data == null) {
         setState(() {
           _loading = false;
-          _error = 'Could not plan route.';
+          _error = offlineMessage('The trip planner');
         });
         return;
       }
@@ -202,7 +203,9 @@ class _PlanTripPageState extends State<PlanTripPage> {
     } catch (e) {
       setState(() {
         _loading = false;
-        _error = 'Route failed: $e';
+        _error = looksOffline(e)
+            ? offlineMessage('The trip planner')
+            : 'Route failed: $e';
       });
     }
   }
@@ -269,6 +272,7 @@ class _PlanTripPageState extends State<PlanTripPage> {
         padding: const EdgeInsets.all(20),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+        const OfflineBanner('The trip planner', margin: EdgeInsets.only(bottom: 12)),
         Text('Plan a trip', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(

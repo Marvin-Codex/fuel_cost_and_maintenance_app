@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../services/api_service.dart';
+import '../../widgets/offline_notice.dart';
 import 'map_api.dart';
 import 'map_models.dart';
 
@@ -83,6 +84,7 @@ class _IncidentStatsPageState extends State<IncidentStatsPage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const OfflineBanner('Incident statistics', margin: EdgeInsets.only(bottom: 12)),
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final e in _periods.entries)
               ChoiceChip(

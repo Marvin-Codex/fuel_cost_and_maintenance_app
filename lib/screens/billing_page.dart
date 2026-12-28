@@ -1,3 +1,4 @@
+import '../widgets/offline_notice.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -47,7 +48,7 @@ class _BillingPageState extends State<BillingPage> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Cannot reach the server. Check your connection.');
+        setState(() => _error = offlineMessage('Billing'));
       }
     }
   }
@@ -114,6 +115,7 @@ class _BillingPageState extends State<BillingPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
+                  const OfflineBanner('Billing', margin: EdgeInsets.only(bottom: 8)),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -577,7 +579,7 @@ class _PayFormState extends State<_PayForm> {
       setState(() => _error =
           _BillingPageState._message(res.body, 'The payment was not accepted.'));
     } catch (_) {
-      setState(() => _error = 'Could not send. Check your connection and retry.');
+      setState(() => _error = offlineMessage('Sending a payment'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
