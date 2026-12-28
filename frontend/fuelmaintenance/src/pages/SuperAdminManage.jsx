@@ -133,6 +133,7 @@ function PermissionPicker({ label, hint, permissions, selected, onChange, disabl
 }
 
 const PLAN_KINDS = ['personal', 'group', 'organization']
+const PLAN_LIMITS = [['vehicles', 'Active vehicles'], ['members', 'Team members'], ['drivers', 'Drivers'], ['share_links', 'Live trip links']]
 const VEHICLE_SCOPES = [
   ['', 'Inherit from role'],
   ['all', 'All vehicles'],
@@ -162,13 +163,27 @@ function fields(resource, form, editingId, setField, refs) {
     </Field>
     <CheckRow label="Public package" hint="Off = custom package for specific customers (hidden from sign-up)." checked={form.is_public ?? true} onChange={(value) => setField('is_public', value)} />
     <CheckRow label="Default package" hint="Given to every new signup. Only one package can be default." checked={form.is_default ?? false} onChange={(value) => setField('is_default', value)} />
-    <Field label="Limits (JSON)" hint='e.g. {"vehicles": 5, "members": 3}. null = unlimited, a missing key = 0 (deny).'>
-      <textarea rows={3} spellCheck={false} placeholder={'{\n  "vehicles": 5,\n  "members": 3\n}'} value={form.limits ?? ''} onChange={(e) => setField('limits', e.target.value)} />
-    </Field>
+    <div className="super-admin-field">
+      <span className="super-admin-field-label">Limits</span>
+      {PLAN_LIMITS.map(([key, label]) => {
+        const lim = form.lim?.[key] ?? { unlimited: false, value: '0' }
+        const set = (patch) => setField('lim', { ...(form.lim ?? {}), [key]: { ...lim, ...patch } })
+        return <div key={key} style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '4px 0' }}>
+          <span style={{ minWidth: 140 }}>{label}</span>
+          <input type="number" min="0" step="1" style={{ width: 90 }} aria-label={`${label} limit`} disabled={lim.unlimited} value={lim.unlimited ? '' : lim.value} onChange={(e) => set({ value: e.target.value })} />
+          <label className="super-admin-check"><input type="checkbox" checked={lim.unlimited} onChange={(e) => set({ unlimited: e.target.checked })} /><span>Unlimited</span></label>
+        </div>
+      })}
+      <small className="super-admin-field-hint">0 means the feature is not available on this package.</small>
+    </div>
     <PermissionPicker label="Feature ceiling (entitlements)" hint="Nobody on this package can ever exceed these features." permissions={permissions} selected={form.entitlements} onChange={(value) => setField('entitlements', value)} />
-    <Field label="Billing configuration (JSON)" hint='Reserved for billing later, e.g. {"base": 0, "per_vehicle": 5000, "included_vehicles": 1}.'>
-      <textarea rows={3} spellCheck={false} placeholder={'{\n  "base": 0,\n  "per_vehicle": 5000,\n  "included_vehicles": 1\n}'} value={form.price_config ?? ''} onChange={(e) => setField('price_config', e.target.value)} />
+    <Field label="Monthly price" hint="Charged per month by the manual payment flow. 0 = free package (cannot be bought).">
+      <input type="number" min="0" step="any" aria-label="Monthly price" value={form.monthly ?? ''} onChange={(e) => setField('monthly', e.target.value)} />
     </Field>
+    <Field label="Currency" hint="3-letter code, e.g. UGX.">
+      <input maxLength={3} style={{ textTransform: 'uppercase' }} aria-label="Currency" value={form.currency ?? 'UGX'} onChange={(e) => setField('currency', e.target.value)} />
+    </Field>
+    <CheckRow label="Contact sales" hint="Shows “Contact sales” instead of a price; customers cannot buy it online." checked={form.contact_sales ?? false} onChange={(value) => setField('contact_sales', value)} />
     {Boolean(editingId && form.is_system) && <p className="super-admin-field-hint">Seeded default package: the key is locked, but every other field stays editable. Deactivate instead of deleting.</p>}
   </>
   if (resource === 'users') return <>
@@ -419,20 +434,26 @@ function fields(resource, form, editingId, setField, refs) {
 /** Build the API payload. Returns { ok, payload } or { ok: false, error }. */
 function buildPayload(resource, form, editingId) {
   if (resource === 'plans') {
-    const limits = parseJsonField(form.limits, 'Limits')
-    if (!limits.ok) return limits
-    const price = parseJsonField(form.price_config, 'Billing configuration')
-    if (!price.ok) return { ok: false, error: price.error }
+    const limits = {}
+    for (const [key, label] of PLAN_LIMITS) {
+      const lim = form.lim?.[key] ?? { unlimited: false, value: '0' }
+      if (lim.unlimited) { limits[key] = null; continue }
+      const n = Number(lim.value)
+      if (lim.value === '' || !Number.isInteger(n) || n < 0) return { ok: false, error: `${label}: enter a whole number of 0 or more, or tick Unlimited.` }
+      limits[key] = n
+    }
+    const monthly = Number(form.monthly === '' || form.monthly == null ? 0 : form.monthly)
+    if (!Number.isFinite(monthly) || monthly < 0) return { ok: false, error: 'Monthly price must be 0 or more.' }
+    const currency = String(form.currency ?? 'UGX').trim().toUpperCase()
+    if (!/^[A-Z]{3}$/.test(currency)) return { ok: false, error: 'Currency must be a 3-letter code such as UGX.' }
     const payload = {
       key: (form.key ?? '').trim(), name: (form.name ?? '').trim(), kind: form.kind || 'personal',
       description: form.description ?? '', is_public: Boolean(form.is_public),
       is_default: Boolean(form.is_default), is_active: form.is_active ?? true,
       entitlements: Array.isArray(form.entitlements) ? form.entitlements : [],
+      limits,
+      price_config: { ...(form.price_extra ?? {}), monthly, currency, contact_sales: Boolean(form.contact_sales) },
     }
-    if (limits.value !== null) payload.limits = limits.value
-    else if (!editingId) payload.limits = {}
-    if (price.value !== null) payload.price_config = price.value
-    else if (!editingId) payload.price_config = {}
     return { ok: true, payload }
   }
   if (resource === 'users') {
@@ -484,8 +505,14 @@ function formFromRow(resource, row) {
       key: row.key ?? '', name: row.name ?? '', kind: row.kind ?? 'personal',
       description: row.description ?? '', is_public: row.is_public ?? true,
       is_default: row.is_default ?? false, is_active: row.is_active ?? true,
-      limits: stringifyJson(row.limits), entitlements: Array.isArray(row.entitlements) ? row.entitlements : [],
-      price_config: stringifyJson(row.price_config), is_system: Boolean(row.is_system),
+      lim: Object.fromEntries(PLAN_LIMITS.map(([key]) => {
+        const v = row.limits?.[key]
+        return [key, v === null ? { unlimited: true, value: '' } : { unlimited: false, value: String(v ?? 0) }]
+      })),
+      entitlements: Array.isArray(row.entitlements) ? row.entitlements : [],
+      monthly: row.price_config?.monthly ?? 0, currency: row.price_config?.currency ?? 'UGX',
+      contact_sales: Boolean(row.price_config?.contact_sales), price_extra: row.price_config ?? {},
+      is_system: Boolean(row.is_system),
     }
   }
   if (resource === 'users') {
@@ -513,7 +540,7 @@ function formFromRow(resource, row) {
 }
 
 function emptyForm(resource) {
-  if (resource === 'plans') return { kind: 'personal', is_public: true, is_default: false, is_active: true, limits: '', entitlements: [], price_config: '' }
+  if (resource === 'plans') return { kind: 'personal', is_public: true, is_default: false, is_active: true, lim: { vehicles: { unlimited: false, value: '1' }, members: { unlimited: false, value: '1' }, drivers: { unlimited: false, value: '0' }, share_links: { unlimited: false, value: '0' } }, entitlements: [], monthly: 0, currency: 'UGX', contact_sales: false, price_extra: {} }
   if (resource === 'users') return { is_active: true, is_staff: false, is_superuser: false }
   if (resource === 'workspaces') return { kind: 'personal', plan: '', is_active: true, limit_overrides: '', entitlement_grants: [], entitlement_revokes: [] }
   if (resource === 'memberships') return { user: '', userSearch: '', workspace: '', workspaceSearch: '', role: '', vehicle_scope: '', is_active: true }

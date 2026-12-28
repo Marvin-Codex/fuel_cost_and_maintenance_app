@@ -156,6 +156,49 @@ class PlanAdminSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'is_system']
 
+    def validate_limits(self, value):
+        from .services import USAGE
+
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Limits must be an object like {"vehicles": 5}.')
+        unknown = sorted(set(value) - set(USAGE))
+        if unknown:
+            raise serializers.ValidationError(
+                f'Unknown limit(s): {", ".join(unknown)}. Supported: {", ".join(sorted(USAGE))}.'
+            )
+        for key, amount in value.items():
+            if amount is None:
+                continue  # unlimited
+            if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+                raise serializers.ValidationError(
+                    f'"{key}" must be a whole number of 0 or more, or null for unlimited.'
+                )
+        return value
+
+    def validate_price_config(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Billing configuration must be an object.')
+        monthly = value.get('monthly', 0)
+        if isinstance(monthly, bool) or not isinstance(monthly, (int, float)) or monthly < 0:
+            raise serializers.ValidationError('"monthly" must be a number of 0 or more.')
+        currency = value.get('currency', 'UGX')
+        if not isinstance(currency, str) or len(currency) != 3 or not currency.isalpha():
+            raise serializers.ValidationError('"currency" must be a 3-letter code such as UGX.')
+        if not isinstance(value.get('contact_sales', False), bool):
+            raise serializers.ValidationError('"contact_sales" must be true or false.')
+        return {**value, 'currency': currency.upper()}
+
+    def validate(self, attrs):
+        plan = self.instance
+        is_default = attrs.get('is_default', plan.is_default if plan else False)
+        is_active = attrs.get('is_active', plan.is_active if plan else True)
+        if is_default and not is_active:
+            raise serializers.ValidationError(
+                'The default package must stay active, or new sign-ups would have nowhere to go. '
+                'Make another package the default first.'
+            )
+        return attrs
+
 
 class RoleAdminSerializer(serializers.ModelSerializer):
     permissions = serializers.SlugRelatedField(
@@ -198,6 +241,8 @@ class PlanViewSet(SuperadminViewSet):
     def perform_destroy(self, instance):
         if instance.is_system:
             raise PermissionDenied('System plans cannot be deleted; deactivate them instead.')
+        if instance.is_default:
+            raise PermissionDenied('Make another package the default before removing this one.')
         instance.is_active = False
         instance.save(update_fields=['is_active'])
 

@@ -497,3 +497,41 @@ class SuperadminConsole(TestCase):
         self.assertEqual(
             set(plan.entitlements.values_list('code', flat=True)), {'vehicles.view', 'fuel.view'},
         )
+
+
+class PlanAdminValidationTests(TestCase):
+    def setUp(self):
+        self.su = User.objects.create_superuser('boss', password='x')
+        self.c = client(self.su)
+
+    def body(self, **over):
+        data = {'key': 'club', 'name': 'Club', 'kind': 'personal', 'limits': {'vehicles': 3},
+                'entitlements': [], 'price_config': {'monthly': 5000, 'currency': 'ugx'}}
+        data.update(over)
+        return data
+
+    def test_create_plan_normalises_currency(self):
+        r = self.c.post('/api/v1/access/plans/', self.body(), format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['price_config']['currency'], 'UGX')
+
+    def test_rejects_unknown_negative_and_bad_limits(self):
+        for limits in ({'wheels': 4}, {'vehicles': -1}, {'vehicles': '5'}, {'vehicles': 1.5}, []):
+            r = self.c.post('/api/v1/access/plans/', self.body(limits=limits), format='json')
+            self.assertEqual(r.status_code, 400, limits)
+        self.assertEqual(
+            self.c.post('/api/v1/access/plans/', self.body(limits={'vehicles': None}), format='json').status_code, 201)
+
+    def test_rejects_bad_price(self):
+        for price in ({'monthly': -5}, {'monthly': 'x'}, {'monthly': 1, 'currency': 'US'}, {'monthly': 1, 'contact_sales': 'yes'}):
+            r = self.c.post('/api/v1/access/plans/', self.body(key='p', price_config=price), format='json')
+            self.assertEqual(r.status_code, 400, price)
+
+    def test_default_plan_cannot_be_deactivated_or_deleted(self):
+        default = Plan.objects.get(is_default=True)
+        self.assertEqual(self.c.patch(f'/api/v1/access/plans/{default.pk}/', {'is_active': False}, format='json').status_code, 400)
+        self.assertEqual(self.c.delete(f'/api/v1/access/plans/{default.pk}/').status_code, 403)
+
+    def test_regular_user_cannot_edit_plans(self):
+        r = client(mkuser('joe')).post('/api/v1/access/plans/', self.body(), format='json')
+        self.assertEqual(r.status_code, 403)
