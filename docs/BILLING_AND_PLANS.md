@@ -48,3 +48,7 @@ Devices are tied to vehicles: every GPS tracker / OBD gateway must be fitted to 
 The phone records the last time it reached the server (`last_online_check`, updated whenever an access snapshot is fetched). After 30 days without one:
 - **Paid packages**: the app shows a "Go online to continue" screen until a sync succeeds (offline records stay on the phone).
 - **Free package**: only a "You haven't synced in N days" banner with a Sync now button.
+
+### Clock tampering
+
+`TrustedClock` (Flutter) keeps a high-water mark of the latest time seen; expiry and the 30-day check-in use it, so it never runs backwards. If the device clock reads earlier than the mark (5 min tolerance), paid packages are locked until an online sync, which re-anchors to the `server_time` returned by `/api/me/access/`.

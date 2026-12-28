@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'core/app_theme.dart';
+import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
@@ -224,6 +225,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _startPendingSyncMonitor() {
     _pendingSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(_tickClock);
       _updatePendingSyncCount();
     });
     _updatePendingSyncCount();
@@ -764,9 +766,29 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   static const _checkInKey = 'last_online_check';
+  static const _markKey = 'clock_high_water';
+  static const _tamperKey = 'clock_tampered';
+  final TrustedClock _clock = TrustedClock();
+
+  /// Advance the never-backwards clock and persist it when it moved or was caught going back.
+  void _tickClock() {
+    _clock.now();
+    if (!_clock.needsSave) return;
+    _clock.needsSave = false;
+    final mark = _clock.highWater;
+    if (mark != null) {
+      unawaited(_vehicleStore.putSetting(_markKey, mark.toIso8601String()));
+    }
+    unawaited(_vehicleStore.putSetting(_tamperKey, _clock.tampered ? '1' : ''));
+  }
+
   DateTime? _lastOnlineCheck;
 
   Future<void> _loadCheckIn() async {
+    _clock.restore(await _vehicleStore.setting(_markKey),
+        wasTampered: (await _vehicleStore.setting(_tamperKey)) == '1');
+    Access.clock = _clock.now;
+    _tickClock();
     final raw = await _vehicleStore.setting(_checkInKey);
     var at = raw == null ? null : DateTime.tryParse(raw);
     if (at == null) {
@@ -785,11 +807,16 @@ class _DashboardPageState extends State<DashboardPage> {
       _hasSession && _daysSinceCheckIn >= Access.checkInDays;
 
   /// Paid packages are locked until the phone syncs; Free ones only get a reminder.
-  bool get _mustGoOnline => _checkInOverdue && _access.isPaid;
+  bool get _mustGoOnline =>
+      (_checkInOverdue || _clock.tampered) && _access.isPaid;
 
   void applyAccessSnapshot(Map<String, dynamic> snapshot, {bool fromServer = true}) {
     if (fromServer) {
-      final now = DateTime.now();
+      // Anchor to the server's clock when it gave one, so a wrong phone clock can't skew it.
+      final now = DateTime.tryParse('${snapshot['server_time'] ?? ''}')?.toLocal() ??
+          DateTime.now();
+      _clock.anchor(now);
+      _tickClock();
       _lastOnlineCheck = now;
       unawaited(_vehicleStore.putSetting(_checkInKey, now.toIso8601String()));
     }
@@ -2279,6 +2306,7 @@ class _DashboardPageState extends State<DashboardPage> {
         child: _mustGoOnline
             ? _CheckInRequired(
                 days: _daysSinceCheckIn,
+                clockIssue: _clock.tampered,
                 syncing: _syncing,
                 online: _isOnline,
                 onSync: _syncNow)
@@ -3687,12 +3715,14 @@ IconData _vehicleIcon(VehicleType type) => switch (type) {
 class _CheckInRequired extends StatelessWidget {
   const _CheckInRequired({
     required this.days,
+    required this.clockIssue,
     required this.syncing,
     required this.online,
     required this.onSync,
   });
 
   final int days;
+  final bool clockIssue;
   final bool syncing;
   final bool online;
   final VoidCallback onSync;
@@ -3708,7 +3738,9 @@ class _CheckInRequired extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              "This phone hasn't synced in $days days. Your package needs a periodic online check, and your offline records stay safe on this phone. Connect to the internet and sync to continue.",
+              clockIssue
+                  ? "This phone's date and time look wrong. Connect to the internet and sync to confirm them. Your offline records are safe on this phone."
+                  : "This phone hasn't synced in $days days. Your package needs a periodic online check, and your offline records stay safe on this phone. Connect to the internet and sync to continue.",
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
