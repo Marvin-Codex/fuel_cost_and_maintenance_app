@@ -133,3 +133,46 @@ class WorkspaceAPITests(APITestCase):
             HTTP_X_WORKSPACE=str(ws.pk),
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+
+
+class ProfileTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            'pat', email='pat@example.com', password='old-pass-123'
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_update_name_and_email_but_not_username(self):
+        r = self.client.patch(
+            '/api/v1/auth/me/',
+            {'first_name': 'Pat', 'last_name': 'Lee', 'email': 'new@example.com', 'username': 'hax'},
+            format='json',
+        )
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.email, self.user.username),
+                         ('Pat', 'new@example.com', 'pat'))
+
+    def test_email_must_be_unique(self):
+        get_user_model().objects.create_user('sam', email='Sam@Example.com', password='x-pass-1234')
+        r = self.client.patch('/api/v1/auth/me/', {'email': 'sam@example.com'}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_change_password(self):
+        bad = self.client.post('/api/v1/auth/password/',
+                               {'current_password': 'nope', 'new_password': 'brand-new-pass-9'}, format='json')
+        self.assertEqual(bad.status_code, 400)
+        same = self.client.post('/api/v1/auth/password/',
+                                {'current_password': 'old-pass-123', 'new_password': 'old-pass-123'}, format='json')
+        self.assertEqual(same.status_code, 400)
+        ok = self.client.post('/api/v1/auth/password/',
+                              {'current_password': 'old-pass-123', 'new_password': 'brand-new-pass-9'}, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('brand-new-pass-9'))
+
+    def test_requires_login(self):
+        from rest_framework.test import APIClient
+
+        self.assertEqual(APIClient().patch('/api/v1/auth/me/', {}, format='json').status_code, 401)
+        self.assertEqual(APIClient().post('/api/v1/auth/password/', {}, format='json').status_code, 401)

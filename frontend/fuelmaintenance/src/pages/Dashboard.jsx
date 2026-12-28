@@ -160,8 +160,13 @@ function DashboardContent() {
   // Any "See packages" button in the app asks the shell to open Billing.
   useEffect(() => {
     const open = () => setActiveTab('billing')
+    const openSystem = () => setActiveTab('system')
     window.addEventListener('fm:goto-billing', open)
-    return () => window.removeEventListener('fm:goto-billing', open)
+    window.addEventListener('fm:goto-system', openSystem)
+    return () => {
+      window.removeEventListener('fm:goto-billing', open)
+      window.removeEventListener('fm:goto-system', openSystem)
+    }
   }, [])
 
   const organization = active ? { name: active.workspace?.name, role: active.role?.key } : null
@@ -595,7 +600,6 @@ function DashboardContent() {
           pending={pending}
           profileName={organization?.name ?? 'Platform Admin'}
           roleLabel={PLATFORM_ROLE_LABEL}
-          profilePath="/dashboard"
           onSignOut={signOut}
         />
 
@@ -723,7 +727,6 @@ function DashboardContent() {
           pending={pending}
           profileName={organization?.name ?? 'Moderator'}
           roleLabel={roleLabel}
-          profilePath="/dashboard"
           onSignOut={signOut}
         />
         <Sidebar
@@ -758,7 +761,6 @@ function DashboardContent() {
           pending={pending}
           profileName={organization?.name ?? 'Fleet User'}
           roleLabel={roleLabel}
-          profilePath="/dashboard"
           onSignOut={signOut}
         />
 
@@ -795,7 +797,6 @@ function DashboardContent() {
           switchWorkspace(id)
           setActiveTab('overview')
         }}
-        profilePath="/dashboard"
         onSignOut={signOut}
       />
 

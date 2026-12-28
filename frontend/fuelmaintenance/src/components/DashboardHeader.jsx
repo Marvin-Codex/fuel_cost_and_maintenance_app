@@ -18,12 +18,20 @@ export default function DashboardHeader({
   workspaceOptions = [],
   activeWorkspaceId,
   onSwitchWorkspace,
-  profilePath = '/dashboard',
+  profilePath = '/profile',
   onSignOut,
   showProfile = true,
 }) {
   const navigate = useNavigate()
   const [profileOpen, setProfileOpen] = useState(false)
+
+  // Settings live in the dashboard's SYSTEM tab; from anywhere else, go there.
+  function openSettings() {
+    setProfileOpen(false)
+    try { localStorage.setItem('fuelmaintenance.activeTab', 'system') } catch { /* optional */ }
+    window.dispatchEvent(new Event('fm:goto-system'))
+    navigate('/dashboard')
+  }
 
   function signOut() {
     onSignOut?.()
@@ -47,8 +55,8 @@ export default function DashboardHeader({
               <small>SWITCH WORKSPACE</small>
               {workspaceOptions.map((option) => <button key={option.id} type="button" role="menuitemradio" aria-checked={option.id === activeWorkspaceId} className={option.id === activeWorkspaceId ? 'current' : ''} onClick={() => { onSwitchWorkspace?.(option.id); setProfileOpen(false) }}><strong>{option.name}</strong><span>{option.roleLabel} · {option.planName ?? 'No plan'}</span></button>)}
             </div> : null}
-            <button type="button" role="menuitem" onClick={() => navigate(profilePath)}>Profile</button>
-            <button type="button" role="menuitem" onClick={() => navigate(profilePath)}>Settings</button>
+            <button type="button" role="menuitem" onClick={() => { setProfileOpen(false); navigate(profilePath) }}>Profile</button>
+            <button type="button" role="menuitem" onClick={openSettings}>Settings</button>
             <button type="button" role="menuitem" className="danger" onClick={signOut}>Log out</button>
           </div> : null}
         </div> : null}

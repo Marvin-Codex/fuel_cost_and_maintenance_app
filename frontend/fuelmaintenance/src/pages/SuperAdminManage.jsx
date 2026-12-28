@@ -628,7 +628,6 @@ export default function SuperAdminManage() {
         pending={pending}
         profileName={user?.username ?? 'Platform Admin'}
         roleLabel={PLATFORM_ROLE_LABEL}
-        profilePath="/dashboard"
         onSignOut={signOut}
       />
       <Sidebar items={platformNavItems} activeTab={activeNav} onTabChange={handleNav} collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} title="PLATFORM" subtitle="Super Admin" ariaLabel="Platform sections" footer={<div className="sidebar-footer-copy"><small>ACCESS LEVEL</small><strong>SUPER ADMIN</strong></div>} />

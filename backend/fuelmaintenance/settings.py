@@ -158,6 +158,7 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'access.drf.access_exception_handler',
     'DEFAULT_THROTTLE_RATES': {
         'routing': '60/minute',
+        'password_change': os.environ.get('PASSWORD_CHANGE_RATE', '10/hour'),
         # Community map: generous per-minute reads (pan/zoom), strict hourly writes.
         'places_read': os.environ.get('PLACES_READ_RATE', '120/minute'),
         'places_write': os.environ.get('PLACES_WRITE_RATE', '30/hour'),
