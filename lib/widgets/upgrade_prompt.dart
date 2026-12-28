@@ -48,7 +48,7 @@ class UpgradeBanner extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
-      color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.45),
+      color: theme.colorScheme.secondaryContainer.withOpacity(0.45),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
