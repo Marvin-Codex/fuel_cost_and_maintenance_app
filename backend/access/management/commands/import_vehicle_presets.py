@@ -228,13 +228,8 @@ class Command(BaseCommand):
                                 disp_cc = int(float(m[0]))
                     except Exception:
                         pass
-                if disp_cc:
-                    if engine_capacity_cc is None:
-                        engine_capacity_cc = disp_cc
-                else:
-                    engine_capacity_cc = None
-                if displacement_cc is None and disp_cc:
-                    displacement_cc = disp_cc
+                engine_capacity_cc = disp_cc
+                displacement_cc = disp_cc
 
                 power_rpm = None
                 torque_rpm = None
@@ -331,7 +326,7 @@ class Command(BaseCommand):
                     'fuel_type': fuel_type,
                     'engine': engine_desc[:80] if engine_desc else '',
                     'engine_capacity_cc': engine_capacity_cc,
-                    'displacement_cc': displacement_cc if 'displacement_cc' in locals() or True else disp_cc,
+                    'displacement_cc': displacement_cc,
                     'cylinders': cyl,
                     'stroke': stroke,
                     'engine_type': (row.get('Engine Type') or '')[:60],
