@@ -23,6 +23,7 @@ import {
   nearbyPlaces,
   saveReview,
 } from '../api/map'
+import PhotoStrip from '../components/PhotoStrip'
 import './CommunityMap.css'
 
 const DEFAULT_CENTER = [0.3476, 32.5825] // Kampala
@@ -242,6 +243,7 @@ function PlaceDetails({ place, signedIn, specializations, onClose, onChanged }) 
         </div>
         <button type="button" className="cm-close" onClick={onClose} aria-label="Close details">×</button>
       </header>
+      <PhotoStrip purpose="place" targetId={place.id} signedIn={signedIn} />
 
       {place.address_text && <p className="cm-line">{place.address_text}</p>}
       {place.description && <p className="cm-line">{place.description}</p>}
@@ -494,6 +496,7 @@ function ReportDetails({ report, isModerator, signedIn, onClose, onChanged }) {
         <button type="button" className="cm-close" onClick={onClose} aria-label="Close details">×</button>
       </header>
       {report.note && <p className="cm-line">{report.note}</p>}
+      <PhotoStrip purpose="report" targetId={report.id} signedIn={signedIn} />
       <p className="cm-muted">{report.confirm_count} confirmed · {report.clear_count} say it is cleared</p>
       {signedIn && !report.is_mine && <FlagButton targetType="road_report" targetId={report.id} />}
       {isModerator && report.submitted_by && <p className="cm-muted">Reported by {report.submitted_by}</p>}
