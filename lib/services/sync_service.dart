@@ -13,6 +13,7 @@ import '../models/trip.dart' as model;
 import '../models/vehicle.dart' as model;
 import 'api_service.dart';
 import 'record_ids.dart';
+import 'vehicle_photos.dart';
 import 'trip_fuel_links.dart';
 
 class SyncService {
@@ -60,7 +61,16 @@ class SyncService {
         final id = row['id']?.toString();
         if (id == null) continue;
         final isActive = row['is_active'] != false;
-        final existing = existingById[id];
+        var existing = existingById[id];
+        // The server remembers the id this phone gave a vehicle: adopt the server's id.
+        final clientId = row['client_id']?.toString() ?? '';
+        if (existing == null && clientId.isNotEmpty && existingById.containsKey(clientId)) {
+          await vehicleStore.rekeyVehicle(clientId, id);
+          await VehiclePhotos.instance.rekey(clientId, id);
+          existingById.remove(clientId);
+          existing = vehicleStore.vehicles.where((v) => v.id == id).firstOrNull;
+          if (existing != null) existingById[id] = existing;
+        }
         final plate = row['license_plate']?.toString();
         final serverKm = int.tryParse('${row['odometer_km']}');
         final serverConfirmed = int.tryParse('${row['odometer_confirmed_km']}');
@@ -92,7 +102,7 @@ class SyncService {
           isActive: isActive,
           licensePlate: plate,
         );
-        await vehicleStore.upsertVehicle(v);
+        await vehicleStore.upsertVehicle(v, queue: false);
         existingById[id] = v;
       }
     } catch (_) {
@@ -152,7 +162,11 @@ class SyncService {
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
         .get();
 
-    for (final item in pendingItems) {
+    for (final queued in pendingItems) {
+      // Re-read: an earlier step (a vehicle getting its server id) may have rewritten it.
+      final item = await (db.select(db.syncQueue)..where((row) => row.id.equals(queued.id)))
+          .getSingleOrNull();
+      if (item == null) continue;
       final tableName = item.targetTable;
       final operation = item.operation;
       final payload = jsonDecode(item.payload);
@@ -163,7 +177,7 @@ class SyncService {
 
         switch (tableName) {
           case 'vehicles':
-            success = await _syncVehicle(payload, operation, recordId);
+            success = await _syncVehicle(vehicleStore, payload, operation, recordId);
             break;
           case 'fuel_records':
             success = await _syncFuelRecord(fuelStore, payload, operation, recordId);
@@ -226,7 +240,24 @@ class SyncService {
     }
   }
 
+  /// The fields the server knows, from what the phone stores. Tank size is only sent when the
+  /// vehicle is first created, so a vehicle pulled from the server never has its real tank
+  /// size overwritten by the phone's default.
+  Map<String, dynamic> _vehicleBody(Map<String, dynamic> p, {required bool create}) => {
+        'name': p['name'],
+        'make': p['manufacturer'] ?? '',
+        'model': p['model'] ?? '',
+        if (p['year'] != null) 'year': p['year'],
+        'fuel_type': p['fuel_type'] ?? 'petrol',
+        if (p['license_plate'] != null && '${p['license_plate']}'.isNotEmpty)
+          'license_plate': p['license_plate'],
+        if (create && p['tank_capacity_litres'] != null)
+          'tank_capacity_liters': p['tank_capacity_litres'],
+        if (p['is_active'] != null) 'is_active': p['is_active'],
+      };
+
   Future<bool> _syncVehicle(
+    LocalVehicleStore vehicleStore,
     Map<String, dynamic> payload,
     String operation,
     String recordId,
@@ -234,13 +265,28 @@ class SyncService {
     switch (operation) {
       case 'create':
       case 'update':
-        final response = await api.createVehicle(payload);
-        if (response == null &&
-            (api.lastDeniedCode == 'limit_exceeded' ||
-                api.lastDeniedCode == 'plan_required')) {
-          planBlockedVehicles++;
+        if (isUuid(recordId)) {
+          // Already on the server: send the edit.
+          return await api.updateVehicle(recordId, _vehicleBody(payload, create: false)) != null;
         }
-        return response != null;
+        // Made on this phone: create it, tagged with the phone's id so a retry is recognised,
+        // then adopt the id the server gave it.
+        final response = await api.createVehicle({
+          ..._vehicleBody(payload, create: true),
+          'client_id': recordId,
+        });
+        if (response == null) {
+          if (api.lastDeniedCode == 'limit_exceeded' || api.lastDeniedCode == 'plan_required') {
+            planBlockedVehicles++;
+          }
+          return false;
+        }
+        final serverId = response['id']?.toString();
+        if (serverId != null) {
+          await vehicleStore.rekeyVehicle(recordId, serverId);
+          await VehiclePhotos.instance.rekey(recordId, serverId);
+        }
+        return true;
       case 'delete':
         // Note: API may not have delete endpoint; skip or implement if available
         return true;

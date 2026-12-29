@@ -395,6 +395,9 @@ class _DashboardPageState extends State<DashboardPage> {
               '${_sync.planBlockedVehicles} vehicle(s) created offline are above your package limit. They stay on this phone and upload after you upgrade or free a slot.',
         ));
       }
+      _selectedVehicleId =
+          _vehicleStore.rekeyed[_selectedVehicleId] ?? _selectedVehicleId;
+      unawaited(VehiclePhotos.instance.sync(_api));
       unawaited(_restoreRemotePreferences());
       final selectedIsActive = _vehicleStore.vehicles.any(
           (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive);
@@ -2824,9 +2827,8 @@ class _VehicleEditorDialog extends StatefulWidget {
 
 class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
   final String _newId = 'custom-${DateTime.now().microsecondsSinceEpoch}';
-  XFile? _photoFile;
-  Uint8List? _photoPreview;
-  bool _removePhoto = false;
+  final List<(XFile, Uint8List)> _newPhotos = [];
+  final Set<String> _removedPhotoIds = {};
 
   String get _vehicleId => widget.vehicle?.id ?? _newId;
 
@@ -2853,52 +2855,44 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
         .pickImage(source: source, maxWidth: 1400, imageQuality: 85);
     if (file == null) return;
     final bytes = await file.readAsBytes();
-    if (mounted) {
-      setState(() {
-        _photoFile = file;
-        _photoPreview = bytes;
-        _removePhoto = false;
-      });
-    }
+    if (mounted) setState(() => _newPhotos.add((file, bytes)));
   }
 
   Widget _photoPicker() {
-    final existing = VehiclePhotos.instance.paths.value[_vehicleId];
-    final hasPhoto = _photoPreview != null || (existing != null && !_removePhoto);
-    return Row(children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          width: 72,
-          height: 72,
-          child: _photoPreview != null
-              ? Image.memory(_photoPreview!, fit: BoxFit.cover)
-              : (existing != null && !_removePhoto)
-                  ? Image.file(File(existing), fit: BoxFit.cover)
-                  : Container(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      child: const Icon(Icons.directions_car_outlined)),
-        ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Wrap(spacing: 8, children: [
-          OutlinedButton.icon(
-            onPressed: _pickPhoto,
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: Text(hasPhoto ? 'Change photo' : 'Add photo'),
-          ),
-          if (hasPhoto)
-            TextButton(
-              onPressed: () => setState(() {
-                _photoFile = null;
-                _photoPreview = null;
-                _removePhoto = true;
-              }),
-              child: const Text('Remove'),
+    final saved = [
+      for (final e in VehiclePhotos.instance.of(_vehicleId))
+        if (!_removedPhotoIds.contains(e.id)) e
+    ];
+    final total = saved.length + _newPhotos.length;
+    Widget thumb(Widget image, VoidCallback onRemove) => Stack(children: [
+          ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(width: 72, height: 72, child: image)),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: const CircleAvatar(
+                  radius: 10,
+                  backgroundColor: Colors.black54,
+                  child: Icon(Icons.close, size: 14, color: Colors.white)),
             ),
-        ]),
-      ),
+          ),
+        ]);
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final e in saved)
+        thumb(Image.file(File(e.path), fit: BoxFit.cover),
+            () => setState(() => _removedPhotoIds.add(e.id))),
+      for (final (i, p) in _newPhotos.indexed)
+        thumb(Image.memory(p.$2, fit: BoxFit.cover),
+            () => setState(() => _newPhotos.removeAt(i))),
+      if (total < VehiclePhotos.maxPerVehicle)
+        OutlinedButton.icon(
+          onPressed: _pickPhoto,
+          icon: const Icon(Icons.add_a_photo_outlined),
+          label: Text(total == 0 ? 'Add photos' : 'Add another'),
+        ),
     ]);
   }
 
@@ -3079,10 +3073,14 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     });
     try {
       await widget.onSave(vehicle);
-      if (_photoFile != null) {
-        await VehiclePhotos.instance.set(vehicle.id, _photoFile!);
-      } else if (_removePhoto) {
-        await VehiclePhotos.instance.remove(vehicle.id);
+      for (final id in _removedPhotoIds) {
+        await VehiclePhotos.instance.remove(vehicle.id, id);
+      }
+      for (final p in _newPhotos) {
+        await VehiclePhotos.instance.add(vehicle.id, p.$1);
+      }
+      if (_removedPhotoIds.isNotEmpty || _newPhotos.isNotEmpty) {
+        unawaited(VehiclePhotos.instance.sync(_api));
       }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {

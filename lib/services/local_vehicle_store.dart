@@ -473,7 +473,49 @@ class LocalVehicleStore {
   }
 
   /// Inserts or replaces a vehicle by id.
-  Future<void> upsertVehicle(domain.Vehicle vehicle) async {
+  /// Old local id -> server id, for vehicles the server has since given an id of its own.
+  /// The screens use it to keep the selected vehicle selected.
+  final Map<String, String> rekeyed = {};
+
+  /// Swaps a vehicle's phone-made id for the id the server gave it, everywhere it is used:
+  /// the vehicle, its fuel, trips, GPS, maintenance, plate, odometer and any queued uploads.
+  Future<void> rekeyVehicle(String oldId, String newId) async {
+    await _initialized;
+    if (oldId == newId) return;
+    await _ensurePlateTable();
+    await _db.transaction(() async {
+      final row = await (_db.select(_db.vehicles)..where((v) => v.id.equals(oldId)))
+          .getSingleOrNull();
+      if (row == null) return;
+      final clash = await (_db.select(_db.vehicles)..where((v) => v.id.equals(newId)))
+          .getSingleOrNull();
+      if (clash == null) {
+        await _db.into(_db.vehicles).insert(row.copyWith(id: newId), mode: InsertMode.replace);
+      }
+      for (final table in ['fuel_records', 'trips', 'gps_points', 'maintenance_records']) {
+        await _db.customStatement(
+            'UPDATE $table SET vehicle_id = ? WHERE vehicle_id = ?', [newId, oldId]);
+      }
+      for (final table in ['vehicle_plates', 'vehicle_odometer', 'odometer_trip_draft']) {
+        try {
+          await _db.customStatement(
+              'UPDATE OR REPLACE $table SET vehicle_id = ? WHERE vehicle_id = ?',
+              [newId, oldId]);
+        } catch (_) {} // table not created yet
+      }
+      await _db.customStatement(
+          'UPDATE sync_queue SET record_id = ? WHERE record_id = ?', [newId, oldId]);
+      await _db.customStatement('UPDATE sync_queue SET payload = REPLACE(payload, ?, ?)',
+          ['"vehicle_id":"$oldId"', '"vehicle_id":"$newId"']);
+      await _db.customStatement('UPDATE sync_queue SET payload = REPLACE(payload, ?, ?)',
+          ['"id":"$oldId"', '"id":"$newId"']);
+      await (_db.delete(_db.vehicles)..where((v) => v.id.equals(oldId))).go();
+    });
+    rekeyed[oldId] = newId;
+    await _loadCache();
+  }
+
+  Future<void> upsertVehicle(domain.Vehicle vehicle, {bool queue = true}) async {
     await _initialized;
     await _ensurePlateTable();
     await _db.transaction(() async {
@@ -488,7 +530,7 @@ class LocalVehicleStore {
             [vehicle.id, plate]);
       }
       // Add to sync queue if this is a local record (not from server)
-      if (!vehicle.id.startsWith('server-')) {
+      if (queue && !vehicle.id.startsWith('server-')) {
         await _db.into(_db.syncQueue).insert(
               SyncQueueCompanion(
                 targetTable: const Value('vehicles'),
