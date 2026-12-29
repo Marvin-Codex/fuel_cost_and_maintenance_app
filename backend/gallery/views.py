@@ -6,12 +6,13 @@ from django.views.decorators.cache import cache_control
 from django.views.static import serve
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import PUBLIC_FOLDERS, Media
+from . import targets
 from .processing import BadImage, process_image
 
 
@@ -37,6 +38,7 @@ def media_json(request, m):
         'height': m.height,
         'status': m.status,
         'taken_on_site': m.taken_on_site,
+        'mine': bool(request.user.is_authenticated and m.owner_id == request.user.pk),
         'created_at': m.created_at,
     }
 
@@ -86,6 +88,58 @@ class AvatarView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class MediaListCreateView(APIView):
+    """GET  /api/v1/media/?purpose=place&target_id=<id>  — pictures anyone may see.
+    POST /api/v1/media/ (multipart: file, purpose, target_id) — attach a picture."""
+
+    permission_classes = [IsAuthenticatedOrReadOnly]
+    parser_classes = [MultiPartParser]
+
+    def get_throttles(self):
+        if self.request.method == 'POST':
+            t = ScopedRateThrottle()
+            self.throttle_scope = 'media_upload'
+            return [t]
+        return []
+
+    def get(self, request):
+        purpose = request.query_params.get('purpose')
+        target_id = request.query_params.get('target_id')
+        if purpose not in (Media.Purpose.PLACE, Media.Purpose.REPORT) or not target_id:
+            return Response({'detail': 'purpose and target_id are required.'}, status=400)
+        qs = targets.visible_to(
+            Media.objects.filter(purpose=purpose, target_id=str(target_id)), request.user,
+        )
+        return Response([media_json(request, m) for m in qs[:60]])
+
+    def post(self, request):
+        purpose = request.data.get('purpose')
+        target_id = str(request.data.get('target_id') or '')
+        upload = request.FILES.get('file')
+        if upload is None:
+            return Response({'detail': 'Choose a picture.'}, status=400)
+        rules = targets.resolve(purpose, target_id, request.user)
+        existing = Media.objects.filter(purpose=purpose, target_id=target_id)
+        if existing.filter(owner=request.user).count() >= rules.per_user:
+            return Response(
+                {'detail': f'You can add up to {rules.per_user} pictures here.'}, status=400)
+        if existing.count() >= rules.total:
+            return Response({'detail': 'This already has the most pictures it can hold.'}, status=400)
+        try:
+            done = process_image(upload.read())
+        except BadImage as exc:
+            return Response({'detail': str(exc)}, status=400)
+        on_site = bool(done.gps and rules.point and targets.metres(done.gps, rules.point) <= targets.ON_SITE_METRES)
+        m = Media(
+            owner=request.user, purpose=purpose, target_id=target_id, width=done.width,
+            height=done.height, size_bytes=len(done.full), status=rules.status, taken_on_site=on_site,
+        )
+        m.file.save('photo.webp', ContentFile(done.full), save=False)
+        m.thumb.save('thumb.webp', ContentFile(done.thumb), save=False)
+        m.save()
+        return Response(media_json(request, m), status=status.HTTP_201_CREATED)
+
+
 class MediaDetailView(APIView):
     """DELETE /api/v1/media/<id>/ — the owner (or staff) removes a picture."""
 
@@ -107,3 +161,36 @@ def serve_public_file(request, path):
     if '..' in path or not path.startswith(PUBLIC_FOLDERS_PREFIXES):
         raise Http404
     return serve(request, path, document_root=str(settings.MEDIA_ROOT))
+
+
+class PendingMediaView(APIView):
+    """GET /api/v1/media/pending/ — the moderators' queue of pictures awaiting review."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not targets.is_staff(request.user):
+            raise Http404
+        qs = Media.objects.filter(status=Media.Status.PENDING).select_related('owner')[:100]
+        return Response([
+            {**media_json(request, m), 'owner': m.owner.get_username()} for m in qs
+        ])
+
+
+class MediaReviewView(APIView):
+    """POST /api/v1/media/<id>/review/ {"action": "approve" | "hide"} — moderators only."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        if not targets.is_staff(request.user):
+            raise Http404
+        m = Media.objects.filter(pk=pk).first()
+        if m is None:
+            raise Http404
+        action = request.data.get('action')
+        if action not in ('approve', 'hide'):
+            return Response({'detail': 'action must be approve or hide.'}, status=400)
+        m.status = Media.Status.APPROVED if action == 'approve' else Media.Status.HIDDEN
+        m.save(update_fields=['status'])
+        return Response(media_json(request, m))

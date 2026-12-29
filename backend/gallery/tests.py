@@ -94,3 +94,84 @@ class AvatarTests(APITestCase):
         other = User.objects.create_user('bob', password='pw-12345-x')
         self.client.force_authenticate(other)
         self.assertEqual(self.client.delete(reverse('gallery:media-detail', args=[m.pk])).status_code, 404)
+
+
+@override_settings(STORAGES=STORAGES, MEDIA_ROOT=TMP)
+class PlacePhotoTests(APITestCase):
+    def setUp(self):
+        from django.core.files.storage import FileSystemStorage
+        tmp_storage = FileSystemStorage(location=TMP, base_url='/media/')
+        for name in ('file', 'thumb'):
+            field = Media._meta.get_field(name)
+            self.addCleanup(setattr, field, 'storage', field.storage)
+            field.storage = tmp_storage
+        from places.models import Category, Place
+        cat = Category.objects.create(name='Garage', slug='garage')
+        self.place = Place.objects.create(
+            category=cat, name='Joe Garage', latitude=0.35, longitude=32.58,
+            status=Place.Status.APPROVED)
+        self.user = User.objects.create_user('ann', password='pw-12345-x')
+        self.staff = User.objects.create_user('mod', password='pw-12345-x', is_staff=True)
+
+    def post(self, user, f=None, target=None, purpose='place'):
+        self.client.force_authenticate(user)
+        return self.client.post('/api/v1/media/', {
+            'file': f or png(), 'purpose': purpose, 'target_id': str(target or self.place.pk),
+        }, format='multipart')
+
+    def test_user_photo_waits_for_review_then_shows_publicly(self):
+        res = self.post(self.user)
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()['status'], 'pending')
+        mid = res.json()['id']
+        # Not visible to the public or in the place summary yet.
+        self.client.force_authenticate(None)
+        q = f'/api/v1/media/?purpose=place&target_id={self.place.pk}'
+        self.assertEqual(self.client.get(q).json(), [])
+        # The uploader sees their own pending picture.
+        self.client.force_authenticate(self.user)
+        self.assertEqual(len(self.client.get(q).json()), 1)
+        # Moderator approves it.
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(len(self.client.get('/api/v1/media/pending/').json()), 1)
+        self.assertEqual(self.client.post(f'/api/v1/media/{mid}/review/', {'action': 'approve'}).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(len(self.client.get(q).json()), 1)
+        detail = self.client.get(f'/api/v1/places/{self.place.pk}/').json()
+        self.assertEqual(detail['photo_count'], 1)
+        self.assertTrue(detail['cover_url'])
+
+    def test_staff_photos_publish_immediately(self):
+        self.assertEqual(self.post(self.staff).json()['status'], 'approved')
+
+    def test_limits_per_user(self):
+        for _ in range(5):
+            self.assertEqual(self.post(self.user).status_code, 201)
+        self.assertEqual(self.post(self.user).status_code, 400)
+
+    def test_regular_users_cannot_moderate(self):
+        mid = self.post(self.user).json()['id']
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get('/api/v1/media/pending/').status_code, 404)
+        self.assertEqual(self.client.post(f'/api/v1/media/{mid}/review/', {'action': 'approve'}).status_code, 404)
+
+    def test_hidden_place_and_unknown_target_are_404(self):
+        from places.models import Place
+        Place.objects.filter(pk=self.place.pk).update(status=Place.Status.HIDDEN)
+        self.assertEqual(self.post(self.user).status_code, 404)
+        self.assertEqual(self.post(self.user, target='not-a-uuid').status_code, 404)
+
+    def test_report_photos_publish_immediately(self):
+        from places.models import RoadReport
+        from datetime import timedelta
+        from django.utils import timezone
+        r = RoadReport.objects.create(kind='pothole', latitude=0.35, longitude=32.58,
+                                      created_by=self.user, expires_at=timezone.now() + timedelta(days=1))
+        res = self.post(self.user, target=r.pk, purpose='report')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()['status'], 'approved')
+
+    def test_anonymous_cannot_upload(self):
+        self.client.force_authenticate(None)
+        res = self.client.post('/api/v1/media/', {'file': png(), 'purpose': 'place', 'target_id': str(self.place.pk)}, format='multipart')
+        self.assertEqual(res.status_code, 401)
