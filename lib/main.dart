@@ -1,7 +1,6 @@
 // lib/main.dart
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
@@ -3094,9 +3093,6 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
       }
       for (final p in _newPhotos) {
         await VehiclePhotos.instance.add(vehicle.id, p.$1);
-      }
-      if (_removedPhotoIds.isNotEmpty || _newPhotos.isNotEmpty) {
-        unawaited(VehiclePhotos.instance.sync(_api));
       }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {

@@ -57,10 +57,12 @@ class _IncidentStatsPageState extends State<IncidentStatsPage> {
         _loading = false;
       });
     } on MapApiException catch (e) {
-      if (mounted) setState(() {
-        _error = e.message;
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
     }
   }
 

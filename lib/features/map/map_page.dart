@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -1429,12 +1428,6 @@ class _AddPlaceSheetState extends State<_AddPlaceSheet> {
     super.dispose();
   }
 
-  Future<void> _pickVideo() async {
-    final file = await ImagePicker().pickVideo(
-        source: ImageSource.camera, maxDuration: const Duration(seconds: VideoPrep.maxSeconds));
-    if (file != null && mounted) setState(() => _video = file);
-  }
-
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false) || _category == null) return;
     setState(() {
@@ -1739,6 +1732,12 @@ class _AddReportSheetState extends State<_AddReportSheet> {
     final file = await ImagePicker()
         .pickImage(source: source, maxWidth: 1800, imageQuality: 85);
     if (file != null && mounted) setState(() => _photos.add(file));
+  }
+
+  Future<void> _pickVideo() async {
+    final file = await ImagePicker().pickVideo(
+        source: ImageSource.camera, maxDuration: const Duration(seconds: VideoPrep.maxSeconds));
+    if (file != null && mounted) setState(() => _video = file);
   }
 
   Future<void> _submit() async {
