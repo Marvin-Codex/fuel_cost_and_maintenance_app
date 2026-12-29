@@ -6,7 +6,7 @@ from .incidents import IncidentStatsView
 from .search import PlaceSearchView
 from .views import (
     AuditLogViewSet, CategoryViewSet, FlagViewSet, PlaceEditViewSet, PlaceViewSet,
-    RoadReportViewSet, SpecializationViewSet,
+    HiddenContentView, RoadReportViewSet, SpecializationViewSet,
 )
 
 app_name = 'places'
@@ -22,5 +22,6 @@ router.register('places', PlaceViewSet, basename='place')
 
 urlpatterns = [
     path('place-search/', PlaceSearchView.as_view(), name='place-search'),
+    path('community-hidden/', HiddenContentView.as_view(), name='community-hidden'),
     path('incident-stats/', IncidentStatsView.as_view(), name='incident-stats'),
 ] + router.urls

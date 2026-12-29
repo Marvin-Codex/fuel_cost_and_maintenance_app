@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { acceptPlaceEdit, approvePlace, hidePlace, listAuditLog, listFlags, listPendingPictures, listPendingPlaces, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
+import { acceptPlaceEdit, approvePlace, hidePlace, listAuditLog, listFlags, listHiddenContent, listHiddenPictures, listPendingPictures, listPendingPlaces, restoreContent, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
 import './CommunityMap.css'
 
 /**
@@ -121,7 +121,7 @@ function PhotoQueue() {
         <ul className="cm-queue">
           {items.map((pic) => (
             <li key={pic.id}>
-              <a href={pic.url} target="_blank" rel="noreferrer"><img src={pic.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a>
+              <a href={pic.url} target="_blank" rel="noreferrer">{pic.kind === 'video' ? '▶ ' : ''}<img src={pic.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a>
               <div>
                 <strong>{pic.purpose} picture</strong>
                 <small>from {pic.owner}{pic.taken_on_site ? ' · taken on site' : ''}</small>
@@ -129,6 +129,76 @@ function PhotoQueue() {
               <div className="cm-row">
                 <button type="button" className="ghost" disabled={busyId === pic.id} onClick={() => decide(pic, 'approve')}>Approve</button>
                 <button type="button" className="ghost danger" disabled={busyId === pic.id} onClick={() => decide(pic, 'hide')}>Reject</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+const HIDDEN_LABELS = { place: 'Place', review: 'Review', road_report: 'Road report' }
+
+function HiddenQueue() {
+  const [items, setItems] = useState([])
+  const [pictures, setPictures] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all([listHiddenContent(controller.signal), listHiddenPictures(controller.signal)])
+      .then(([content, pics]) => { setItems(content.results); setPictures(pics); setError(null) })
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message) })
+      .finally(() => setLoading(false))
+    return () => controller.abort()
+  }, [])
+
+  async function restore(item) {
+    setBusy(item.target_id); setError(null)
+    try {
+      await restoreContent(item.target_type, item.target_id)
+      setItems((current) => current.filter((i) => i.target_id !== item.target_id))
+    } catch (err) { setError(err.message) } finally { setBusy(null) }
+  }
+
+  async function restorePicture(pic) {
+    setBusy(pic.id); setError(null)
+    try {
+      await reviewPicture(pic.id, 'approve')
+      setPictures((current) => current.filter((p) => p.id !== pic.id))
+    } catch (err) { setError(err.message) } finally { setBusy(null) }
+  }
+
+  return (
+    <>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {loading ? <p className="cm-muted">Loading…</p> : items.length + pictures.length === 0 ? (
+        <p className="cm-muted">Nothing is hidden.</p>
+      ) : (
+        <ul className="cm-queue">
+          {items.map((item) => (
+            <li key={`${item.target_type}-${item.target_id}`}>
+              <div>
+                <strong>{item.label}</strong>
+                <small>{HIDDEN_LABELS[item.target_type] ?? item.target_type}{item.detail ? ` · ${item.detail}` : ''}{item.expired ? ' · already expired' : ''}</small>
+              </div>
+              <div className="cm-row">
+                <button type="button" className="ghost" disabled={busy === item.target_id} onClick={() => restore(item)}>Unhide</button>
+              </div>
+            </li>
+          ))}
+          {pictures.map((pic) => (
+            <li key={pic.id}>
+              <a href={pic.url} target="_blank" rel="noreferrer">{pic.kind === 'video' ? '▶ ' : ''}<img src={pic.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a>
+              <div>
+                <strong>Hidden {pic.kind === 'video' ? 'video' : 'picture'}</strong>
+                <small>{pic.purpose} · from {pic.owner}</small>
+              </div>
+              <div className="cm-row">
+                <button type="button" className="ghost" disabled={busy === pic.id} onClick={() => restorePicture(pic)}>Unhide</button>
               </div>
             </li>
           ))}
@@ -285,7 +355,7 @@ export default function MapModeration({ isModerator, onBack }) {
         {onBack && <button type="button" className="cm-back" onClick={onBack} aria-label="Back to dashboard">←</button>}
         <div>
           <p className="cm-eyebrow">MODERATION</p>
-          <h2 id="mod-title">{{ places: 'Places to review', edits: 'Suggested edits', flags: 'Flagged content', activity: 'Activity' }[tab]}</h2>
+          <h2 id="mod-title">{{ places: 'Places to review', edits: 'Suggested edits', flags: 'Flagged content', photos: 'Pictures and videos', hidden: 'Hidden content', activity: 'Activity' }[tab]}</h2>
         </div>
         <div className="cm-head-actions">
           <button type="button" className="ghost" onClick={() => load()}>Refresh</button>
@@ -293,7 +363,7 @@ export default function MapModeration({ isModerator, onBack }) {
       </header>
 
       <div className="cm-chips" role="tablist" aria-label="Moderation sections">
-        {[['places', 'New places'], ['edits', 'Edits'], ['flags', 'Flags'], ['photos', 'Photos'], ['activity', 'Activity']].map(([key, label]) => (
+        {[['places', 'New places'], ['edits', 'Edits'], ['flags', 'Flags'], ['photos', 'Photos'], ['hidden', 'Hidden'], ['activity', 'Activity']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
@@ -301,6 +371,7 @@ export default function MapModeration({ isModerator, onBack }) {
       {tab === 'edits' && <EditQueue />}
       {tab === 'flags' && <FlagQueue />}
       {tab === 'photos' && <PhotoQueue />}
+      {tab === 'hidden' && <HiddenQueue />}
       {tab === 'activity' && <ActivityLog />}
       {tab === 'places' && error && <p className="cm-error" role="alert">{error}</p>}
       {tab !== 'places' ? null : loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (

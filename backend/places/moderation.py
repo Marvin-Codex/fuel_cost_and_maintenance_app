@@ -68,6 +68,19 @@ def hide_target(target):
         target.save(update_fields=['status'])
 
 
+def unhide_target(target):
+    """Puts hidden content back. Places and reviews return as approved/published."""
+    if isinstance(target, Place):
+        target.status = Place.Status.APPROVED
+        target.save(update_fields=['status', 'updated_at'])
+    elif isinstance(target, Review):
+        target.status = Review.Status.PUBLISHED
+        target.save(update_fields=['status', 'updated_at'])
+    elif isinstance(target, RoadReport):
+        target.status = RoadReport.Status.ACTIVE
+        target.save(update_fields=['status'])
+
+
 @transaction.atomic
 def resolve_flags(moderator, target_type, target_id, *, hide):
     """Close every open flag on one item. If hide, also hide the item. Returns flags closed."""

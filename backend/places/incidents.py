@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from .models import Place, RoadReport
 from .permissions import IsModerator
 
-PERIODS = {'week': 7, 'month': 30, '3months': 90, '6months': 182, 'year': 365}
+PERIODS = {'week': 7, 'month': 30, '3months': 90, '6months': 182, 'year': 365, 'all': None}
 CELL_DEGREES = 0.01        # about 1.1 km of latitude
 MAX_POINTS = 2000          # keep the map responsive
 MAX_HOTSPOTS = 30
@@ -28,7 +28,7 @@ def cell_of(lat, lng):
 
 
 class IncidentStatsView(APIView):
-    """GET /api/v1/incident-stats/?period=week|month|3months|6months|year[&kind=a,b][&status=x]"""
+    """GET /api/v1/incident-stats/?period=week|month|3months|6months|year|all[&kind=a,b][&status=x]"""
 
     permission_classes = [IsModerator]
 
@@ -36,9 +36,11 @@ class IncidentStatsView(APIView):
         period = request.query_params.get('period', 'month')
         days = PERIODS.get(period, PERIODS['month'])
         period = period if period in PERIODS else 'month'
-        since = timezone.now() - timedelta(days=days)
+        since = timezone.now() - timedelta(days=days) if days else None
 
-        qs = RoadReport.objects.filter(created_at__gte=since)
+        qs = RoadReport.objects.all()
+        if since:
+            qs = qs.filter(created_at__gte=since)
         kinds = [k for k in request.query_params.get('kind', '').split(',') if k in RoadReport.Kind.values]
         if kinds:
             qs = qs.filter(kind__in=kinds)

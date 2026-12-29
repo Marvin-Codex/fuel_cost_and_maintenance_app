@@ -202,7 +202,8 @@ class PendingMediaView(APIView):
     def get(self, request):
         if not targets.is_staff(request.user):
             raise Http404
-        qs = Media.objects.filter(status=Media.Status.PENDING).select_related('owner')[:100]
+        wanted = Media.Status.HIDDEN if request.query_params.get('status') == 'hidden' else Media.Status.PENDING
+        qs = Media.objects.filter(status=wanted).select_related('owner')[:100]
         return Response([
             {**media_json(request, m), 'owner': m.owner.get_username()} for m in qs
         ])

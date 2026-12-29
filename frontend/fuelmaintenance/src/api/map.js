@@ -28,6 +28,9 @@ function firstMessage(body) {
 }
 
 export const listPendingPictures = (signal) => request('/media/pending/', { signal })
+export const listHiddenPictures = (signal) => request('/media/pending/', { signal, params: { status: 'hidden' } })
+export const listHiddenContent = (signal) => request('/community-hidden/', { signal })
+export const restoreContent = (target_type, target_id) => request('/community-hidden/', { method: 'POST', body: { target_type, target_id } })
 export const reviewPicture = (id, action) => request(`/media/${id}/review/`, { method: 'POST', body: { action } })
 
 export async function request(path, { method = 'GET', body, signal, params } = {}) {

@@ -45,6 +45,7 @@ export default function PhotoStrip({ purpose, targetId, signedIn }) {
         {items.map((item) => (
           <button key={item.id} type="button" className="photo-thumb" onClick={() => setOpen(item)} aria-label="View picture">
             <img src={item.thumb_url} alt="" loading="lazy" />
+            {item.kind === 'video' ? <span className="photo-play" aria-label="Video">▶</span> : null}
             {item.status === 'pending' ? <span className="photo-tag">In review</span> : null}
             {item.taken_on_site ? <span className="photo-tag on-site">On site</span> : null}
           </button>
@@ -59,7 +60,9 @@ export default function PhotoStrip({ purpose, targetId, signedIn }) {
       {message ? <p className="photo-note" role="status">{message}</p> : null}
       {open ? (
         <div className="photo-lightbox" role="dialog" aria-label="Picture" onClick={() => setOpen(null)}>
-          <img src={open.url} alt="" />
+          {open.kind === 'video'
+            ? <video src={open.url} poster={open.thumb_url} controls autoPlay loop playsInline onClick={(e) => e.stopPropagation()} />
+            : <img src={open.url} alt="" />}
           <div className="photo-lightbox-actions" onClick={(e) => e.stopPropagation()}>
             {open.taken_on_site ? <span>Taken on site</span> : null}
             {open.mine ? <button type="button" onClick={() => remove(open)}>Delete</button> : null}

@@ -735,6 +735,7 @@ class IncidentStatsTests(APITestCase):
         report('accident', 0.3470, 32.5820, 20, status='resolved')
         report('flood', 0.5000, 32.9000, 100, status='hidden')
         report('police', 0.9000, 33.1000, 300)
+        report('pothole', 0.7000, 32.7000, 500)
 
     def test_only_staff_can_see_incident_history(self):
         self.assertEqual(APIClient().get(self.URL).status_code, 401)
@@ -744,8 +745,8 @@ class IncidentStatsTests(APITestCase):
     def test_periods_widen_the_window_and_history_includes_cleared_and_hidden(self):
         self.client.force_authenticate(self.staff)
         totals = {p: self.client.get(self.URL, {'period': p}).json()['total']
-                  for p in ('week', 'month', '3months', '6months', 'year')}
-        self.assertEqual(totals, {'week': 2, 'month': 3, '3months': 3, '6months': 4, 'year': 5})
+                  for p in ('week', 'month', '3months', '6months', 'year', 'all')}
+        self.assertEqual(totals, {'week': 2, 'month': 3, '3months': 3, '6months': 4, 'year': 5, 'all': 6})
         body = self.client.get(self.URL, {'period': 'year'}).json()
 
         self.assertIn('hidden', body['by_status'])
@@ -773,3 +774,39 @@ class IncidentStatsTests(APITestCase):
         call_command('purge_road_reports', stdout=StringIO())
         call_command('purge_road_reports', '--days', '30', stderr=StringIO(), stdout=StringIO())
         self.assertEqual(RoadReport.objects.count(), before)
+
+
+class HiddenContentTests(APITestCase):
+    URL = '/api/v1/community-hidden/'
+
+    def setUp(self):
+        from datetime import timedelta
+        self.staff = User.objects.create_user('mod', password='x-pass-1234', is_staff=True)
+        self.user = User.objects.create_user('plain', password='x-pass-1234')
+        cat = Category.objects.create(name='Garage', slug='garage-h')
+        self.place = Place.objects.create(category=cat, name='Hidden Garage', latitude=0.3, longitude=32.5,
+                                          status=Place.Status.HIDDEN)
+        self.report = RoadReport.objects.create(
+            kind='pothole', latitude=0.3, longitude=32.5, status='hidden', created_by=self.user,
+            expires_at=timezone.now() + timedelta(days=2))
+
+    def test_only_moderators(self):
+        self.assertEqual(APIClient().get(self.URL).status_code, 401)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)
+        self.assertEqual(self.client.post(self.URL, {'target_type': 'place', 'target_id': str(self.place.pk)}).status_code, 403)
+
+    def test_list_and_restore(self):
+        self.client.force_authenticate(self.staff)
+        kinds = {i['target_type'] for i in self.client.get(self.URL).json()['results']}
+        self.assertEqual(kinds, {'place', 'road_report'})
+        for t, obj in (('place', self.place), ('road_report', self.report)):
+            res = self.client.post(self.URL, {'target_type': t, 'target_id': str(obj.pk)})
+            self.assertEqual(res.status_code, 200, res.content)
+        self.place.refresh_from_db(); self.report.refresh_from_db()
+        self.assertEqual(self.place.status, Place.Status.APPROVED)
+        self.assertEqual(self.report.status, RoadReport.Status.ACTIVE)
+        self.assertEqual(self.client.get(self.URL).json()['results'], [])
+        self.assertTrue(AuditLog.objects.filter(action='place.restore').exists())
+        # already visible -> refused
+        self.assertEqual(self.client.post(self.URL, {'target_type': 'place', 'target_id': str(self.place.pk)}).status_code, 400)

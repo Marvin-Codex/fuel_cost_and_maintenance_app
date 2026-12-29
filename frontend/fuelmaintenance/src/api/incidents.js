@@ -7,6 +7,7 @@ export const PERIODS = [
   ['3months', '3 months'],
   ['6months', '6 months'],
   ['year', 'Past year'],
+  ['all', 'All time'],
 ]
 
 export async function fetchIncidentStats({ period = 'month', kinds = [], statuses = [] } = {}) {

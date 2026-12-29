@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from .geo import bounding_box, haversine_m
 from . import moderation, prices
@@ -534,3 +535,40 @@ class PlaceEditViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.Gene
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         return self._review(request, False)
+
+
+class HiddenContentView(APIView):
+    """GET  /community-hidden/                      -> everything a moderator has hidden.
+    POST /community-hidden/ {target_type, target_id} -> puts one item back (and is audited)."""
+
+    permission_classes = [IsModerator]
+    LIMIT = 100
+
+    def get(self, request):
+        items = []
+        for p in Place.objects.filter(status=Place.Status.HIDDEN).select_related('category').order_by('-updated_at')[:self.LIMIT]:
+            items.append({'target_type': 'place', 'target_id': str(p.pk), 'label': p.name,
+                          'detail': p.category.name, 'at': p.updated_at})
+        for r in Review.objects.filter(status=Review.Status.HIDDEN).select_related('place').order_by('-updated_at')[:self.LIMIT]:
+            items.append({'target_type': 'review', 'target_id': str(r.pk), 'label': moderation.label_for(r),
+                          'detail': (r.text or '')[:120], 'at': r.updated_at})
+        for r in RoadReport.objects.filter(status=RoadReport.Status.HIDDEN).order_by('-created_at')[:self.LIMIT]:
+            items.append({'target_type': 'road_report', 'target_id': str(r.pk), 'label': r.get_kind_display(),
+                          'detail': (r.note or '')[:120], 'at': r.created_at,
+                          'expired': r.expires_at <= timezone.now()})
+        items.sort(key=lambda i: i['at'], reverse=True)
+        return Response({'results': items})
+
+    def post(self, request):
+        target = moderation.get_target(request.data.get('target_type'), request.data.get('target_id'))
+        if target is None:
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        hidden = (
+            getattr(target, 'status', None) == 'hidden'
+        )
+        if not hidden:
+            return Response({'detail': 'That is not hidden.'}, status=400)
+        moderation.unhide_target(target)
+        ttype = request.data.get('target_type')
+        moderation.record(request.user, f'{ttype}.restore', ttype, target.pk, moderation.label_for(target))
+        return Response({'restored': True})
