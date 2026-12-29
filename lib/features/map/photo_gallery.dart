@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../widgets/offline_notice.dart';
 import 'map_api.dart';
 import 'map_models.dart';
+import 'video_prep.dart';
 
 /// A Google-Maps style row of pictures for a place or road report: thumbnails you can swipe,
 /// an "Add photo" tile, and a full-screen viewer. Pictures from other people are reviewed by
@@ -106,6 +108,47 @@ class _PhotoStripState extends State<PhotoStrip> {
     }
   }
 
+  Future<void> _addVideo() async {
+    if (!widget.signedIn) {
+      setState(() => _message = 'Sign in to add videos.');
+      return;
+    }
+    final file = await ImagePicker().pickVideo(
+        source: ImageSource.camera, maxDuration: const Duration(seconds: VideoPrep.maxSeconds));
+    if (file == null || !mounted) return;
+    setState(() {
+      _uploading = true;
+      _message = 'Preparing video…';
+    });
+    try {
+      final clip = await VideoPrep.prepare(file);
+      final item = await widget.api.uploadPicture(
+          widget.purpose, widget.targetId, clip.bytes, clip.name,
+          video: true);
+      if (!mounted) return;
+      setState(() {
+        _items = [item, ..._items];
+        _message = item.pending
+            ? 'Thanks! Your video will appear once a moderator has checked it.'
+            : null;
+      });
+      widget.onChanged?.call();
+    } on VideoPrepException catch (e) {
+      if (mounted) setState(() => _message = e.message);
+    } on MapApiException catch (e) {
+      if (mounted) {
+        setState(() => _message = e.isOffline ? offlineMessage('Adding videos') : e.message);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _message =
+            looksOffline(e) ? offlineMessage('Adding videos') : 'Could not upload that video.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   Future<void> _open(int index) async {
     final removed = await Navigator.of(context).push<String>(
       MaterialPageRoute(
@@ -142,6 +185,23 @@ class _PhotoStripState extends State<PhotoStrip> {
         ]),
       ),
     );
+    final videoTile = InkWell(
+      onTap: _uploading ? null : _addVideo,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 110,
+        decoration: BoxDecoration(
+          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.videocam_outlined, color: scheme.primary),
+          const SizedBox(height: 6),
+          Text('Add video', style: Theme.of(context).textTheme.labelMedium),
+          Text('20 s max', style: Theme.of(context).textTheme.labelSmall),
+        ]),
+      ),
+    );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
         height: 110,
@@ -149,10 +209,11 @@ class _PhotoStripState extends State<PhotoStrip> {
             ? const Center(child: LinearProgressIndicator())
             : ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: _items.length + 1,
+                itemCount: _items.length + 2,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
                   if (i == _items.length) return addTile;
+                  if (i == _items.length + 1) return videoTile;
                   final item = _items[i];
                   return GestureDetector(
                     onTap: () => _open(i),
@@ -167,6 +228,11 @@ class _PhotoStripState extends State<PhotoStrip> {
                                 width: 110,
                                 color: scheme.surfaceContainerHighest,
                                 child: const Icon(Icons.broken_image_outlined))),
+                        if (item.isVideo)
+                          const Positioned.fill(
+                              child: Center(
+                                  child: Icon(Icons.play_circle_fill_rounded,
+                                      color: Colors.white, size: 36))),
                         if (item.pending)
                           const Positioned(
                               left: 6,
@@ -277,7 +343,9 @@ class _PhotoViewerState extends State<_PhotoViewer> {
         controller: _pages,
         itemCount: widget.items.length,
         onPageChanged: (i) => setState(() => _index = i),
-        itemBuilder: (_, i) => InteractiveViewer(
+        itemBuilder: (_, i) => widget.items[i].isVideo
+            ? _VideoPage(url: widget.items[i].url)
+            : InteractiveViewer(
           child: Center(
             child: Image.network(
               widget.items[i].url,
@@ -289,6 +357,61 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VideoPage extends StatefulWidget {
+  const _VideoPage({required this.url});
+  final String url;
+
+  @override
+  State<_VideoPage> createState() => _VideoPageState();
+}
+
+class _VideoPageState extends State<_VideoPage> {
+  late final VideoPlayerController _c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.initialize().then((_) {
+      if (mounted) {
+        setState(() {});
+        _c.setLooping(true);
+        _c.play();
+      }
+    }).catchError((_) {
+      if (mounted) setState(() => _failed = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) {
+      return const Center(
+          child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48));
+    }
+    if (!_c.value.isInitialized) return const Center(child: CircularProgressIndicator());
+    return GestureDetector(
+      onTap: () => setState(() => _c.value.isPlaying ? _c.pause() : _c.play()),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: _c.value.aspectRatio,
+          child: Stack(alignment: Alignment.center, children: [
+            VideoPlayer(_c),
+            if (!_c.value.isPlaying)
+              const Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 64),
+          ]),
         ),
       ),
     );

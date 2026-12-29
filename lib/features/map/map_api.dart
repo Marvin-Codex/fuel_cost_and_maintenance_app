@@ -198,10 +198,11 @@ class MapApi {
 
   /// Uploads one picture. Throws [MapApiException] with a readable message when refused.
   Future<MediaItem> uploadPicture(
-      String purpose, String targetId, List<int> bytes, String filename) async {
+      String purpose, String targetId, List<int> bytes, String filename,
+      {bool video = false}) async {
     final res = await _api.postMultipart(
       '/api/v1/media/',
-      {'purpose': purpose, 'target_id': targetId},
+      {'purpose': purpose, 'target_id': targetId, if (video) 'kind': 'video'},
       [(field: 'file', filename: filename, bytes: bytes)],
     );
     final body = res.body.isEmpty ? null : jsonDecode(res.body);

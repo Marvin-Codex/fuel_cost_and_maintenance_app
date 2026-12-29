@@ -156,8 +156,11 @@ class MediaItem {
     required this.status,
     required this.takenOnSite,
     required this.mine,
+    this.kind = 'image',
   });
 
+  final String kind;
+  bool get isVideo => kind == 'video';
   final String id;
   final String url;
   final String thumbUrl;
@@ -174,6 +177,7 @@ class MediaItem {
         status: json['status'] as String? ?? 'approved',
         takenOnSite: json['taken_on_site'] == true,
         mine: json['mine'] == true,
+        kind: json['kind'] as String? ?? 'image',
       );
 }
 
