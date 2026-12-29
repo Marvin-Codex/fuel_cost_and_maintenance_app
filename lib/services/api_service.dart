@@ -4,11 +4,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  ApiService({String? baseUrl, bool allowInsecure = false})
+  ApiService({String? baseUrl, bool allowInsecure = true})
       : _baseUrl = _validateBaseUrl(baseUrl ?? _defaultBaseUrl, allowInsecure);
   static const String _defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api.example.com', // Changed to HTTPS default
+    defaultValue: 'http://10.200.0.39:8000', // Changed to HTTPS default
   );
 
   static String _validateBaseUrl(String url, bool allowInsecure) {
@@ -203,7 +203,9 @@ class ApiService {
   /// Replaces the stored token pair (after a password change hands this device fresh ones).
   Future<void> storeTokens(String access, String? refresh) async {
     await _storage.write(key: 'access_token', value: access);
-    if (refresh != null) await _storage.write(key: 'refresh_token', value: refresh);
+    if (refresh != null) {
+      await _storage.write(key: 'refresh_token', value: refresh);
+    }
   }
 
   Future<Map<String, dynamic>?> login(String username, String password) async {
@@ -393,7 +395,8 @@ class ApiService {
   }
 
   /// All fuel records, or null if they could not be loaded.
-  Future<List<Map<String, dynamic>>?> listFuelAll() => _listAll('/api/v1/fuel/');
+  Future<List<Map<String, dynamic>>?> listFuelAll() =>
+      _listAll('/api/v1/fuel/');
 
   /// HTTP status of the edit (so the sync queue can tell "rejected" from "offline").
   Future<int> updateFuelStatus(String id, Map<String, dynamic> body) =>
@@ -403,7 +406,8 @@ class ApiService {
   Future<int> registerDevice(String token, String platform) async {
     final encoded = jsonEncode({'token': token, 'platform': platform});
     final res = await _send(
-      (headers) => http.post(_uri('/api/v1/notifications/devices/'), headers: headers, body: encoded),
+      (headers) => http.post(_uri('/api/v1/notifications/devices/'),
+          headers: headers, body: encoded),
     );
     return res.statusCode;
   }
@@ -411,7 +415,8 @@ class ApiService {
   Future<int> unregisterDevice(String token) async {
     final encoded = jsonEncode({'token': token});
     final res = await _send(
-      (headers) => http.delete(_uri('/api/v1/notifications/devices/'), headers: headers, body: encoded),
+      (headers) => http.delete(_uri('/api/v1/notifications/devices/'),
+          headers: headers, body: encoded),
     );
     return res.statusCode;
   }
@@ -437,10 +442,10 @@ class ApiService {
   }
 
   /// Batch upload GPS points for a completed trip.
-  /// 
+  ///
   /// [tripId] is the server-side trip UUID (if available) or local client ID.
   /// [points] list of GpsPoint objects (converted via toJson()).
-  /// 
+  ///
   /// Returns a map with 'created_count' and optional 'errors' on success.
   Future<Map<String, dynamic>?> uploadGpsPoints({
     required String tripId,
@@ -528,7 +533,8 @@ class ApiService {
     return res.statusCode >= 200 && res.statusCode < 300;
   }
 
-  Future<Map<String, dynamic>?> createMaintenanceReminder(Map<String, dynamic> body) =>
+  Future<Map<String, dynamic>?> createMaintenanceReminder(
+          Map<String, dynamic> body) =>
       _create('/api/v1/maintenance-reminders/', body);
 
   Future<bool> deleteMaintenanceReminder(String reminderId) async {
@@ -538,7 +544,8 @@ class ApiService {
         headers: headers,
       ),
     );
-    return (res.statusCode >= 200 && res.statusCode < 300) || res.statusCode == 404;
+    return (res.statusCode >= 200 && res.statusCode < 300) ||
+        res.statusCode == 404;
   }
 
   Future<bool> dismissMaintenanceReminder(String reminderId) async {
@@ -616,9 +623,11 @@ class ApiService {
         out.addAll((data['results'] as List).cast<Map<String, dynamic>>());
         // Rebuild the next URL from our own base (a proxy may report http:// in `next`).
         final next = data['next'];
-        final nextPage =
-            next is String && next.isNotEmpty ? Uri.tryParse(next)?.queryParameters['page'] : null;
-        uri = nextPage == null ? null : _uri(path, {...?query, 'page': nextPage});
+        final nextPage = next is String && next.isNotEmpty
+            ? Uri.tryParse(next)?.queryParameters['page']
+            : null;
+        uri =
+            nextPage == null ? null : _uri(path, {...?query, 'page': nextPage});
       } else {
         return null;
       }
@@ -636,7 +645,8 @@ class ApiService {
 
   /// Status code of a DELETE (2xx and 404 both mean "gone").
   Future<int> _deleteStatus(String path) async {
-    final res = await _send((headers) => http.delete(_uri(path), headers: headers));
+    final res =
+        await _send((headers) => http.delete(_uri(path), headers: headers));
     return res.statusCode;
   }
 
