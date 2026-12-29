@@ -197,12 +197,17 @@ class VehiclePhotoTests(APITestCase):
             'file': png(), 'purpose': 'vehicle', 'target_id': str(self.vehicle.pk),
         }, format='multipart')
 
-    def test_owner_sets_and_replaces_the_picture_and_it_shows_on_the_vehicle(self):
-        self.assertEqual(self.post(self.owner).status_code, 201)
-        self.assertEqual(self.post(self.owner).status_code, 201)
-        self.assertEqual(Media.objects.filter(purpose='vehicle').count(), 1)
+    def test_owner_adds_several_pictures_and_they_show_on_the_vehicle(self):
+        for _ in range(3):
+            self.assertEqual(self.post(self.owner).status_code, 201)
         data = self.client.get(f'/api/v1/vehicles/{self.vehicle.pk}/').json()
+        self.assertEqual(len(data['photos']), 3)
         self.assertIn('/media/vehicles/', data['photo_url'])
+
+    def test_vehicle_picture_limit(self):
+        for _ in range(8):
+            self.assertEqual(self.post(self.owner).status_code, 201)
+        self.assertEqual(self.post(self.owner).status_code, 400)
 
     def test_other_users_cannot_attach_or_list_vehicle_pictures(self):
         self.assertEqual(self.post(self.stranger).status_code, 404)

@@ -127,9 +127,6 @@ class MediaListCreateView(APIView):
             return Response({'detail': 'Choose a picture.'}, status=400)
         rules = targets.resolve(purpose, target_id, request.user, targets.access_for(request))
         existing = Media.objects.filter(purpose=purpose, target_id=target_id)
-        if purpose == Media.Purpose.VEHICLE:
-            existing.delete()  # replaced below by the new picture
-            existing = Media.objects.none()
         if existing.filter(owner=request.user).count() >= rules.per_user:
             return Response(
                 {'detail': f'You can add up to {rules.per_user} pictures here.'}, status=400)

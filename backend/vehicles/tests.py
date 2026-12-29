@@ -357,3 +357,27 @@ class VehicleAPITests(APITestCase):
         entry = res.data['workspaces'][0]
         self.assertIn('vehicles.add', entry['permissions'])
         self.assertEqual(entry['limits']['vehicles']['limit'], 1)
+
+class ClientIdCreateTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('cid', password='pw-12345-x')
+        self.client.force_authenticate(self.user)
+
+    def body(self, **kw):
+        return {'name': 'Corolla', 'license_plate': 'UAA 111A', 'client_id': 'custom-123', **kw}
+
+    def test_retried_create_returns_the_same_vehicle(self):
+        first = self.client.post('/api/v1/vehicles/', self.body(), format='json')
+        self.assertEqual(first.status_code, 201, first.content)
+        again = self.client.post('/api/v1/vehicles/', self.body(), format='json')
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(first.json()['id'], again.json()['id'])
+        self.assertEqual(again.json()['client_id'], 'custom-123')
+        self.assertEqual(Vehicle.objects.filter(owner=self.user).count(), 1)
+
+    def test_other_users_client_ids_do_not_collide(self):
+        self.client.post('/api/v1/vehicles/', self.body(), format='json')
+        other = User.objects.create_user('cid2', password='pw-12345-x')
+        self.client.force_authenticate(other)
+        res = self.client.post('/api/v1/vehicles/', self.body(), format='json')
+        self.assertEqual(res.status_code, 201)

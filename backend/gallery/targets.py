@@ -55,8 +55,7 @@ def resolve(purpose, target_id, user, access=None) -> Target:
             if access is None or not access.can('vehicles.edit'):
                 raise Http404
             vehicles_for(access).get(pk=target_id)
-            # One picture per vehicle: a new one replaces the old (handled by the view).
-            return Target(None, Media.Status.APPROVED, per_user=1, total=1)
+            return Target(None, Media.Status.APPROVED, per_user=8, total=8)
         if purpose == Media.Purpose.REPORT:
             report = RoadReport.objects.get(pk=target_id)
             if report.status != RoadReport.Status.ACTIVE:

@@ -168,6 +168,9 @@ class Vehicle(models.Model):
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default='simulation'
     )
+    # The id the phone gave this vehicle before it reached the server, so a retried push is
+    # recognised and the phone can swap its local id for the server's.
+    client_id = models.CharField(max_length=64, blank=True, default='')
     # Kept for compatibility with clients that used the original API field.
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -184,6 +187,11 @@ class Vehicle(models.Model):
             models.UniqueConstraint(
                 fields=['owner', 'license_plate'],
                 name='unique_owner_license_plate',
+            ),
+            models.UniqueConstraint(
+                fields=['owner', 'client_id'],
+                condition=~models.Q(client_id=''),
+                name='unique_owner_vehicle_client_id',
             ),
         ]
 

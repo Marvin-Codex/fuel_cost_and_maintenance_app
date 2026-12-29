@@ -33,22 +33,34 @@ class VehicleSerializer(serializers.ModelSerializer):
             ).values_list('active_vehicle_id', flat=True).first()
     plan_read_only = serializers.SerializerMethodField()
     photo_url = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
 
-    def get_photo_url(self, vehicle):
+    def _vehicle_photos(self, vehicle):
+        """{vehicle_id: [{'id', 'url', 'thumb_url'}, ...]} for the workspace, newest last."""
         request = self.context.get('request')
-        if request is None:
-            return None
         cache = self.context.setdefault('_vehicle_photos', {})
         if vehicle.workspace_id not in cache:
             from gallery.models import Media
             from gallery.views import file_url
             ids = [str(i) for i in type(vehicle).objects.filter(
                 workspace_id=vehicle.workspace_id).values_list('pk', flat=True)]
-            cache[vehicle.workspace_id] = {
-                m.target_id: file_url(request, m.file)
-                for m in Media.objects.filter(purpose=Media.Purpose.VEHICLE, target_id__in=ids)
-            }
-        return cache[vehicle.workspace_id].get(str(vehicle.pk))
+            out = {}
+            rows = Media.objects.filter(
+                purpose=Media.Purpose.VEHICLE, target_id__in=ids).order_by('created_at')
+            for m in rows:
+                out.setdefault(m.target_id, []).append({
+                    'id': str(m.id), 'url': file_url(request, m.file),
+                    'thumb_url': file_url(request, m.thumb),
+                })
+            cache[vehicle.workspace_id] = out
+        return cache[vehicle.workspace_id].get(str(vehicle.pk), [])
+
+    def get_photos(self, vehicle):
+        return self._vehicle_photos(vehicle) if self.context.get('request') else []
+
+    def get_photo_url(self, vehicle):
+        photos = self.get_photos(vehicle)
+        return photos[0]['url'] if photos else None
 
     def get_plan_read_only(self, vehicle):
         """True when the package allows fewer vehicles than are active: this one is view-only."""
@@ -72,7 +84,7 @@ class VehicleSerializer(serializers.ModelSerializer):
             'city_fuel_consumption_l_100km', 'highway_fuel_consumption_l_100km',
             'battery_capacity_kwh', 'electric_range_km',
             'odometer_km', 'odometer_confirmed_km', 'odometer_updated_at', 'odometer_is_estimated',
-            'status', 'is_active', 'is_selected', 'plan_read_only', 'photo_url', 'created_at',
+            'status', 'is_active', 'is_selected', 'plan_read_only', 'photo_url', 'photos', 'client_id', 'created_at',
             'updated_at',
         ]
         # owner/workspace are always set server-side from the authenticated

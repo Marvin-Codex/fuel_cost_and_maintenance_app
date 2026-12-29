@@ -69,6 +69,17 @@ class VehicleViewSet(viewsets.ModelViewSet):
                 if limit is not None and used > limit:
                     raise LimitExceeded('vehicles', limit, used - 1)  # rolls the save back
 
+    def create(self, request, *args, **kwargs):
+        # A phone retrying a push must not create the vehicle twice: answer with the one it
+        # already made (200) so the phone can learn the server's id.
+        client_id = str(request.data.get('client_id') or '').strip()
+        if client_id:
+            existing = vehicles_for(request.access).filter(
+                owner=request.user, client_id=client_id).first()
+            if existing is not None:
+                return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         ws = self.request.workspace
         with transaction.atomic():
