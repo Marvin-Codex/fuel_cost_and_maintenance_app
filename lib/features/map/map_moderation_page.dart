@@ -42,7 +42,7 @@ class _MapModerationPageState extends State<MapModerationPage> {
             scrollDirection: Axis.horizontal,
             child: Wrap(spacing: 8, children: [
               for (final (i, label) in const [
-                'Places', 'Edits', 'Flags', 'Photos', 'Activity', 'Incidents'
+                'Places', 'Edits', 'Flags', 'Photos', 'Hidden', 'Activity', 'Incidents'
               ].indexed)
                 ChoiceChip(
                   label: Text(label),
@@ -58,7 +58,8 @@ class _MapModerationPageState extends State<MapModerationPage> {
             1 => _EditsQueue(key: const ValueKey('edits'), api: widget.api),
             2 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
             3 => _PhotosQueue(key: const ValueKey('photos'), api: widget.api),
-            4 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
+            4 => _HiddenQueue(key: const ValueKey('hidden'), api: widget.api),
+            5 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
             _ => IncidentStatsPage(key: const ValueKey('incidents'), api: widget.api),
           },
         ),
@@ -142,14 +143,14 @@ class _PhotosQueueState extends State<_PhotosQueue> {
           return Card(
             clipBehavior: Clip.antiAlias,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Image.network('${item['url']}',
+              Image.network('${item['kind'] == 'video' ? item['thumb_url'] : item['url']}',
                   height: 200,
                   width: double.infinity,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>
                       const SizedBox(height: 200, child: Icon(Icons.broken_image_outlined))),
               ListTile(
-                title: Text('${item['purpose']} picture from ${item['owner']}'),
+                title: Text('${item['purpose']} ${item['kind'] == 'video' ? 'video' : 'picture'} from ${item['owner']}'),
                 subtitle: Text(item['taken_on_site'] == true ? 'Taken on site' : 'Location not confirmed'),
               ),
               OverflowBar(children: [
@@ -157,6 +158,133 @@ class _PhotosQueueState extends State<_PhotosQueue> {
                 FilledButton(onPressed: () => _decide(item, 'approve'), child: const Text('Approve')),
               ]),
             ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Everything a moderator hid (places, reviews, road reports, pictures and videos), so it can
+/// be put back.
+class _HiddenQueue extends StatefulWidget {
+  const _HiddenQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_HiddenQueue> createState() => _HiddenQueueState();
+}
+
+class _HiddenQueueState extends State<_HiddenQueue> {
+  List<Map<String, dynamic>> _items = const [];
+  bool _loading = true;
+  String? _error;
+
+  static const _labels = {'place': 'Place', 'review': 'Review', 'road_report': 'Road report'};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  List<Map<String, dynamic>> _maps(Object? data) =>
+      [for (final e in (data is List ? data : const [])) if (e is Map) Map<String, dynamic>.from(e)];
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final content = await widget.api.request('GET', '/api/v1/community-hidden/');
+      final pics = await widget.api
+          .request('GET', '/api/v1/media/pending/', query: {'status': 'hidden'});
+      if (content.statusCode != 200 || pics.statusCode != 200) {
+        throw Exception('Could not load hidden content.');
+      }
+      final items = _maps((jsonDecode(content.body) as Map)['results']);
+      for (final p in _maps(jsonDecode(pics.body))) {
+        items.add({
+          'target_type': 'media',
+          'target_id': p['id'],
+          'label': 'Hidden ${p['kind'] == 'video' ? 'video' : 'picture'}',
+          'detail': '${p['purpose']} · from ${p['owner']}',
+          'thumb': p['thumb_url'],
+        });
+      }
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = looksOffline(e)
+            ? offlineMessage('Moderation')
+            : e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _restore(Map<String, dynamic> item) async {
+    try {
+      final isMedia = item['target_type'] == 'media';
+      final res = isMedia
+          ? await widget.api.request('POST', '/api/v1/media/${item['target_id']}/review/',
+              body: {'action': 'approve'})
+          : await widget.api.request('POST', '/api/v1/community-hidden/',
+              body: {'target_type': item['target_type'], 'target_id': item['target_id']});
+      if (res.statusCode != 200) throw Exception('Could not unhide that.');
+      if (mounted) {
+        setState(() => _items = [
+              for (final i in _items)
+                if (i['target_id'] != item['target_id']) i
+            ]);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(looksOffline(e)
+                ? offlineMessage('Moderation')
+                : e.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Text(_error!));
+    if (_items.isEmpty) return const Center(child: Text('Nothing is hidden.'));
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: _items.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (_, i) {
+          final item = _items[i];
+          final detail = '${item['detail'] ?? ''}';
+          return Card(
+            child: ListTile(
+              leading: item['thumb'] != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network('${item['thumb']}',
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)))
+                  : null,
+              title: Text('${item['label']}'),
+              subtitle: Text([
+                _labels[item['target_type']] ?? '',
+                if (detail.isNotEmpty) detail,
+                if (item['expired'] == true) 'already expired',
+              ].where((s) => s.isNotEmpty).join(' · ')),
+              trailing: TextButton(onPressed: () => _restore(item), child: const Text('Unhide')),
+            ),
           );
         },
       ),

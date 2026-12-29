@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import '../../widgets/offline_notice.dart';
 import 'map_api.dart';
 import 'map_models.dart';
+import 'media_outbox.dart';
 import 'video_prep.dart';
 
 /// A Google-Maps style row of pictures for a place or road report: thumbnails you can swipe,
@@ -120,8 +121,10 @@ class _PhotoStripState extends State<PhotoStrip> {
       _uploading = true;
       _message = 'Preparing video…';
     });
+    ({List<int> bytes, String name})? prepared;
     try {
       final clip = await VideoPrep.prepare(file);
+      prepared = clip;
       final item = await widget.api.uploadPicture(
           widget.purpose, widget.targetId, clip.bytes, clip.name,
           video: true);
@@ -136,16 +139,27 @@ class _PhotoStripState extends State<PhotoStrip> {
     } on VideoPrepException catch (e) {
       if (mounted) setState(() => _message = e.message);
     } on MapApiException catch (e) {
-      if (mounted) {
-        setState(() => _message = e.isOffline ? offlineMessage('Adding videos') : e.message);
+      if (e.isOffline && prepared != null) {
+        await _keepForLater(prepared.bytes);
+      } else if (mounted) {
+        setState(() => _message = e.message);
       }
     } catch (e) {
-      if (mounted) {
-        setState(() => _message =
-            looksOffline(e) ? offlineMessage('Adding videos') : 'Could not upload that video.');
+      if (looksOffline(e) && prepared != null) {
+        await _keepForLater(prepared.bytes);
+      } else if (mounted) {
+        setState(() => _message = 'Could not upload that video.');
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _keepForLater(List<int> bytes) async {
+    await MediaOutbox.instance.enqueueVideo(widget.purpose, widget.targetId, bytes);
+    if (mounted) {
+      setState(() => _message =
+          'Saved on your phone. The video will upload automatically when you are back online.');
     }
   }
 
@@ -248,6 +262,18 @@ class _PhotoStripState extends State<PhotoStrip> {
                   );
                 },
               ),
+      ),
+      ValueListenableBuilder<int>(
+        valueListenable: MediaOutbox.instance.waiting,
+        builder: (_, __, ___) {
+          final n = MediaOutbox.instance.waitingFor(widget.purpose, widget.targetId);
+          if (n == 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('$n video${n == 1 ? '' : 's'} waiting to upload',
+                style: Theme.of(context).textTheme.bodySmall),
+          );
+        },
       ),
       if (_message != null)
         Padding(

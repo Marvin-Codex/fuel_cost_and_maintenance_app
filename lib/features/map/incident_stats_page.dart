@@ -24,6 +24,7 @@ class _IncidentStatsPageState extends State<IncidentStatsPage> {
     '3months': '3 months',
     '6months': '6 months',
     'year': 'Year',
+    'all': 'All time',
   };
 
   late final MapApi _map = MapApi(widget.api);

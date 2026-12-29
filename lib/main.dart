@@ -13,6 +13,7 @@ import 'screens/profile_page.dart';
 import 'services/device_integrity.dart';
 import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
+import 'features/map/media_outbox.dart';
 import 'features/map/map_icon_size.dart';
 import 'services/danger_watch.dart';
 import 'services/vehicle_photos.dart';
@@ -352,6 +353,7 @@ class _DashboardPageState extends State<DashboardPage> {
     MapIconSize.current.value =
         MapIconSize.parse(await _vehicleStore.setting(MapIconSize.storageKey));
     await VehiclePhotos.instance.bind(_vehicleStore);
+    await MediaOutbox.instance.bind(_vehicleStore);
     if ((await _vehicleStore.setting(DangerWatch.storageKey)) == 'on') {
       unawaited(DangerWatch.instance.start(_api, cache: _mapCache));
     }
@@ -398,6 +400,7 @@ class _DashboardPageState extends State<DashboardPage> {
       _selectedVehicleId =
           _vehicleStore.rekeyed[_selectedVehicleId] ?? _selectedVehicleId;
       unawaited(VehiclePhotos.instance.sync(_api));
+      unawaited(MediaOutbox.instance.flush(_api));
       unawaited(_restoreRemotePreferences());
       final selectedIsActive = _vehicleStore.vehicles.any(
           (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive);
