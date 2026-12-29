@@ -233,6 +233,26 @@ class MapApi {
           {'kind': kind, 'note': note, 'latitude': lat, 'longitude': lng},
           'Saved on your phone. The report will be posted when you are back online.');
 
+  /// Like [createReport] but also returns the new report's id when it was posted straight
+  /// away, so pictures can be attached to it. `sent == false` means it was saved for later.
+  Future<({bool sent, String? id})> createReportWithId({
+    required String kind,
+    required String note,
+    required double lat,
+    required double lng,
+  }) async {
+    final payload = {'kind': kind, 'note': note, 'latitude': lat, 'longitude': lng};
+    try {
+      final data = await _call('POST', '/api/v1/road-reports/', body: payload);
+      return (sent: true, id: data is Map ? data['id']?.toString() : null);
+    } on MapApiException catch (e) {
+      if (!e.isOffline || _cache == null) rethrow;
+      await _queue('report', payload,
+          'Saved on your phone. The report will be posted when you are back online (add pictures once it is posted).');
+      return (sent: false, id: null);
+    }
+  }
+
   Future<bool> voteReport(String id, String value) => _write('vote',
       {'id': id, 'value': value}, 'Saved on your phone. Your vote will be sent when you are back online.');
 
