@@ -2,7 +2,6 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 from django.http import Http404
-from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.static import serve
 from rest_framework import status
@@ -12,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import Media
+from .models import PUBLIC_FOLDERS, Media
 from .processing import BadImage, process_image
 
 
@@ -23,7 +22,7 @@ def file_url(request, field):
     storage = storages['public_media']
     if getattr(settings, 'R2_ENABLED', False):
         return storage.url(field.name)
-    return request.build_absolute_uri(reverse('gallery:file', args=[field.name]))
+    return request.build_absolute_uri(f'{settings.MEDIA_URL}{field.name}')
 
 
 def media_json(request, m):
@@ -47,6 +46,9 @@ def avatar_url(request, user):
         purpose=Media.Purpose.AVATAR, target_id=str(user.pk), status=Media.Status.APPROVED,
     ).first()
     return file_url(request, m.thumb) if m else None
+
+
+PUBLIC_FOLDERS_PREFIXES = tuple(f'{f}/' for f in PUBLIC_FOLDERS)
 
 
 class AvatarView(APIView):
@@ -99,8 +101,9 @@ class MediaDetailView(APIView):
 
 @cache_control(public=True, max_age=86400)
 def serve_public_file(request, path):
-    """Public pictures when stored on local disk. Only the `public/` folder is reachable, so
-    private files (payment proofs) in the same MEDIA_ROOT can never be fetched this way."""
-    if '..' in path or not path.startswith('public/'):
+    """Public pictures when stored on local disk, at /media/<folder>/... Only the picture
+    folders are reachable, so private files (payment proofs) in the same MEDIA_ROOT can never
+    be fetched this way."""
+    if '..' in path or not path.startswith(PUBLIC_FOLDERS_PREFIXES):
         raise Http404
     return serve(request, path, document_root=str(settings.MEDIA_ROOT))

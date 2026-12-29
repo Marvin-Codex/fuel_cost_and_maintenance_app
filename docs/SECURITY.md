@@ -22,7 +22,7 @@ Road reports are never deleted when they expire, are cleared or hidden; `purge_r
 
 ## Pictures
 
-Uploads go through `gallery/processing.py`: the bytes must decode as JPEG/PNG/WebP (SVG and anything else is refused, 12 MB / 50 MP caps), then are re-encoded to WebP, which strips EXIF so no photo leaks its location. Public pictures live on Cloudflare R2 (or `MEDIA_ROOT/public` locally; only that folder is ever served). Payment proofs stay private on default storage and are never reachable through the public picture storage. Uploads are rate limited (`media_upload`) and deletable by their owner or staff only.
+Uploads go through `gallery/processing.py`: the bytes must decode as JPEG/PNG/WebP (SVG and anything else is refused, 12 MB / 50 MP caps), then are re-encoded to WebP, which strips EXIF so no photo leaks its location. Public pictures live on Cloudflare R2 (or locally under `MEDIA_ROOT/avatars|places|reports|vehicles`, served at `/media/<folder>/...`; only those folders are ever served). Payment proofs stay private on default storage and are never reachable through the public picture storage. Uploads are rate limited (`media_upload`) and deletable by their owner or staff only.
 
 ### Setting up R2
 1. Create a bucket in Cloudflare R2 and an API token with Object Read & Write for it.

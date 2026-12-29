@@ -12,8 +12,13 @@ def public_storage():
     return storages['public_media']
 
 
+# Folder under MEDIA_ROOT (and the bucket) for each kind of picture.
+FOLDERS = {'avatar': 'avatars', 'place': 'places', 'report': 'reports', 'vehicle': 'vehicles'}
+PUBLIC_FOLDERS = tuple(FOLDERS.values())
+
+
 def media_path(instance, filename):
-    return f'public/{instance.purpose}/{instance.id}/{filename}'
+    return f'{FOLDERS[instance.purpose]}/{instance.id}/{filename}'
 
 
 class Media(models.Model):

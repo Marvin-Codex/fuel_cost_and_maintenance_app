@@ -279,10 +279,10 @@ STATIC_URL = 'static/'
 # Uploaded files (payment screenshots). Not exposed by URL; views stream them after a check.
 # Point MEDIA_ROOT at a persistent disk/volume in production.
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
-MEDIA_URL = 'media/'
+MEDIA_URL = '/media/'
 
 # Public pictures (profile photos, place and report photos). On Cloudflare R2 (S3 compatible)
-# when R2_BUCKET is set; otherwise on local disk under MEDIA_ROOT/public. Private payment
+# when R2_BUCKET is set; otherwise on local disk under MEDIA_ROOT (avatars/, places/, reports/, vehicles/). Private payment
 # proofs always stay on the default (local) storage.
 R2_ENABLED = bool(os.environ.get('R2_BUCKET'))
 STORAGES = {
@@ -305,7 +305,7 @@ STORAGES = {
             },
         }
         if R2_ENABLED
-        else {'BACKEND': 'django.core.files.storage.FileSystemStorage', 'OPTIONS': {'location': str(MEDIA_ROOT), 'base_url': '/media/files/'}}
+        else {'BACKEND': 'django.core.files.storage.FileSystemStorage', 'OPTIONS': {'location': str(MEDIA_ROOT), 'base_url': MEDIA_URL}}
     ),
 }
 

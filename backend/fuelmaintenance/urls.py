@@ -9,7 +9,12 @@ from rest_framework.permissions import AllowAny, IsAdminUser
 
 from access.drf import my_access
 
+from django.urls import re_path
+from gallery.views import serve_public_file
+
 urlpatterns = [
+    # Local-disk pictures: /media/avatars/<id>/..., /media/places/..., etc. (not used with R2).
+    re_path(r'^media/(?P<path>(?:avatars|places|reports|vehicles)/.+)$', serve_public_file, name='gallery-file'),
     path('admin/', admin.site.urls),
     # Offline-first access snapshot (spec �9): cached by web + Flutter.
     path('api/v1/auth/me/access/', my_access, name='my-access'),

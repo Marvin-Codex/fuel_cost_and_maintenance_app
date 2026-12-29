@@ -18,7 +18,7 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
     'public_media': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
-        'OPTIONS': {'location': TMP, 'base_url': '/media/files/'},
+        'OPTIONS': {'location': TMP, 'base_url': '/media/'},
     },
 }
 
@@ -39,7 +39,7 @@ class AvatarTests(APITestCase):
     def setUp(self):
         # The field resolved its storage at import time, so point it at the temp folder.
         from django.core.files.storage import FileSystemStorage
-        tmp_storage = FileSystemStorage(location=TMP, base_url='/media/files/')
+        tmp_storage = FileSystemStorage(location=TMP, base_url='/media/')
         for name in ('file', 'thumb'):
             field = Media._meta.get_field(name)
             self.addCleanup(setattr, field, 'storage', field.storage)
@@ -62,6 +62,7 @@ class AvatarTests(APITestCase):
         # The stored file is served publicly (no sign-in needed).
         self.client.force_authenticate(None)
         r = self.client.get(url)
+        self.assertIn('/media/avatars/', url)
         self.assertEqual(r.status_code, 200, (url, Media.objects.get().file.name))
 
     def test_replacing_keeps_one_picture(self):
@@ -85,7 +86,7 @@ class AvatarTests(APITestCase):
         self.assertEqual(self.upload(png()).status_code, 401)
 
     def test_only_public_folder_is_served(self):
-        self.assertEqual(self.client.get('/api/v1/media/files/proofs/x.png').status_code, 404)
+        self.assertEqual(self.client.get('/media/payment_proofs/2026/01/x.jpg').status_code, 404)
 
     def test_cannot_delete_someone_elses_media(self):
         self.upload(png())
