@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { changePassword, fetchProfile, fetchSessions, revokeOtherSessions, revokeSession, updateProfile } from '../api/auth'
+import { changePassword, fetchProfile, removeAvatar, uploadAvatar, fetchSessions, revokeOtherSessions, revokeSession, updateProfile } from '../api/auth'
 import { useAccess } from '../hooks/useAccess'
 import './Billing.css'
 import './Profile.css'
@@ -16,6 +16,25 @@ export default function Profile() {
   const [pw, setPw] = useState({ current: '', next: '', again: '' })
   const [pwBusy, setPwBusy] = useState(false)
   const [pwMsg, setPwMsg] = useState(null)
+
+  const [picBusy, setPicBusy] = useState(false)
+  const [picMsg, setPicMsg] = useState(null)
+
+  async function changePicture(file) {
+    if (!file) return
+    setPicBusy(true)
+    setPicMsg(null)
+    try {
+      const url = await uploadAvatar(file)
+      setProfile((p) => ({ ...p, avatar_url: url }))
+    } catch (err) { setPicMsg({ ok: false, text: err.message }) } finally { setPicBusy(false) }
+  }
+
+  async function deletePicture() {
+    setPicBusy(true)
+    setPicMsg(null)
+    try { await removeAvatar(); setProfile((p) => ({ ...p, avatar_url: null })) } catch (err) { setPicMsg({ ok: false, text: err.message }) } finally { setPicBusy(false) }
+  }
 
   const [sessions, setSessions] = useState(null)
   const [sessionMsg, setSessionMsg] = useState(null)
@@ -114,6 +133,23 @@ export default function Profile() {
               <button type="button" className="denied-button" onClick={openSettings}>Settings</button>
             </div>
           </div>
+        </section>
+
+        <section className="bill-card">
+          <h3>Profile picture</h3>
+          <div className="avatar-row">
+            <div className="avatar-preview">
+              {profile?.avatar_url ? <img src={profile.avatar_url} alt="Your profile picture" /> : <span>{(profile?.username ?? '?').slice(0, 1).toUpperCase()}</span>}
+            </div>
+            <div className="bill-actions">
+              <label className="denied-button avatar-pick">
+                {picBusy ? 'Uploading…' : profile?.avatar_url ? 'Change picture' : 'Add a picture'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={picBusy} onChange={(e) => { changePicture(e.target.files?.[0]); e.target.value = '' }} />
+              </label>
+              {profile?.avatar_url ? <button type="button" className="denied-button" disabled={picBusy} onClick={deletePicture}>Remove</button> : null}
+            </div>
+          </div>
+          {picMsg ? <p className={picMsg.ok ? 'bill-ok' : 'bill-error'} role="alert">{picMsg.text}</p> : null}
         </section>
 
         <section className="bill-card">

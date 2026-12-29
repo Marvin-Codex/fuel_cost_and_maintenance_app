@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { acceptPlaceEdit, approvePlace, hidePlace, listAuditLog, listFlags, listPendingPlaces, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
+import { acceptPlaceEdit, approvePlace, hidePlace, listAuditLog, listFlags, listPendingPictures, listPendingPlaces, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
 import './CommunityMap.css'
 
 /**
@@ -83,6 +83,59 @@ const ACTION_LABELS = {
   'road_report.autohide': 'Road report auto-hidden',
   'flag.actioned': 'Closed flags (content hidden)',
   'flag.dismissed': 'Dismissed flags',
+}
+
+function PhotoQueue() {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listPendingPictures(controller.signal)
+      .then((rows) => { setItems(rows); setError(null) })
+      .catch((err) => { if (err.name !== 'AbortError') setError(err.message) })
+      .finally(() => setLoading(false))
+    return () => controller.abort()
+  }, [])
+
+  async function decide(picture, action) {
+    setBusyId(picture.id); setError(null)
+    try {
+      await reviewPicture(picture.id, action)
+      setItems((current) => current.filter((p) => p.id !== picture.id))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
+        <p className="cm-muted">No pictures waiting for review.</p>
+      ) : (
+        <ul className="cm-queue">
+          {items.map((pic) => (
+            <li key={pic.id}>
+              <a href={pic.url} target="_blank" rel="noreferrer"><img src={pic.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a>
+              <div>
+                <strong>{pic.purpose} picture</strong>
+                <small>from {pic.owner}{pic.taken_on_site ? ' · taken on site' : ''}</small>
+              </div>
+              <div className="cm-row">
+                <button type="button" className="ghost" disabled={busyId === pic.id} onClick={() => decide(pic, 'approve')}>Approve</button>
+                <button type="button" className="ghost danger" disabled={busyId === pic.id} onClick={() => decide(pic, 'hide')}>Reject</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
 }
 
 function FlagQueue() {
@@ -240,13 +293,14 @@ export default function MapModeration({ isModerator, onBack }) {
       </header>
 
       <div className="cm-chips" role="tablist" aria-label="Moderation sections">
-        {[['places', 'New places'], ['edits', 'Edits'], ['flags', 'Flags'], ['activity', 'Activity']].map(([key, label]) => (
+        {[['places', 'New places'], ['edits', 'Edits'], ['flags', 'Flags'], ['photos', 'Photos'], ['activity', 'Activity']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
 
       {tab === 'edits' && <EditQueue />}
       {tab === 'flags' && <FlagQueue />}
+      {tab === 'photos' && <PhotoQueue />}
       {tab === 'activity' && <ActivityLog />}
       {tab === 'places' && error && <p className="cm-error" role="alert">{error}</p>}
       {tab !== 'places' ? null : loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (

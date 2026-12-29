@@ -851,3 +851,6 @@
   font: 9px 'Space Mono', monospace;
   cursor: pointer;
 }
+
+.profile-button { overflow: hidden; padding: 0; }
+.profile-avatar { width: 100%; height: 100%; object-fit: cover; display: block; }

@@ -30,6 +30,8 @@ class PlaceSerializer(serializers.ModelSerializer):
         queryset=Specialization.objects.filter(is_active=True),
     )
     fuel_prices = serializers.SerializerMethodField()
+    photo_count = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Place
@@ -37,6 +39,7 @@ class PlaceSerializer(serializers.ModelSerializer):
             'id', 'category', 'category_name', 'category_icon', 'category_color',
             'name', 'description', 'latitude', 'longitude', 'address_text',
             'phone', 'whatsapp', 'email', 'hours', 'specializations', 'fuel_prices',
+            'photo_count', 'cover_url',
             'status', 'verified', 'rating_avg', 'rating_count',
             'distance_m', 'my_review', 'submitted_by', 'created_at', 'updated_at',
         ]
@@ -55,6 +58,15 @@ class PlaceSerializer(serializers.ModelSerializer):
         if not (user and user.is_authenticated and (user.is_staff or user.is_superuser)):
             return None
         return obj.created_by.get_username() if obj.created_by_id else None
+
+    def _photos(self, obj):
+        return (self.context.get('photos') or {}).get(str(obj.pk), {})
+
+    def get_photo_count(self, obj):
+        return self._photos(obj).get('count', 0)
+
+    def get_cover_url(self, obj):
+        return self._photos(obj).get('cover')
 
     def get_fuel_prices(self, obj):
         return (self.context.get('fuel_prices') or {}).get(obj.pk, [])

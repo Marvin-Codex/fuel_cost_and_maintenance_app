@@ -27,6 +27,9 @@ function firstMessage(body) {
   return null
 }
 
+export const listPendingPictures = (signal) => request('/media/pending/', { signal })
+export const reviewPicture = (id, action) => request(`/media/${id}/review/`, { method: 'POST', body: { action } })
+
 export async function request(path, { method = 'GET', body, signal, params } = {}) {
   const query = params
     ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()

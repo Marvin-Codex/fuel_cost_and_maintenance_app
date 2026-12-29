@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'map_icon_size.dart';
+import 'photo_gallery.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -1160,6 +1163,14 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              PhotoStrip(
+                api: widget.api,
+                purpose: 'place',
+                targetId: place.id,
+                signedIn: widget.signedIn,
+                onChanged: () => _changed = true,
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -1615,6 +1626,13 @@ class _ReportSheetState extends State<_ReportSheet> {
             const SizedBox(height: 10),
             Text(r.note),
           ],
+          const SizedBox(height: 12),
+          PhotoStrip(
+            api: widget.api,
+            purpose: 'report',
+            targetId: r.id,
+            signedIn: widget.signedIn,
+          ),
           const SizedBox(height: 8),
           Text('${r.confirmCount} confirmed · ${r.clearCount} say it is cleared',
               style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -1679,6 +1697,7 @@ class _AddReportSheet extends StatefulWidget {
 
 class _AddReportSheetState extends State<_AddReportSheet> {
   final _note = TextEditingController();
+  final List<XFile> _photos = [];
   String _kind = 'accident';
   bool _saving = false;
   String? _error;
@@ -1689,20 +1708,60 @@ class _AddReportSheetState extends State<_AddReportSheet> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Take a photo'),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Choose from gallery'),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    final file = await ImagePicker()
+        .pickImage(source: source, maxWidth: 1800, imageQuality: 85);
+    if (file != null && mounted) setState(() => _photos.add(file));
+  }
+
   Future<void> _submit() async {
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      final sent = await widget.api.createReport(
+      final result = await widget.api.createReportWithId(
         kind: _kind,
         note: _note.text.trim(),
         lat: widget.point.latitude,
         lng: widget.point.longitude,
       );
+      var failed = 0;
+      if (result.id != null) {
+        for (final photo in _photos) {
+          try {
+            await widget.api.uploadPicture(
+                'report', result.id!, await photo.readAsBytes(), photo.name);
+          } catch (_) {
+            failed++;
+          }
+        }
+      }
+      if (failed > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                '$failed picture${failed == 1 ? '' : 's'} could not be added. You can add them from the report.')));
+      }
       // false = saved on the device; the API already told the user, so no "posted" message.
-      if (mounted) Navigator.pop(context, sent);
+      if (mounted) Navigator.pop(context, result.sent);
     } on MapApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -1749,8 +1808,41 @@ class _AddReportSheetState extends State<_AddReportSheet> {
               maxLines: 2,
               decoration: const InputDecoration(labelText: 'Note (optional)'),
             ),
+            const SizedBox(height: 4),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (i, photo) in _photos.indexed)
+                Stack(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: FutureBuilder<Uint8List>(
+                      future: photo.readAsBytes(),
+                      builder: (_, snap) => snap.hasData
+                          ? Image.memory(snap.data!, width: 72, height: 72, fit: BoxFit.cover)
+                          : const SizedBox(width: 72, height: 72),
+                    ),
+                  ),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: GestureDetector(
+                      onTap: _saving ? null : () => setState(() => _photos.removeAt(i)),
+                      child: const CircleAvatar(
+                          radius: 10,
+                          backgroundColor: Colors.black54,
+                          child: Icon(Icons.close, size: 14, color: Colors.white)),
+                    ),
+                  ),
+                ]),
+              if (_photos.length < 3)
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickPhoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(_photos.isEmpty ? 'Add a photo' : 'Add another'),
+                ),
+            ]),
+            const SizedBox(height: 8),
             Text(
-              'Reports disappear on their own after a while unless others confirm them.',
+              'Pictures help others trust the report. Reports disappear on their own after a while unless others confirm them.',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
             if (_error != null) ...[

@@ -185,6 +185,43 @@ class MapApi {
     }
   }
 
+  // ---- pictures (places, reports) -----------------------------------------------------
+
+  Future<List<MediaItem>> pictures(String purpose, String targetId) async {
+    final data = await call('GET', '/api/v1/media/',
+        query: {'purpose': purpose, 'target_id': targetId});
+    return [
+      for (final e in (data is List ? data : const []))
+        if (e is Map) MediaItem.fromJson(Map<String, dynamic>.from(e))
+    ];
+  }
+
+  /// Uploads one picture. Throws [MapApiException] with a readable message when refused.
+  Future<MediaItem> uploadPicture(
+      String purpose, String targetId, List<int> bytes, String filename) async {
+    final res = await _api.postMultipart(
+      '/api/v1/media/',
+      {'purpose': purpose, 'target_id': targetId},
+      [(field: 'file', filename: filename, bytes: bytes)],
+    );
+    final body = res.body.isEmpty ? null : jsonDecode(res.body);
+    if (res.statusCode != 201 || body is! Map) {
+      throw MapApiException(
+          body is Map && body['detail'] != null
+              ? '${body['detail']}'
+              : 'Could not upload that picture.',
+          status: res.statusCode);
+    }
+    return MediaItem.fromJson(Map<String, dynamic>.from(body));
+  }
+
+  Future<void> deletePicture(String id) async {
+    final res = await _api.request('DELETE', '/api/v1/media/$id/');
+    if (res.statusCode != 204) {
+      throw MapApiException('Could not delete that picture.', status: res.statusCode);
+    }
+  }
+
   Future<bool> createReport({
     required String kind,
     required String note,
@@ -195,6 +232,26 @@ class MapApi {
           'report',
           {'kind': kind, 'note': note, 'latitude': lat, 'longitude': lng},
           'Saved on your phone. The report will be posted when you are back online.');
+
+  /// Like [createReport] but also returns the new report's id when it was posted straight
+  /// away, so pictures can be attached to it. `sent == false` means it was saved for later.
+  Future<({bool sent, String? id})> createReportWithId({
+    required String kind,
+    required String note,
+    required double lat,
+    required double lng,
+  }) async {
+    final payload = {'kind': kind, 'note': note, 'latitude': lat, 'longitude': lng};
+    try {
+      final data = await _call('POST', '/api/v1/road-reports/', body: payload);
+      return (sent: true, id: data is Map ? data['id']?.toString() : null);
+    } on MapApiException catch (e) {
+      if (!e.isOffline || _cache == null) rethrow;
+      await _queue('report', payload,
+          'Saved on your phone. The report will be posted when you are back online (add pictures once it is posted).');
+      return (sent: false, id: null);
+    }
+  }
 
   Future<bool> voteReport(String id, String value) => _write('vote',
       {'id': id, 'value': value}, 'Saved on your phone. Your vote will be sent when you are back online.');

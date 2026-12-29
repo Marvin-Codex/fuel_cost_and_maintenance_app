@@ -1,6 +1,7 @@
 import '../widgets/offline_notice.dart';
 import 'dart:convert';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../services/access.dart';
@@ -34,6 +35,56 @@ class _ProfilePageState extends State<ProfilePage> {
   final _again = TextEditingController();
 
   Map<String, dynamic>? _profile;
+  bool _picBusy = false;
+
+  Future<void> _pictureMenu() async {
+    final hasPicture = ApiService.avatarUrl.value != null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Choose from gallery'),
+            onTap: () => Navigator.pop(ctx, 'gallery'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Take a photo'),
+            onTap: () => Navigator.pop(ctx, 'camera'),
+          ),
+          if (hasPicture)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Remove picture'),
+              onTap: () => Navigator.pop(ctx, 'remove'),
+            ),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _picBusy = true);
+    try {
+      if (choice == 'remove') {
+        await widget.api.removeAvatar();
+      } else {
+        final file = await ImagePicker().pickImage(
+            source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+            maxWidth: 1024,
+            imageQuality: 85);
+        if (file != null) {
+          await widget.api.uploadAvatar(await file.readAsBytes(), file.name);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    } finally {
+      if (mounted) setState(() => _picBusy = false);
+    }
+  }
   List<Map<String, dynamic>>? _sessions;
   String? _loadError;
   String? _detailsMsg;
@@ -283,7 +334,19 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           Card(
             child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              leading: ValueListenableBuilder<String?>(
+                valueListenable: ApiService.avatarUrl,
+                builder: (_, url, __) => GestureDetector(
+                  onTap: _picBusy ? null : _pictureMenu,
+                  child: CircleAvatar(
+                    radius: 24,
+                    backgroundImage: url == null ? null : NetworkImage(url),
+                    child: url == null
+                        ? const Icon(Icons.add_a_photo_outlined)
+                        : null,
+                  ),
+                ),
+              ),
               title: Text('${_profile?['username'] ?? '...'}'),
               subtitle: Text([
                 if (access.workspaceName != null) access.workspaceName!,

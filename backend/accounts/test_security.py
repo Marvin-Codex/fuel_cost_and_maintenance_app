@@ -76,6 +76,8 @@ class AnonymousAccessTests(SecurityBase):
             if path[1:].startswith(PUBLIC_PREFIXES):
                 continue
             for method in ('get', 'post', 'patch', 'delete'):
+                if (method, path) == ('get', '/api/v1/media/'):
+                    continue  # public read of approved pictures; uploading is checked below
                 r = getattr(anon, method)(path, {}, format='json')
                 if r.status_code not in (401, 403, 404, 405):
                     leaks.append((method.upper(), path, r.status_code))

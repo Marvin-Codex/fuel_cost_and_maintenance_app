@@ -1,0 +1,12 @@
+.photo-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+.photo-thumb { position: relative; flex: 0 0 auto; width: 110px; height: 84px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: #0001; }
+.photo-thumb:first-child { width: 150px; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-tag { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 6px; font-size: 11px; color: #fff; background: #000a; }
+.photo-tag.on-site { top: 4px; bottom: auto; }
+.photo-add { flex: 0 0 auto; width: 110px; height: 84px; display: grid; place-items: center; border: 1px dashed currentColor; border-radius: 10px; font-size: 13px; cursor: pointer; opacity: .8; }
+.photo-note { margin: 2px 0 0; font-size: 12px; opacity: .8; }
+.photo-lightbox { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #000d; }
+.photo-lightbox img { max-width: 92vw; max-height: 80vh; object-fit: contain; }
+.photo-lightbox-actions { position: absolute; bottom: 20px; display: flex; gap: 12px; align-items: center; color: #fff; }
+.photo-lightbox-actions button { padding: 8px 14px; border: 0; border-radius: 8px; cursor: pointer; }

@@ -63,6 +63,23 @@ class SpecializationViewSet(ScopedThrottleMixin, viewsets.ReadOnlyModelViewSet):
     lookup_field = 'slug'
 
 
+def _photo_summary(request, place_ids):
+    """{place_id: {'count': n, 'cover': thumb_url}} for approved pictures, in one query."""
+    from gallery.models import Media
+    from gallery.views import file_url
+    out = {}
+    rows = Media.objects.filter(
+        purpose=Media.Purpose.PLACE, status=Media.Status.APPROVED,
+        target_id__in=[str(i) for i in place_ids],
+    ).order_by('created_at')
+    for m in rows:
+        entry = out.setdefault(m.target_id, {'count': 0, 'cover': None})
+        entry['count'] += 1
+        if entry['cover'] is None:
+            entry['cover'] = file_url(request, m.thumb)
+    return out
+
+
 class PlaceViewSet(
     ScopedThrottleMixin,
     mixins.ListModelMixin,
@@ -99,6 +116,7 @@ class PlaceViewSet(
         user = self.request.user
         if places:
             ctx['fuel_prices'] = prices.summarize([p.pk for p in places])
+            ctx['photos'] = _photo_summary(self.request, [p.pk for p in places])
         if user.is_authenticated and places:
             ctx['my_reviews'] = {
                 r.place_id: {'id': str(r.id), 'rating': r.rating, 'text': r.text}

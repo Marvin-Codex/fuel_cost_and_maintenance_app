@@ -1,5 +1,9 @@
 // lib/main.dart
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -11,6 +15,7 @@ import 'services/trusted_clock.dart';
 import 'features/map/map_api.dart';
 import 'features/map/map_icon_size.dart';
 import 'services/danger_watch.dart';
+import 'services/vehicle_photos.dart';
 import 'features/map/map_moderation_page.dart';
 import 'features/map/map_page.dart';
 import 'features/tracking/tracker_api.dart';
@@ -346,6 +351,7 @@ class _DashboardPageState extends State<DashboardPage> {
         await _vehicleStore.setting(FuelPriceBook.storageKey));
     MapIconSize.current.value =
         MapIconSize.parse(await _vehicleStore.setting(MapIconSize.storageKey));
+    await VehiclePhotos.instance.bind(_vehicleStore);
     if ((await _vehicleStore.setting(DangerWatch.storageKey)) == 'on') {
       unawaited(DangerWatch.instance.start(_api, cache: _mapCache));
     }
@@ -2379,9 +2385,15 @@ class _DashboardPageState extends State<DashboardPage> {
           IconButton(
             tooltip: _hasSession ? 'Profile' : 'Sign in',
             onPressed: _openAccount,
-            icon: Icon(_hasSession
-                ? Icons.account_circle_outlined
-                : Icons.login_outlined),
+            icon: !_hasSession
+                ? const Icon(Icons.login_outlined)
+                : ValueListenableBuilder<String?>(
+                    valueListenable: ApiService.avatarUrl,
+                    builder: (_, url, __) => url == null
+                        ? const Icon(Icons.account_circle_outlined)
+                        : CircleAvatar(
+                            radius: 14, backgroundImage: NetworkImage(url)),
+                  ),
           ),
           IconButton(
             tooltip: 'Settings',
@@ -2587,6 +2599,8 @@ class _AccountDialogState extends State<_AccountDialog> {
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
   bool _registering = false;
+  Uint8List? _pictureBytes;
+  String _pictureName = 'avatar.jpg';
   bool _submitting = false;
   bool _obscurePassword = true;
   String? _error;
@@ -2635,10 +2649,17 @@ class _AccountDialogState extends State<_AccountDialog> {
       if (!mounted) return;
       Navigator.pop(context);
       final user = result['user'];
+      var profile = user is Map
+          ? Map<String, dynamic>.from(user)
+          : <String, dynamic>{'username': username};
+      if (_registering && _pictureBytes != null) {
+        try {
+          profile['avatar_url'] =
+              await widget.api.uploadAvatar(_pictureBytes!, _pictureName);
+        } catch (_) {} // the picture is optional; they can add it later from the profile
+      }
       await widget.onAuthenticated(
-        user is Map
-            ? Map<String, dynamic>.from(user)
-            : <String, dynamic>{'username': username},
+        profile,
         _registering,
       );
     } catch (error) {
@@ -2711,6 +2732,41 @@ class _AccountDialogState extends State<_AccountDialog> {
               ],
               if (_registering) ...[
                 const SizedBox(height: 12),
+                Row(children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundImage:
+                        _pictureBytes == null ? null : MemoryImage(_pictureBytes!),
+                    child: _pictureBytes == null
+                        ? const Icon(Icons.person_outline)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _submitting
+                          ? null
+                          : () async {
+                              final file = await ImagePicker().pickImage(
+                                  source: ImageSource.gallery,
+                                  maxWidth: 1024,
+                                  imageQuality: 85);
+                              if (file == null) return;
+                              final bytes = await file.readAsBytes();
+                              if (mounted) {
+                                setState(() {
+                                  _pictureBytes = bytes;
+                                  _pictureName = file.name;
+                                });
+                              }
+                            },
+                      child: Text(_pictureBytes == null
+                          ? 'Add a profile picture (optional)'
+                          : 'Change picture'),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 12),
                 Text(
                   'New accounts start on the Free package. You can upgrade any time.',
                   style: Theme.of(context).textTheme.bodySmall,
@@ -2767,6 +2823,85 @@ class _VehicleEditorDialog extends StatefulWidget {
 }
 
 class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
+  final String _newId = 'custom-${DateTime.now().microsecondsSinceEpoch}';
+  XFile? _photoFile;
+  Uint8List? _photoPreview;
+  bool _removePhoto = false;
+
+  String get _vehicleId => widget.vehicle?.id ?? _newId;
+
+  Future<void> _pickPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Take a photo'),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Choose from gallery'),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    final file = await ImagePicker()
+        .pickImage(source: source, maxWidth: 1400, imageQuality: 85);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (mounted) {
+      setState(() {
+        _photoFile = file;
+        _photoPreview = bytes;
+        _removePhoto = false;
+      });
+    }
+  }
+
+  Widget _photoPicker() {
+    final existing = VehiclePhotos.instance.paths.value[_vehicleId];
+    final hasPhoto = _photoPreview != null || (existing != null && !_removePhoto);
+    return Row(children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 72,
+          height: 72,
+          child: _photoPreview != null
+              ? Image.memory(_photoPreview!, fit: BoxFit.cover)
+              : (existing != null && !_removePhoto)
+                  ? Image.file(File(existing), fit: BoxFit.cover)
+                  : Container(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      child: const Icon(Icons.directions_car_outlined)),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Wrap(spacing: 8, children: [
+          OutlinedButton.icon(
+            onPressed: _pickPhoto,
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: Text(hasPhoto ? 'Change photo' : 'Add photo'),
+          ),
+          if (hasPhoto)
+            TextButton(
+              onPressed: () => setState(() {
+                _photoFile = null;
+                _photoPreview = null;
+                _removePhoto = true;
+              }),
+              child: const Text('Remove'),
+            ),
+        ]),
+      ),
+    ]);
+  }
+
   late final TextEditingController _nameController;
   late final TextEditingController _plateController;
   late final TextEditingController _makeController;
@@ -2923,7 +3058,7 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
 
     final existing = widget.vehicle;
     final vehicle = Vehicle(
-      id: existing?.id ?? 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      id: existing?.id ?? _newId,
       name: sanitizedName,
       type: _type,
       manufacturer: sanitizedMake,
@@ -2944,6 +3079,11 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
     });
     try {
       await widget.onSave(vehicle);
+      if (_photoFile != null) {
+        await VehiclePhotos.instance.set(vehicle.id, _photoFile!);
+      } else if (_removePhoto) {
+        await VehiclePhotos.instance.remove(vehicle.id);
+      }
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) {
@@ -2969,6 +3109,8 @@ class _VehicleEditorDialogState extends State<_VehicleEditorDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _photoPicker(),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _nameController,
                   decoration: const InputDecoration(labelText: 'Vehicle name'),
@@ -3640,14 +3782,18 @@ class _VehiclesContent extends StatelessWidget {
                     return AppCard(
                       padding: EdgeInsets.zero,
                       child: ListTile(
-                        leading: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: scheme.primary.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(12),
+                        leading: VehiclePhoto(
+                          vehicleId: vehicle.id,
+                          size: 44,
+                          fallback: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(_vehicleIcon(vehicle.type), color: scheme.primary),
                           ),
-                          child: Icon(_vehicleIcon(vehicle.type), color: scheme.primary),
                         ),
                         title: Text(vehicle.name),
                         subtitle: Text(
@@ -3718,15 +3864,19 @@ class _VehiclesContent extends StatelessWidget {
                       return AppCard(
                         padding: EdgeInsets.zero,
                         child: ListTile(
-                          leading: Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: scheme.outlineVariant.withOpacity(0.5),
-                              borderRadius: BorderRadius.circular(12),
+                          leading: VehiclePhoto(
+                            vehicleId: vehicle.id,
+                            size: 42,
+                            fallback: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: scheme.outlineVariant.withOpacity(0.5),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(Icons.directions_car_outlined,
+                                  color: scheme.onSurfaceVariant),
                             ),
-                            child: Icon(Icons.directions_car_outlined,
-                                color: scheme.onSurfaceVariant),
                           ),
                           title: Text(vehicle.name),
                           subtitle: Text(
