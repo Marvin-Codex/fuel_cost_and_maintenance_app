@@ -105,8 +105,15 @@ class MediaListCreateView(APIView):
     def get(self, request):
         purpose = request.query_params.get('purpose')
         target_id = request.query_params.get('target_id')
-        if purpose not in (Media.Purpose.PLACE, Media.Purpose.REPORT) or not target_id:
+        if purpose not in (Media.Purpose.PLACE, Media.Purpose.REPORT, Media.Purpose.VEHICLE) or not target_id:
             return Response({'detail': 'purpose and target_id are required.'}, status=400)
+        if purpose == Media.Purpose.VEHICLE:
+            # Vehicle pictures are private to the people who can see that vehicle.
+            from vehicles.scoping import vehicles_for
+            access = targets.access_for(request)
+            if not request.user.is_authenticated or access is None \
+                    or not vehicles_for(access).filter(pk=target_id).exists():
+                raise Http404
         qs = targets.visible_to(
             Media.objects.filter(purpose=purpose, target_id=str(target_id)), request.user,
         )
@@ -118,8 +125,11 @@ class MediaListCreateView(APIView):
         upload = request.FILES.get('file')
         if upload is None:
             return Response({'detail': 'Choose a picture.'}, status=400)
-        rules = targets.resolve(purpose, target_id, request.user)
+        rules = targets.resolve(purpose, target_id, request.user, targets.access_for(request))
         existing = Media.objects.filter(purpose=purpose, target_id=target_id)
+        if purpose == Media.Purpose.VEHICLE:
+            existing.delete()  # replaced below by the new picture
+            existing = Media.objects.none()
         if existing.filter(owner=request.user).count() >= rules.per_user:
             return Response(
                 {'detail': f'You can add up to {rules.per_user} pictures here.'}, status=400)

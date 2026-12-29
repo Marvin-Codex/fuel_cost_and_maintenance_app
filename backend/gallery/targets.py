@@ -2,7 +2,7 @@
 import math
 from dataclasses import dataclass
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.http import Http404
 
 from .models import Media
@@ -23,11 +23,21 @@ def metres(a, b):
     return math.hypot((a[1] - b[1]) * kx, (a[0] - b[0]) * 110540)
 
 
+def access_for(request):
+    """The caller's access in the active workspace (same rules as the vehicle endpoints)."""
+    from access.drf import WORKSPACE_HEADER
+    from access.services import get_active_workspace, resolve_access
+    if not request.user.is_authenticated:
+        return None
+    workspace = get_active_workspace(request.user, request.headers.get(WORKSPACE_HEADER))
+    return resolve_access(request.user, workspace)
+
+
 def is_staff(user):
     return bool(user.is_staff or user.is_superuser)
 
 
-def resolve(purpose, target_id, user) -> Target:
+def resolve(purpose, target_id, user, access=None) -> Target:
     """Returns the rules for attaching to this target, or raises Http404 if the user may not."""
     from places.models import Place, RoadReport
 
@@ -40,13 +50,20 @@ def resolve(purpose, target_id, user) -> Target:
             # Public place pictures wait for a moderator, unless a moderator added them.
             status = Media.Status.APPROVED if is_staff(user) else Media.Status.PENDING
             return Target((place.latitude, place.longitude), status, per_user=5, total=30)
+        if purpose == Media.Purpose.VEHICLE:
+            from vehicles.scoping import vehicles_for
+            if access is None or not access.can('vehicles.edit'):
+                raise Http404
+            vehicles_for(access).get(pk=target_id)
+            # One picture per vehicle: a new one replaces the old (handled by the view).
+            return Target(None, Media.Status.APPROVED, per_user=1, total=1)
         if purpose == Media.Purpose.REPORT:
             report = RoadReport.objects.get(pk=target_id)
             if report.status != RoadReport.Status.ACTIVE:
                 raise Http404
             return Target((report.latitude, report.longitude), Media.Status.APPROVED,
                           per_user=3, total=12)
-    except (Place.DoesNotExist, RoadReport.DoesNotExist, ValueError, ValidationError):
+    except (Place.DoesNotExist, RoadReport.DoesNotExist, ObjectDoesNotExist, ValueError, ValidationError):
         raise Http404
     raise Http404
 

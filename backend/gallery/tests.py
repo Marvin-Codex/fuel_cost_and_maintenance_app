@@ -175,3 +175,41 @@ class PlacePhotoTests(APITestCase):
         self.client.force_authenticate(None)
         res = self.client.post('/api/v1/media/', {'file': png(), 'purpose': 'place', 'target_id': str(self.place.pk)}, format='multipart')
         self.assertEqual(res.status_code, 401)
+
+
+@override_settings(STORAGES=STORAGES, MEDIA_ROOT=TMP)
+class VehiclePhotoTests(APITestCase):
+    def setUp(self):
+        from django.core.files.storage import FileSystemStorage
+        tmp_storage = FileSystemStorage(location=TMP, base_url='/media/')
+        for name in ('file', 'thumb'):
+            field = Media._meta.get_field(name)
+            self.addCleanup(setattr, field, 'storage', field.storage)
+            field.storage = tmp_storage
+        from vehicles.test_helpers import make_vehicle
+        self.owner = User.objects.create_user('own', password='pw-12345-x')
+        self.stranger = User.objects.create_user('str', password='pw-12345-x')
+        self.vehicle = make_vehicle(self.owner)
+
+    def post(self, user):
+        self.client.force_authenticate(user)
+        return self.client.post('/api/v1/media/', {
+            'file': png(), 'purpose': 'vehicle', 'target_id': str(self.vehicle.pk),
+        }, format='multipart')
+
+    def test_owner_sets_and_replaces_the_picture_and_it_shows_on_the_vehicle(self):
+        self.assertEqual(self.post(self.owner).status_code, 201)
+        self.assertEqual(self.post(self.owner).status_code, 201)
+        self.assertEqual(Media.objects.filter(purpose='vehicle').count(), 1)
+        data = self.client.get(f'/api/v1/vehicles/{self.vehicle.pk}/').json()
+        self.assertIn('/media/vehicles/', data['photo_url'])
+
+    def test_other_users_cannot_attach_or_list_vehicle_pictures(self):
+        self.assertEqual(self.post(self.stranger).status_code, 404)
+        self.post(self.owner)
+        self.client.force_authenticate(self.stranger)
+        r = self.client.get(f'/api/v1/media/?purpose=vehicle&target_id={self.vehicle.pk}')
+        self.assertEqual(r.status_code, 404)
+        self.client.force_authenticate(None)
+        r = self.client.get(f'/api/v1/media/?purpose=vehicle&target_id={self.vehicle.pk}')
+        self.assertEqual(r.status_code, 404)
