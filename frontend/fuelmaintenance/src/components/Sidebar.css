@@ -104,9 +104,17 @@
     padding: 28px 28px 48px;
   }
 
-  .dashboard-sidebar {
+  /* The top bar stays put and the sidebar fills the space under it, so its footer is always
+     on screen instead of hanging below the fold until the page is scrolled. */
+  .dashboard-shell .dashboard-topbar {
     position: sticky;
     top: 0;
+    z-index: 20;
+  }
+
+  .dashboard-sidebar {
+    position: sticky;
+    top: 70px;
     right: auto;
     bottom: auto;
     left: auto;
@@ -116,7 +124,7 @@
     flex-direction: column;
     gap: 12px;
     width: 100%;
-    height: 100svh;
+    height: calc(100svh - 70px);
     margin: 0;
     padding: 16px 12px calc(16px + env(safe-area-inset-bottom));
     overflow-x: visible;
@@ -175,6 +183,8 @@
 
   .dashboard-sidebar .sidebar-nav {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
     gap: 6px;
     overflow-x: visible;
     overflow-y: auto;
@@ -240,8 +250,14 @@
     transform: rotate(180deg);
   }
 
-  .dashboard-sidebar.collapsed .sidebar-heading strong {
-    font-size: 10px;
+  /* The title goes away with the labels; only the expand button stays, centred. */
+  .dashboard-sidebar.collapsed .sidebar-heading {
+    display: none;
+  }
+
+  .dashboard-sidebar.collapsed .sidebar-head {
+    justify-content: center;
+    padding: 0 0 10px;
   }
 }
 
