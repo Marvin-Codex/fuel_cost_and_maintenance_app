@@ -7,11 +7,15 @@ import 'package:latlong2/latlong.dart';
 
 import '../../services/api_service.dart';
 import 'map_cache.dart';
+import 'media_outbox.dart';
 import 'map_models.dart';
 
 /// Error from the community map API with a message that is safe to show.
 class MapApiException implements Exception {
-  MapApiException(this.message, {this.status, this.retryAfterSeconds});
+  MapApiException(this.message, {this.status, this.retryAfterSeconds, this.existingId});
+
+  /// For a duplicate report: the id of the report that is already there.
+  final String? existingId;
 
   final String message;
   final int? status;
@@ -387,7 +391,7 @@ class MapApi {
   Future<void> _send(String kind, Map<String, dynamic> p) {
     switch (kind) {
       case 'report':
-        return _call('POST', '/api/v1/road-reports/', body: p);
+        return _sendReport(p);
       case 'vote':
         return _call('POST', '/api/v1/road-reports/${p['id']}/vote/',
             body: {'value': p['value']});
@@ -403,6 +407,25 @@ class MapApi {
         return _call('POST', '/api/v1/places/', body: p);
     }
     throw MapApiException('Unknown queued action: $kind', status: 400);
+  }
+
+  /// Posts a report saved offline. Pictures and videos saved for it point at the id the phone
+  /// chose; if the server ends up with a different id (or an identical report is already
+  /// there), they are moved to that one so they still upload.
+  Future<void> _sendReport(Map<String, dynamic> p) async {
+    final mine = '${p['id']}';
+    try {
+      final data = await _call('POST', '/api/v1/road-reports/', body: p);
+      final actual = data is Map ? data['id']?.toString() : null;
+      if (actual != null && actual != mine) {
+        await MediaOutbox.instance.retarget('report', mine, actual);
+      }
+    } on MapApiException catch (e) {
+      if (e.existingId != null && e.existingId != mine) {
+        await MediaOutbox.instance.retarget('report', mine, e.existingId!);
+      }
+      rethrow;
+    }
   }
 
   /// Sends saved writes in order. Stops at the first one that cannot go through right now
@@ -494,6 +517,7 @@ class MapApi {
               ? 'The server hit a problem (HTTP ${res.statusCode}) loading $path. Please try again, and tell an admin if it keeps happening.'
               : 'Something went wrong (HTTP ${res.statusCode}). Please try again.'),
       status: res.statusCode,
+      existingId: decoded is Map ? decoded['existing_id']?.toString() : null,
     );
   }
 

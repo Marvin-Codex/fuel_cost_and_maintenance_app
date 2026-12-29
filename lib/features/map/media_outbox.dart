@@ -80,6 +80,19 @@ class MediaOutbox {
     await _persist();
   }
 
+  /// Points waiting uploads at a different target (the server's id for a report).
+  Future<void> retarget(String purpose, String oldId, String newId) async {
+    var changed = false;
+    for (final e in _entries) {
+      if (e['purpose'] == purpose && e['target'] == oldId) {
+        e['target'] = newId;
+        e['tries'] = 0;
+        changed = true;
+      }
+    }
+    if (changed) await _persist();
+  }
+
   Future<void> _drop(Map<String, dynamic> entry) async {
     _entries.removeWhere((e) => e['id'] == entry['id']);
     try {
