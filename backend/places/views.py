@@ -69,7 +69,7 @@ def _photo_summary(request, place_ids):
     from gallery.views import file_url
     out = {}
     rows = Media.objects.filter(
-        purpose=Media.Purpose.PLACE, status=Media.Status.APPROVED,
+        purpose=Media.Purpose.PLACE, status=Media.Status.APPROVED, kind=Media.Kind.IMAGE,
         target_id__in=[str(i) for i in place_ids],
     ).order_by('created_at')
     for m in rows:

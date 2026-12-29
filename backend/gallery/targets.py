@@ -16,6 +16,8 @@ class Target:
     status: str                  # status a new picture from this user starts with
     per_user: int                # pictures one person may attach
     total: int                   # pictures the thing may hold
+    video_per_user: int = 0      # short clips one person may attach (0 = none)
+    video_total: int = 0
 
 
 def metres(a, b):
@@ -49,7 +51,8 @@ def resolve(purpose, target_id, user, access=None) -> Target:
                 raise Http404
             # Public place pictures wait for a moderator, unless a moderator added them.
             status = Media.Status.APPROVED if is_staff(user) else Media.Status.PENDING
-            return Target((place.latitude, place.longitude), status, per_user=5, total=30)
+            return Target((place.latitude, place.longitude), status, per_user=5, total=30,
+                          video_per_user=1, video_total=6)
         if purpose == Media.Purpose.VEHICLE:
             from vehicles.scoping import vehicles_for
             if access is None or not access.can('vehicles.edit'):
@@ -61,7 +64,7 @@ def resolve(purpose, target_id, user, access=None) -> Target:
             if report.status != RoadReport.Status.ACTIVE:
                 raise Http404
             return Target((report.latitude, report.longitude), Media.Status.APPROVED,
-                          per_user=3, total=12)
+                          per_user=3, total=12, video_per_user=1, video_total=3)
     except (Place.DoesNotExist, RoadReport.DoesNotExist, ObjectDoesNotExist, ValueError, ValidationError):
         raise Http404
     raise Http404

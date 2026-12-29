@@ -218,3 +218,77 @@ class VehiclePhotoTests(APITestCase):
         self.client.force_authenticate(None)
         r = self.client.get(f'/api/v1/media/?purpose=vehicle&target_id={self.vehicle.pk}')
         self.assertEqual(r.status_code, 404)
+
+
+def make_clip(seconds=2, size='320x240', codec='libx264', ext='mp4', gps=False):
+    import os
+    import subprocess
+    path = os.path.join(TMP, f'clip-{seconds}-{codec}.{ext}')
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+           f'testsrc=duration={seconds}:size={size}:rate=10', '-c:v', codec, '-pix_fmt', 'yuv420p']
+    if gps:
+        cmd += ['-metadata', 'location=+00.3500+032.5800/', '-metadata', 'title=secret']
+    subprocess.run(cmd + [path], check=True)
+    with open(path, 'rb') as f:
+        return SimpleUploadedFile('c.mp4', f.read(), content_type='video/mp4')
+
+
+@override_settings(STORAGES=STORAGES, MEDIA_ROOT=TMP)
+class VideoTests(PlacePhotoTests):
+    def video(self, user, clip, target=None, purpose='place'):
+        self.client.force_authenticate(user)
+        return self.client.post('/api/v1/media/', {
+            'file': clip, 'kind': 'video', 'purpose': purpose,
+            'target_id': str(target or self.place.pk),
+        }, format='multipart')
+
+    def test_short_clip_accepted_metadata_stripped_and_pending(self):
+        import subprocess
+        res = self.video(self.user, make_clip(gps=True))
+        self.assertEqual(res.status_code, 201, res.content)
+        body = res.json()
+        self.assertEqual((body['kind'], body['status']), ('video', 'pending'))
+        m = Media.objects.get()
+        tags = subprocess.run(
+            ['ffprobe', '-v', 'error', '-show_format', m.file.path], capture_output=True, text=True).stdout
+        self.assertNotIn('secret', tags)
+        self.assertNotIn('location', tags)
+        self.assertTrue(m.thumb.size > 0)
+
+    def test_too_long_refused(self):
+        res = self.video(self.user, make_clip(seconds=25))
+        self.assertEqual(res.status_code, 400)
+        self.assertIn('20 seconds', res.json()['detail'])
+
+    def test_not_a_video_refused(self):
+        junk = SimpleUploadedFile('c.mp4', b'not a video' * 100, content_type='video/mp4')
+        self.assertEqual(self.video(self.user, junk).status_code, 400)
+
+    def test_oversized_dimensions_refused(self):
+        self.assertEqual(self.video(self.user, make_clip(size='2560x1440')).status_code, 400)
+
+    def test_one_video_per_person_and_not_for_vehicles(self):
+        self.assertEqual(self.video(self.user, make_clip()).status_code, 201)
+        self.assertEqual(self.video(self.user, make_clip()).status_code, 400)
+        # videos do not use up the picture allowance
+        self.assertEqual(self.post(self.user).status_code, 201)
+        res = self.video(self.user, make_clip(), purpose='vehicle')
+        self.assertEqual(res.status_code, 404)
+
+    def test_videos_do_not_count_as_place_photos(self):
+        self.video(self.staff, make_clip())
+        detail = self.client.get(f'/api/v1/places/{self.place.pk}/').json()
+        self.assertEqual(detail['photo_count'], 0)
+
+    def test_purge_old_report_videos(self):
+        from datetime import timedelta
+        from django.core.management import call_command
+        from django.utils import timezone
+        from places.models import RoadReport
+        report = RoadReport.objects.create(
+            kind='pothole', latitude=0.35, longitude=32.58, created_by=self.user,
+            expires_at=timezone.now() + timedelta(days=5))
+        self.assertEqual(self.video(self.user, make_clip(), target=report.pk, purpose='report').status_code, 201)
+        Media.objects.update(created_at=timezone.now() - timedelta(days=40))
+        call_command('purge_old_videos', stdout=io.StringIO())
+        self.assertEqual(Media.objects.count(), 0)

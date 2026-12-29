@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from .models import PUBLIC_FOLDERS, Media
 from . import targets
 from .processing import BadImage, process_image
+from .video import BadVideo, VideoUnavailable, process_video
 
 
 def file_url(request, field):
@@ -126,12 +127,35 @@ class MediaListCreateView(APIView):
         if upload is None:
             return Response({'detail': 'Choose a picture.'}, status=400)
         rules = targets.resolve(purpose, target_id, request.user, targets.access_for(request))
-        existing = Media.objects.filter(purpose=purpose, target_id=target_id)
-        if existing.filter(owner=request.user).count() >= rules.per_user:
-            return Response(
-                {'detail': f'You can add up to {rules.per_user} pictures here.'}, status=400)
-        if existing.count() >= rules.total:
-            return Response({'detail': 'This already has the most pictures it can hold.'}, status=400)
+        is_video = request.data.get('kind') == Media.Kind.VIDEO
+        existing = Media.objects.filter(
+            purpose=purpose, target_id=target_id,
+            kind=Media.Kind.VIDEO if is_video else Media.Kind.IMAGE)
+        per_user, total = (rules.video_per_user, rules.video_total) if is_video \
+            else (rules.per_user, rules.total)
+        noun = 'videos' if is_video else 'pictures'
+        if per_user == 0:
+            return Response({'detail': 'Videos cannot be added here.'}, status=400)
+        if existing.filter(owner=request.user).count() >= per_user:
+            return Response({'detail': f'You can add up to {per_user} {noun} here.'}, status=400)
+        if existing.count() >= total:
+            return Response({'detail': f'This already has the most {noun} it can hold.'}, status=400)
+        if is_video:
+            try:
+                clip = process_video(upload.read())
+            except BadVideo as exc:
+                return Response({'detail': str(exc)}, status=400)
+            except VideoUnavailable as exc:
+                return Response({'detail': str(exc)}, status=503)
+            m = Media(
+                owner=request.user, kind=Media.Kind.VIDEO, purpose=purpose, target_id=target_id,
+                width=clip.width, height=clip.height, size_bytes=len(clip.video),
+                status=rules.status,
+            )
+            m.file.save('clip.mp4', ContentFile(clip.video), save=False)
+            m.thumb.save('poster.jpg', ContentFile(clip.poster), save=False)
+            m.save()
+            return Response(media_json(request, m), status=status.HTTP_201_CREATED)
         try:
             done = process_image(upload.read())
         except BadImage as exc:
