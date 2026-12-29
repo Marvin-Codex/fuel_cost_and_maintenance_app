@@ -1,3 +1,4 @@
+import '../../services/record_ids.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -223,6 +224,9 @@ class MapApi {
     }
   }
 
+  /// The underlying API client (for features that upload on their own, like queued videos).
+  ApiService get service => _api;
+
   Future<bool> createReport({
     required String kind,
     required String note,
@@ -242,15 +246,17 @@ class MapApi {
     required double lat,
     required double lng,
   }) async {
-    final payload = {'kind': kind, 'note': note, 'latitude': lat, 'longitude': lng};
+    // The id is chosen here so videos recorded while offline can point at the report.
+    final id = newUuid();
+    final payload = {'id': id, 'kind': kind, 'note': note, 'latitude': lat, 'longitude': lng};
     try {
       final data = await _call('POST', '/api/v1/road-reports/', body: payload);
-      return (sent: true, id: data is Map ? data['id']?.toString() : null);
+      return (sent: true, id: data is Map ? data['id']?.toString() : id);
     } on MapApiException catch (e) {
       if (!e.isOffline || _cache == null) rethrow;
       await _queue('report', payload,
-          'Saved on your phone. The report will be posted when you are back online (add pictures once it is posted).');
-      return (sent: false, id: null);
+          'Saved on your phone. The report will be posted when you are back online.');
+      return (sent: false, id: id);
     }
   }
 

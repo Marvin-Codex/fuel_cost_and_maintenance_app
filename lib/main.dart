@@ -207,10 +207,22 @@ class _DashboardPageState extends State<DashboardPage> {
     UpgradeHub.isSignedIn = () => _hasSession;
     _restoreCachedSession();
     unawaited(_restoreCachedPreferences());
+    MediaOutbox.instance.lastRejected.addListener(_showRejectedUploads);
     _loadStores();
     _initConnectivity();
     _startPendingSyncMonitor();
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncNow());
+  }
+
+  void _showRejectedUploads() {
+    final reasons = MediaOutbox.instance.lastRejected.value;
+    if (reasons.isEmpty || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(reasons.length == 1
+          ? 'A saved upload was refused: ${reasons.first}'
+          : '${reasons.length} saved uploads were refused: ${reasons.first}'),
+    ));
+    MediaOutbox.instance.lastRejected.value = const [];
   }
 
   void _initConnectivity() {
@@ -338,6 +350,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   void dispose() {
+    MediaOutbox.instance.lastRejected.removeListener(_showRejectedUploads);
     _connectivitySubscription?.cancel();
     _pendingSyncTimer?.cancel();
     _push.dispose();

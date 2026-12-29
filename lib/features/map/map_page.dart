@@ -5,6 +5,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'map_icon_size.dart';
 import 'photo_gallery.dart';
+import 'media_outbox.dart';
+import 'video_prep.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -1427,6 +1429,12 @@ class _AddPlaceSheetState extends State<_AddPlaceSheet> {
     super.dispose();
   }
 
+  Future<void> _pickVideo() async {
+    final file = await ImagePicker().pickVideo(
+        source: ImageSource.camera, maxDuration: const Duration(seconds: VideoPrep.maxSeconds));
+    if (file != null && mounted) setState(() => _video = file);
+  }
+
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false) || _category == null) return;
     setState(() {
@@ -1698,6 +1706,7 @@ class _AddReportSheet extends StatefulWidget {
 class _AddReportSheetState extends State<_AddReportSheet> {
   final _note = TextEditingController();
   final List<XFile> _photos = [];
+  XFile? _video;
   String _kind = 'accident';
   bool _saving = false;
   String? _error;
@@ -1745,7 +1754,12 @@ class _AddReportSheetState extends State<_AddReportSheet> {
         lng: widget.point.longitude,
       );
       var failed = 0;
-      if (result.id != null) {
+      if (result.id != null && !result.sent) {
+        for (final photo in _photos) {
+          await MediaOutbox.instance
+              .enqueuePhoto('report', result.id!, await photo.readAsBytes());
+        }
+      } else if (result.id != null) {
         for (final photo in _photos) {
           try {
             await widget.api.uploadPicture(
@@ -1759,6 +1773,17 @@ class _AddReportSheetState extends State<_AddReportSheet> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(
                 '$failed picture${failed == 1 ? '' : 's'} could not be added. You can add them from the report.')));
+      }
+      if (_video != null && result.id != null) {
+        try {
+          final clip = await VideoPrep.prepare(_video!);
+          await MediaOutbox.instance.enqueueVideo('report', result.id!, clip.bytes);
+          if (result.sent) unawaited(MediaOutbox.instance.flush(widget.api.service));
+        } on VideoPrepException catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        }
       }
       // false = saved on the device; the API already told the user, so no "posted" message.
       if (mounted) Navigator.pop(context, result.sent);
@@ -1838,6 +1863,18 @@ class _AddReportSheetState extends State<_AddReportSheet> {
                   onPressed: _saving ? null : _pickPhoto,
                   icon: const Icon(Icons.add_a_photo_outlined),
                   label: Text(_photos.isEmpty ? 'Add a photo' : 'Add another'),
+                ),
+              if (_video == null)
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickVideo,
+                  icon: const Icon(Icons.videocam_outlined),
+                  label: const Text('Add a video (20 s)'),
+                )
+              else
+                InputChip(
+                  avatar: const Icon(Icons.videocam, size: 18),
+                  label: const Text('Video added'),
+                  onDeleted: _saving ? null : () => setState(() => _video = null),
                 ),
             ]),
             const SizedBox(height: 8),

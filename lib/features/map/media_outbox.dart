@@ -54,14 +54,29 @@ class MediaOutbox {
   }
 
   /// Keeps a compressed clip until it can be uploaded.
-  Future<void> enqueueVideo(String purpose, String targetId, List<int> bytes) async {
+  Future<void> enqueueVideo(String purpose, String targetId, List<int> bytes) =>
+      _enqueue(purpose, targetId, bytes, video: true);
+
+  /// Keeps a picture until it can be uploaded (reports made offline).
+  Future<void> enqueuePhoto(String purpose, String targetId, List<int> bytes) =>
+      _enqueue(purpose, targetId, bytes, video: false);
+
+  Future<void> _enqueue(String purpose, String targetId, List<int> bytes,
+      {required bool video}) async {
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory('${dir.path}/media_outbox');
     if (!folder.existsSync()) folder.createSync(recursive: true);
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final file = File('${folder.path}/$id.mp4');
+    final file = File('${folder.path}/$id.${video ? 'mp4' : 'jpg'}');
     await file.writeAsBytes(bytes);
-    _entries.add({'id': id, 'purpose': purpose, 'target': targetId, 'path': file.path});
+    _entries.add({
+      'id': id,
+      'purpose': purpose,
+      'target': targetId,
+      'path': file.path,
+      'video': video,
+      'tries': 0,
+    });
     await _persist();
   }
 
@@ -88,13 +103,27 @@ class MediaOutbox {
         }
         final res = await api.postMultipart(
           '/api/v1/media/',
-          {'purpose': '${entry['purpose']}', 'target_id': '${entry['target']}', 'kind': 'video'},
-          [(field: 'file', filename: 'clip.mp4', bytes: await file.readAsBytes())],
+          {
+            'purpose': '${entry['purpose']}',
+            'target_id': '${entry['target']}',
+            if (entry['video'] != false) 'kind': 'video',
+          },
+          [
+            (
+              field: 'file',
+              filename: entry['video'] != false ? 'clip.mp4' : 'photo.jpg',
+              bytes: await file.readAsBytes()
+            )
+          ],
         );
         if (res.statusCode == 201) {
           await _drop(entry);
+        } else if (res.statusCode == 404 && ((entry['tries'] as int?) ?? 0) < 8) {
+          // The report may simply not have been posted yet; try again next sync.
+          entry['tries'] = ((entry['tries'] as int?) ?? 0) + 1;
+          await _persist();
         } else if (res.statusCode == 400 || res.statusCode == 404 || res.statusCode == 403) {
-          String reason = 'A saved video could not be uploaded.';
+          String reason = 'A saved picture or video could not be uploaded.';
           try {
             final body = jsonDecode(res.body);
             if (body is Map && body['detail'] != null) reason = '${body['detail']}';

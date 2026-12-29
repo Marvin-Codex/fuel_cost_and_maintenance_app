@@ -810,3 +810,21 @@ class HiddenContentTests(APITestCase):
         self.assertTrue(AuditLog.objects.filter(action='place.restore').exists())
         # already visible -> refused
         self.assertEqual(self.client.post(self.URL, {'target_type': 'place', 'target_id': str(self.place.pk)}).status_code, 400)
+
+
+class ClientReportIdTests(APITestCase):
+    def test_app_can_choose_the_report_id_once(self):
+        import uuid as _uuid
+        user = User.objects.create_user('rep', password='x-pass-1234')
+        self.client.force_authenticate(user)
+        wanted = str(_uuid.uuid4())
+        body = {'id': wanted, 'kind': 'pothole', 'note': '', 'latitude': 0.31, 'longitude': 32.5}
+        res = self.client.post('/api/v1/road-reports/', body, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(res.json()['id'], wanted)
+        bad = self.client.post('/api/v1/road-reports/', {**body, 'id': 'nope', 'latitude': 0.9}, format='json')
+        self.assertEqual(bad.status_code, 400)
+        # a taken id is ignored: the server makes its own
+        other = self.client.post('/api/v1/road-reports/', {**body, 'latitude': 0.8}, format='json')
+        self.assertEqual(other.status_code, 201)
+        self.assertNotEqual(other.json()['id'], wanted)

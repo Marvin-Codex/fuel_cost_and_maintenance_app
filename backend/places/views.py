@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -378,7 +380,18 @@ class RoadReportViewSet(
                     'existing_id': str(existing.pk),
                 })
         now = timezone.now()
-        serializer.save(created_by=self.request.user, expires_at=now + RoadReport.ttl_for(data['kind']))
+        extra = {}
+        # An app that was offline picks the id itself, so videos recorded meanwhile can point at
+        # the report before it reaches the server. Only a fresh, valid UUID is honoured.
+        wanted = self.request.data.get('id')
+        if wanted:
+            try:
+                wanted = uuid.UUID(str(wanted))
+            except ValueError:
+                raise ValidationError({'id': 'Not a valid id.'})
+            if not RoadReport.objects.filter(pk=wanted).exists():
+                extra['id'] = wanted
+        serializer.save(created_by=self.request.user, expires_at=now + RoadReport.ttl_for(data['kind']), **extra)
 
     @action(detail=True, methods=['post'])
     def vote(self, request, pk=None):
