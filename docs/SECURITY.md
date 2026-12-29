@@ -28,3 +28,6 @@ Uploads go through `gallery/processing.py`: the bytes must decode as JPEG/PNG/We
 1. Create a bucket in Cloudflare R2 and an API token with Object Read & Write for it.
 2. Enable public access (a custom domain such as `media.<your domain>` is best) and note the host.
 3. Set `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_DOMAIN` on the server and restart.
+
+### Place and report pictures
+`POST /api/v1/media/` (purpose `place` or `report`): signed-in users only, 5 pictures per person per place (3 per report), 30 per place. Pictures added by regular users to a place start as `pending` and only the uploader and moderators can see them until a moderator approves (web: Moderation > Photos; Flutter: Moderation > Photos). Moderators' own pictures publish immediately, as do report pictures (reports already have flags and auto-hide). "Taken on site" is set only when the photo's own GPS EXIF is within 300 m of the place, read before the EXIF is stripped.

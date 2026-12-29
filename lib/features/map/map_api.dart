@@ -185,6 +185,43 @@ class MapApi {
     }
   }
 
+  // ---- pictures (places, reports) -----------------------------------------------------
+
+  Future<List<MediaItem>> pictures(String purpose, String targetId) async {
+    final data = await call('GET', '/api/v1/media/',
+        query: {'purpose': purpose, 'target_id': targetId});
+    return [
+      for (final e in (data is List ? data : const []))
+        if (e is Map) MediaItem.fromJson(Map<String, dynamic>.from(e))
+    ];
+  }
+
+  /// Uploads one picture. Throws [MapApiException] with a readable message when refused.
+  Future<MediaItem> uploadPicture(
+      String purpose, String targetId, List<int> bytes, String filename) async {
+    final res = await _api.postMultipart(
+      '/api/v1/media/',
+      {'purpose': purpose, 'target_id': targetId},
+      [(field: 'file', filename: filename, bytes: bytes)],
+    );
+    final body = res.body.isEmpty ? null : jsonDecode(res.body);
+    if (res.statusCode != 201 || body is! Map) {
+      throw MapApiException(
+          body is Map && body['detail'] != null
+              ? '${body['detail']}'
+              : 'Could not upload that picture.',
+          status: res.statusCode);
+    }
+    return MediaItem.fromJson(Map<String, dynamic>.from(body));
+  }
+
+  Future<void> deletePicture(String id) async {
+    final res = await _api.request('DELETE', '/api/v1/media/$id/');
+    if (res.statusCode != 204) {
+      throw MapApiException('Could not delete that picture.', status: res.statusCode);
+    }
+  }
+
   Future<bool> createReport({
     required String kind,
     required String note,

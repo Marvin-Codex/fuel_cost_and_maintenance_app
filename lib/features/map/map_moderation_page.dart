@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../widgets/offline_notice.dart';
 import 'package:flutter/material.dart';
 
@@ -37,17 +38,18 @@ class _MapModerationPageState extends State<MapModerationPage> {
         const OfflineBanner('Moderation', margin: EdgeInsets.fromLTRB(16, 12, 16, 0)),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 0, label: Text('Places')),
-              ButtonSegment(value: 1, label: Text('Edits')),
-              ButtonSegment(value: 2, label: Text('Flags')),
-              ButtonSegment(value: 3, label: Text('Activity')),
-              ButtonSegment(value: 4, label: Text('Incidents')),
-            ],
-            selected: {_tab},
-            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Wrap(spacing: 8, children: [
+              for (final (i, label) in const [
+                'Places', 'Edits', 'Flags', 'Photos', 'Activity', 'Incidents'
+              ].indexed)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _tab == i,
+                  onSelected: (_) => setState(() => _tab = i),
+                ),
+            ]),
           ),
         ),
         Expanded(
@@ -55,11 +57,109 @@ class _MapModerationPageState extends State<MapModerationPage> {
             0 => _PlacesQueue(key: const ValueKey('places'), api: widget.api),
             1 => _EditsQueue(key: const ValueKey('edits'), api: widget.api),
             2 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
-            3 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
+            3 => _PhotosQueue(key: const ValueKey('photos'), api: widget.api),
+            4 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
             _ => IncidentStatsPage(key: const ValueKey('incidents'), api: widget.api),
           },
         ),
       ],
+    );
+  }
+}
+
+/// Pictures other people added to places, waiting for a moderator to approve or reject.
+class _PhotosQueue extends StatefulWidget {
+  const _PhotosQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_PhotosQueue> createState() => _PhotosQueueState();
+}
+
+class _PhotosQueueState extends State<_PhotosQueue> {
+  List<Map<String, dynamic>> _items = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await widget.api.request('GET', '/api/v1/media/pending/');
+      if (res.statusCode != 200) throw Exception('Could not load pictures.');
+      final data = jsonDecode(res.body) as List;
+      if (mounted) {
+        setState(() {
+          _items = data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = looksOffline(e)
+            ? offlineMessage('Moderation')
+            : e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(Map<String, dynamic> item, String action) async {
+    try {
+      final res = await widget.api.request('POST', '/api/v1/media/${item['id']}/review/',
+          body: {'action': action});
+      if (res.statusCode != 200) throw Exception('Could not save that decision.');
+      if (mounted) setState(() => _items = [for (final i in _items) if (i['id'] != item['id']) i]);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(looksOffline(e)
+                ? offlineMessage('Moderation')
+                : e.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Text(_error!));
+    if (_items.isEmpty) return const Center(child: Text('No pictures waiting for review.'));
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: _items.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (_, i) {
+          final item = _items[i];
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Image.network('${item['url']}',
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const SizedBox(height: 200, child: Icon(Icons.broken_image_outlined))),
+              ListTile(
+                title: Text('${item['purpose']} picture from ${item['owner']}'),
+                subtitle: Text(item['taken_on_site'] == true ? 'Taken on site' : 'Location not confirmed'),
+              ),
+              OverflowBar(children: [
+                TextButton(onPressed: () => _decide(item, 'hide'), child: const Text('Reject')),
+                FilledButton(onPressed: () => _decide(item, 'approve'), child: const Text('Approve')),
+              ]),
+            ]),
+          );
+        },
+      ),
     );
   }
 }

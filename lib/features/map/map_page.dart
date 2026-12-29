@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'map_icon_size.dart';
+import 'photo_gallery.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -1159,6 +1160,14 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              PhotoStrip(
+                api: widget.api,
+                purpose: 'place',
+                targetId: place.id,
+                signedIn: widget.signedIn,
+                onChanged: () => _changed = true,
               ),
               const SizedBox(height: 8),
               Wrap(

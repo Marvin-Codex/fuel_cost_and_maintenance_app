@@ -75,8 +75,12 @@ class MapPlace {
     required this.createdAt,
     this.specializations = const [],
     this.fuelPrices = const [],
+    this.photoCount = 0,
+    this.coverUrl,
   });
 
+  final int photoCount;
+  final String? coverUrl;
   final List<String> specializations;
   final List<FuelPriceInfo> fuelPrices;
   final String id;
@@ -133,12 +137,44 @@ class MapPlace {
       specializations: ((json['specializations'] as List?) ?? const [])
           .map((e) => e.toString())
           .toList(),
+      photoCount: (json['photo_count'] as num?)?.toInt() ?? 0,
+      coverUrl: json['cover_url'] as String?,
       fuelPrices: ((json['fuel_prices'] as List?) ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(FuelPriceInfo.fromJson)
           .toList(),
     );
   }
+}
+
+/// A picture attached to a place or report.
+class MediaItem {
+  const MediaItem({
+    required this.id,
+    required this.url,
+    required this.thumbUrl,
+    required this.status,
+    required this.takenOnSite,
+    required this.mine,
+  });
+
+  final String id;
+  final String url;
+  final String thumbUrl;
+  final String status;
+  final bool takenOnSite;
+  final bool mine;
+
+  bool get pending => status == 'pending';
+
+  factory MediaItem.fromJson(Map<String, dynamic> json) => MediaItem(
+        id: json['id'].toString(),
+        url: json['url'] as String? ?? '',
+        thumbUrl: json['thumb_url'] as String? ?? json['url'] as String? ?? '',
+        status: json['status'] as String? ?? 'approved',
+        takenOnSite: json['taken_on_site'] == true,
+        mine: json['mine'] == true,
+      );
 }
 
 class MapReview {
