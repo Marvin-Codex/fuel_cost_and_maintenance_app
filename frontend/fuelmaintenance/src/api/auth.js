@@ -379,6 +379,36 @@ export async function updateProfile(fields) {
   return data
 }
 
+/** Set (or replace) the signed-in user's profile picture. Resolves to the new picture URL. */
+export async function uploadAvatar(file) {
+  const body = new FormData()
+  body.append('file', file)
+  const response = await authenticatedFetch('/api/v1/media/avatar/', { method: 'POST', body })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(firstError(data, 'Unable to upload that picture.'))
+  cacheUser({ avatar_url: data.avatar_url })
+  window.dispatchEvent(new Event('fm:profile-updated'))
+  return data.avatar_url
+}
+
+export async function removeAvatar() {
+  const response = await authenticatedFetch('/api/v1/media/avatar/', { method: 'DELETE' })
+  if (!response.ok) throw new Error('Unable to remove your picture.')
+  cacheUser({ avatar_url: null })
+  window.dispatchEvent(new Event('fm:profile-updated'))
+}
+
+/** The locally cached picture URL of the signed-in user, if any. */
+export function cachedAvatarUrl() {
+  try {
+    for (const store of [sessionStorage, localStorage]) {
+      const raw = store.getItem(USER_KEY)
+      if (raw) return JSON.parse(raw).avatar_url || null
+    }
+  } catch { /* optional */ }
+  return null
+}
+
 /** Change the signed-in user's password. */
 export async function changePassword(currentPassword, newPassword) {
   const data = await sendJson(

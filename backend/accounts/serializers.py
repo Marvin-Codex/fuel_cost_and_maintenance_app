@@ -10,12 +10,22 @@ from access.models import Workspace
 
 
 class UserSerializer(serializers.ModelSerializer):
+    avatar_url = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name', 'is_superuser', 'date_joined',
+            'avatar_url',
         ]
         read_only_fields = fields
+
+    def get_avatar_url(self, obj):
+        request = self.context.get('request')
+        if request is None:
+            return None
+        from gallery.views import avatar_url
+        return avatar_url(request, obj)
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -265,5 +275,5 @@ class LoginSerializer(TokenObtainPairSerializer):
 
         session = start_session(self.user, self.context.get('request'))
         data.update(token_pair(self.user, session))
-        data['user'] = UserSerializer(self.user).data
+        data['user'] = UserSerializer(self.user, context=self.context).data
         return data

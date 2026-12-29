@@ -1,5 +1,8 @@
 // lib/main.dart
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -2379,9 +2382,15 @@ class _DashboardPageState extends State<DashboardPage> {
           IconButton(
             tooltip: _hasSession ? 'Profile' : 'Sign in',
             onPressed: _openAccount,
-            icon: Icon(_hasSession
-                ? Icons.account_circle_outlined
-                : Icons.login_outlined),
+            icon: !_hasSession
+                ? const Icon(Icons.login_outlined)
+                : ValueListenableBuilder<String?>(
+                    valueListenable: ApiService.avatarUrl,
+                    builder: (_, url, __) => url == null
+                        ? const Icon(Icons.account_circle_outlined)
+                        : CircleAvatar(
+                            radius: 14, backgroundImage: NetworkImage(url)),
+                  ),
           ),
           IconButton(
             tooltip: 'Settings',
@@ -2587,6 +2596,8 @@ class _AccountDialogState extends State<_AccountDialog> {
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
   bool _registering = false;
+  Uint8List? _pictureBytes;
+  String _pictureName = 'avatar.jpg';
   bool _submitting = false;
   bool _obscurePassword = true;
   String? _error;
@@ -2635,10 +2646,17 @@ class _AccountDialogState extends State<_AccountDialog> {
       if (!mounted) return;
       Navigator.pop(context);
       final user = result['user'];
+      var profile = user is Map
+          ? Map<String, dynamic>.from(user)
+          : <String, dynamic>{'username': username};
+      if (_registering && _pictureBytes != null) {
+        try {
+          profile['avatar_url'] =
+              await widget.api.uploadAvatar(_pictureBytes!, _pictureName);
+        } catch (_) {} // the picture is optional; they can add it later from the profile
+      }
       await widget.onAuthenticated(
-        user is Map
-            ? Map<String, dynamic>.from(user)
-            : <String, dynamic>{'username': username},
+        profile,
         _registering,
       );
     } catch (error) {
@@ -2710,6 +2728,41 @@ class _AccountDialogState extends State<_AccountDialog> {
                 ),
               ],
               if (_registering) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundImage:
+                        _pictureBytes == null ? null : MemoryImage(_pictureBytes!),
+                    child: _pictureBytes == null
+                        ? const Icon(Icons.person_outline)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _submitting
+                          ? null
+                          : () async {
+                              final file = await ImagePicker().pickImage(
+                                  source: ImageSource.gallery,
+                                  maxWidth: 1024,
+                                  imageQuality: 85);
+                              if (file == null) return;
+                              final bytes = await file.readAsBytes();
+                              if (mounted) {
+                                setState(() {
+                                  _pictureBytes = bytes;
+                                  _pictureName = file.name;
+                                });
+                              }
+                            },
+                      child: Text(_pictureBytes == null
+                          ? 'Add a profile picture (optional)'
+                          : 'Change picture'),
+                    ),
+                  ),
+                ]),
                 const SizedBox(height: 12),
                 Text(
                   'New accounts start on the Free package. You can upgrade any time.',

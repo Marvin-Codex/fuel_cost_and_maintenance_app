@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     'trackers',
     'notifications',
     'billing',
+    'gallery',
 ]
 
 MIDDLEWARE = [
@@ -186,6 +187,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'routing': '60/minute',
         'password_change': os.environ.get('PASSWORD_CHANGE_RATE', '10/hour'),
+        'media_upload': os.environ.get('MEDIA_UPLOAD_RATE', '100000/min' if _TESTING else '40/hour'),
         # Community map: generous per-minute reads (pan/zoom), strict hourly writes.
         'places_read': os.environ.get('PLACES_READ_RATE', '120/minute'),
         'places_write': os.environ.get('PLACES_WRITE_RATE', '30/hour'),
@@ -278,6 +280,34 @@ STATIC_URL = 'static/'
 # Point MEDIA_ROOT at a persistent disk/volume in production.
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', BASE_DIR / 'media'))
 MEDIA_URL = 'media/'
+
+# Public pictures (profile photos, place and report photos). On Cloudflare R2 (S3 compatible)
+# when R2_BUCKET is set; otherwise on local disk under MEDIA_ROOT/public. Private payment
+# proofs always stay on the default (local) storage.
+R2_ENABLED = bool(os.environ.get('R2_BUCKET'))
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    'public_media': (
+        {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': {
+                'bucket_name': os.environ.get('R2_BUCKET'),
+                'endpoint_url': os.environ.get('R2_ENDPOINT'),  # https://<account>.r2.cloudflarestorage.com
+                'access_key': os.environ.get('R2_ACCESS_KEY_ID'),
+                'secret_key': os.environ.get('R2_SECRET_ACCESS_KEY'),
+                'custom_domain': os.environ.get('R2_PUBLIC_DOMAIN'),  # e.g. media.example.com
+                'region_name': 'auto',
+                'default_acl': None,
+                'querystring_auth': False,
+                'file_overwrite': False,
+                'object_parameters': {'CacheControl': 'public, max-age=31536000, immutable'},
+            },
+        }
+        if R2_ENABLED
+        else {'BACKEND': 'django.core.files.storage.FileSystemStorage', 'OPTIONS': {'location': str(MEDIA_ROOT), 'base_url': '/media/files/'}}
+    ),
+}
 
 
 # Email

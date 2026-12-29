@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -43,20 +45,56 @@ class ApiService {
       await _storage.delete(key: 'refresh_token');
       await _storage.delete(key: 'access_snapshot');
       await _storage.delete(key: 'user_profile');
+      avatarUrl.value = null;
     } else {
       await _storage.write(key: 'access_token', value: token);
     }
   }
 
-  Future<void> cacheUserProfile(Map<String, dynamic> profile) =>
-      _storage.write(key: 'user_profile', value: jsonEncode(profile));
+  /// The signed-in user's picture URL (null when none); the app bar listens to this.
+  static final ValueNotifier<String?> avatarUrl = ValueNotifier<String?>(null);
+
+  Future<void> cacheUserProfile(Map<String, dynamic> profile) {
+    avatarUrl.value = profile['avatar_url'] as String?;
+    return _storage.write(key: 'user_profile', value: jsonEncode(profile));
+  }
+
+  /// Sets or replaces the profile picture. Returns the new URL, or throws with a message.
+  Future<String> uploadAvatar(List<int> bytes, String filename) async {
+    final res = await postMultipart('/api/v1/media/avatar/', const {},
+        [(field: 'file', filename: filename, bytes: bytes)]);
+    final data = res.body.isEmpty ? null : jsonDecode(res.body);
+    if (res.statusCode != 201 || data is! Map || data['avatar_url'] == null) {
+      throw Exception(data is Map && data['detail'] != null
+          ? '${data['detail']}'
+          : 'Could not upload that picture.');
+    }
+    final url = '${data['avatar_url']}';
+    await _setAvatar(url);
+    return url;
+  }
+
+  Future<void> removeAvatar() async {
+    final res = await request('DELETE', '/api/v1/media/avatar/');
+    if (res.statusCode != 204) throw Exception('Could not remove your picture.');
+    await _setAvatar(null);
+  }
+
+  Future<void> _setAvatar(String? url) async {
+    final cached = await getCachedUserProfile() ?? <String, dynamic>{};
+    await cacheUserProfile({...cached, 'avatar_url': url});
+  }
 
   Future<Map<String, dynamic>?> getCachedUserProfile() async {
     final value = await _storage.read(key: 'user_profile');
     if (value == null) return null;
     try {
       final decoded = jsonDecode(value);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      if (decoded is Map<String, dynamic>) {
+        avatarUrl.value = decoded['avatar_url'] as String?;
+        return decoded;
+      }
+      return null;
     } on FormatException {
       await _storage.delete(key: 'user_profile');
       return null;

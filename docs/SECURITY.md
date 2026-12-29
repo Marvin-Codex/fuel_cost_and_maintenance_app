@@ -19,3 +19,12 @@ Run it: `python manage.py test accounts.test_security`.
 
 ## Incident history
 Road reports are never deleted when they expire, are cleared or hidden; `purge_road_reports` does nothing unless `--days N` (N >= 365) is passed. `GET /api/v1/incident-stats/?period=week|month|3months|6months|year[&kind=][&status=]` (staff/superuser only) returns totals, ~1 km hotspot cells with repeat counts, per-day counts and up to 2,000 points. The web page lives at `/super-admin/incidents` and in the staff sidebar as INCIDENTS.
+
+## Pictures
+
+Uploads go through `gallery/processing.py`: the bytes must decode as JPEG/PNG/WebP (SVG and anything else is refused, 12 MB / 50 MP caps), then are re-encoded to WebP, which strips EXIF so no photo leaks its location. Public pictures live on Cloudflare R2 (or `MEDIA_ROOT/public` locally; only that folder is ever served). Payment proofs stay private on default storage and are never reachable through the public picture storage. Uploads are rate limited (`media_upload`) and deletable by their owner or staff only.
+
+### Setting up R2
+1. Create a bucket in Cloudflare R2 and an API token with Object Read & Write for it.
+2. Enable public access (a custom domain such as `media.<your domain>` is best) and note the host.
+3. Set `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_DOMAIN` on the server and restart.
