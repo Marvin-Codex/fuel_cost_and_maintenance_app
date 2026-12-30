@@ -145,7 +145,7 @@ class GpsNoiseFilter {
     final acc = fix._acc;
     final decent = acc == null || acc <= maxWarmupAccuracyM;
     final tooLate = _warmupSeen > maxWarmupFixes;
-    if (!decent && !(tooLate && (acc ?? 0) <= maxAccuracyM)) return GpsVerdict.poorAccuracy;
+    if (!decent && !(tooLate && acc <= maxAccuracyM)) return GpsVerdict.poorAccuracy;
 
     final candidate = _candidate;
     if (candidate != null && _agree(candidate, fix)) {
