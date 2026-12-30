@@ -33,7 +33,7 @@ void main() {
   });
 
   test('non-zone reports are ignored', () {
-    final pin = const RoadReport(
+    const pin = RoadReport(
         id: 'x',
         kind: 'accident',
         note: '',
