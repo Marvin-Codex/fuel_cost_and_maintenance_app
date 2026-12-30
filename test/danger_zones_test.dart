@@ -32,8 +32,8 @@ void main() {
   });
 
   test('non-zone reports are ignored', () {
-    final pin = RoadReport(
-        id: 'x', kind: 'accident', note: '', point: const LatLng(0, 0),
+    const pin = RoadReport(
+        id: 'x', kind: 'accident', note: '', point: LatLng(0, 0),
         confirmCount: 0, clearCount: 0, expiresAt: null, isMine: false);
     expect(DangerZones.onlyZones([pin, zone(0, 0, 200)]), hasLength(1));
   });
