@@ -53,7 +53,7 @@ REASON_TEMPLATES = {
 def _appeal_state(appeals, target_type, target_id, declined):
     mine = [a for a in appeals if a.target_type == target_type and a.target_id == str(target_id)]
     latest = mine[0] if mine else None
-    blocked = any(a.status in (Appeal.Status.OPEN, Appeal.Status.DENIED) for a in mine)
+    blocked = any(a.status == Appeal.Status.OPEN for a in mine)  # wait for an answer before appealing again
     return (appeal_json(latest) if latest else None), bool(declined and not blocked)
 
 

@@ -64,7 +64,7 @@ class AppealTests(APITestCase):
         # cannot answer twice
         self.assertEqual(self.client.post(f'/api/v1/appeals/{a.id}/decide/', {'decision': 'deny', 'response': 'no no no'}, format='json').status_code, 400)
 
-    def test_deny_needs_a_reason_and_is_final(self):
+    def test_deny_needs_a_reason_and_allows_a_new_appeal_once_answered(self):
         self.appeal(self.author, self.report, 'road_report')
         a = Appeal.objects.get()
         self.client.force_authenticate(self.mod)
@@ -72,10 +72,12 @@ class AppealTests(APITestCase):
         self.client.post(f'/api/v1/appeals/{a.id}/decide/', {'decision': 'deny', 'response': 'Looks like spam.'}, format='json')
         self.report.refresh_from_db()
         self.assertEqual(self.report.status, 'hidden')
-        self.assertEqual(self.appeal(self.author, self.report, 'road_report').status_code, 400)
         mine = self.client.force_authenticate(self.author) or self.client.get('/api/v1/appeals/').json()['results']
         self.assertEqual(mine[0]['status'], 'denied')
         self.assertEqual(mine[0]['response'], 'Looks like spam.')
+        # answered, so they may appeal again; but only one at a time
+        self.assertEqual(self.appeal(self.author, self.report, 'road_report', message='Here is more detail: it is a real pothole.').status_code, 201)
+        self.assertEqual(self.appeal(self.author, self.report, 'road_report', message='Sending yet another one now.').status_code, 400)
 
     def test_hiding_via_flags_tells_the_author_and_thanks_the_flagger(self):
         from places import moderation

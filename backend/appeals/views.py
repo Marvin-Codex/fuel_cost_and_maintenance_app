@@ -44,9 +44,6 @@ def appeals(request):
         return Response({'detail': 'You can only appeal your own content.'}, status=404)
     if not target.hidden:
         return Response({'detail': 'That content is not hidden.'}, status=400)
-    if Appeal.objects.filter(user=request.user, target_type=kind, target_id=ident,
-                             status=Appeal.Status.DENIED).exists():
-        return Response({'detail': 'This was already reviewed and the decision stands.'}, status=400)
     try:
         with transaction.atomic():
             appeal = Appeal.objects.create(user=request.user, target_type=kind, target_id=ident,

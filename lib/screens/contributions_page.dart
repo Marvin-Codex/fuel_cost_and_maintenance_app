@@ -97,10 +97,11 @@ class _ContributionsPageState extends State<ContributionsPage> {
 
   Widget _appealBlock(Map item, String type, String id) {
     final appeal = item['appeal'];
+    final children = <Widget>[];
     if (appeal is Map) {
       final status = '${appeal['status']}';
       final response = '${appeal['response'] ?? ''}';
-      return Container(
+      children.add(Container(
         width: double.infinity,
         margin: const EdgeInsets.only(top: 6),
         padding: const EdgeInsets.all(8),
@@ -118,15 +119,18 @@ class _ContributionsPageState extends State<ContributionsPage> {
           Text('"${appeal['message']}"'),
           if (response.isNotEmpty) Text('Moderator: $response'),
         ]),
-      );
+      ));
     }
     if (item['can_appeal'] == true) {
-      return Align(
+      children.add(Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(onPressed: () => _appeal(type, id), child: const Text('Appeal')),
-      );
+        child: TextButton(
+            onPressed: () => _appeal(type, id),
+            child: Text(appeal is Map ? 'Appeal again' : 'Appeal')),
+      ));
     }
-    return const SizedBox.shrink();
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
   Widget _media(Map m) {

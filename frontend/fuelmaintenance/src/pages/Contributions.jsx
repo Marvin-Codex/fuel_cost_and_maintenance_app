@@ -12,31 +12,33 @@ function Appeal({ item, targetType, onSent }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (item.appeal) {
-    const a = item.appeal
-    return (
-      <div className={`ct-appeal ${a.status}`}>
-        <strong>Appeal {a.status === 'open' ? 'sent — waiting for a moderator' : a.status === 'restored' ? 'accepted' : 'declined'}</strong>
-        <p>“{a.message}”</p>
-        {a.response ? <p><em>Moderator:</em> {a.response}</p> : null}
-      </div>
-    )
-  }
-  if (!item.can_appeal) return null
   async function send() {
     setBusy(true); setError('')
     try {
       await createAppeal(targetType, item.target_id ?? item.id, text.trim())
+      setOpen(false); setText('')
       onSent()
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
-  return open ? (
-    <div className="ct-appeal-form">
-      <textarea rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Tell the moderators why this should be restored" />
-      {error ? <p className="ct-error" role="alert">{error}</p> : null}
-      <div><button type="button" disabled={busy || text.trim().length < 10} onClick={send}>Send appeal</button> <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button></div>
-    </div>
-  ) : <button type="button" className="ghost" onClick={() => setOpen(true)}>Appeal</button>
+  const a = item.appeal
+  return (
+    <>
+      {a ? (
+        <div className={`ct-appeal ${a.status}`}>
+          <strong>Appeal {a.status === 'open' ? 'sent — waiting for a moderator' : a.status === 'restored' ? 'accepted' : 'declined'}</strong>
+          <p>“{a.message}”</p>
+          {a.response ? <p><em>Moderator:</em> {a.response}</p> : null}
+        </div>
+      ) : null}
+      {item.can_appeal ? (open ? (
+        <div className="ct-appeal-form">
+          <textarea rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Tell the moderators why this should be restored" />
+          {error ? <p className="ct-error" role="alert">{error}</p> : null}
+          <div><button type="button" disabled={busy || text.trim().length < 10} onClick={send}>Send appeal</button> <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button></div>
+        </div>
+      ) : <button type="button" className="ghost" onClick={() => setOpen(true)}>{a ? 'Appeal again' : 'Appeal'}</button>) : null}
+    </>
+  )
 }
 
 function MediaTile({ m, onSent }) {
