@@ -45,6 +45,7 @@ import 'services/push_service.dart';
 import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
 import 'screens/notifications_page.dart';
+import 'screens/contributions_page.dart';
 import 'services/notification_inbox.dart';
 import 'widgets/cost_dashboard.dart';
 import 'widgets/pull_to_refresh.dart';
@@ -1425,6 +1426,11 @@ class _DashboardPageState extends State<DashboardPage> {
       };
 
   /// Opens Billing, or asks the person to sign in first (billing belongs to an account).
+  void _openContributions() {
+    if (!_hasSession) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ContributionsPage(api: _api)));
+  }
+
   void _openNotifications() {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => NotificationsPage(
@@ -1436,6 +1442,9 @@ class _DashboardPageState extends State<DashboardPage> {
               break;
             case 'maintenance':
               setState(() => _selectedIndex = 4);
+              break;
+            case 'contributions':
+              _openContributions();
               break;
             case 'map':
             case 'appeals':
@@ -2487,6 +2496,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 case 'billing':
                   _openBilling();
                   break;
+                case 'contributions':
+                  _openContributions();
+                  break;
                 case 'account':
                   _openAccount();
                   break;
@@ -2505,6 +2517,16 @@ class _DashboardPageState extends State<DashboardPage> {
                   title: Text('Billing and packages'),
                 ),
               ),
+              if (_hasSession)
+                const PopupMenuItem(
+                  value: 'contributions',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.collections_outlined),
+                    title: Text('My contributions'),
+                  ),
+                ),
               PopupMenuItem(
                 value: 'account',
                 child: ListTile(
