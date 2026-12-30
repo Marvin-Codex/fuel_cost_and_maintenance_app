@@ -81,6 +81,7 @@
   }
 
   .dashboard-shell.super-admin-shell {
+    padding-bottom: 0; /* the phone's bottom-bar clearance would shorten the sidebar's travel */
     display: grid;
     grid-template-columns: 232px minmax(0, 1fr);
     grid-template-rows: auto 1fr;
