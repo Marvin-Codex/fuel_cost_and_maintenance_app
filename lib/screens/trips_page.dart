@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../services/gps_noise_filter.dart';
 import '../services/gps_service.dart';
 import '../core/app_theme.dart';
 import '../features/map/danger_zones.dart';
@@ -152,6 +153,10 @@ class _TripsPageState extends State<TripsPage>
 
   DateTime _lastPointTime = DateTime.fromMillisecondsSinceEpoch(0);
   LatLng? _lastPoint;
+
+  /// Throws away bad GPS fixes (wrong first fix, jumps, drift while parked) before they are
+  /// recorded as movement. Only used for the phone's GPS; a tracker's data is taken as is.
+  final GpsNoiseFilter _noise = GpsNoiseFilter();
 
   @override
   void dispose() {
@@ -315,6 +320,9 @@ class _TripsPageState extends State<TripsPage>
       await _refillPrompt(beforeTrip: true);
       if (!mounted) return;
       // Clear state
+      _noise.reset();
+      _lastPoint = null;
+      _lastPointTime = DateTime.fromMillisecondsSinceEpoch(0);
       _points.clear();
       _gpsPoints.clear(); // Clear local GpsPoint objects
       _originController.clear();
@@ -361,7 +369,9 @@ class _TripsPageState extends State<TripsPage>
       if (!mounted || !_tracking) return;
       if (_currentPosition == null) setState(() => _currentPosition = first);
       if (_mapReady) _mapController.move(LatLng(first.latitude, first.longitude), 16);
-      _handlePosition(first);
+      // A cached position can be hours old and far away. Only a fresh one may start the trail;
+      // otherwise it just centres the map and the stream supplies the real start.
+      if (DateTime.now().difference(first.timestamp).inSeconds.abs() <= 10) _handlePosition(first);
     } catch (_) {
       // The stream will deliver the first position shortly.
     }
@@ -407,6 +417,20 @@ class _TripsPageState extends State<TripsPage>
     final now = _usingTracker ? position.timestamp : DateTime.now();
     final point = LatLng(position.latitude, position.longitude);
     if (_tracking) _checkDangerZones(point);
+
+    if (!_usingTracker && _tracking) {
+      final verdict = _noise.add(GpsFix(
+        point: point,
+        time: position.timestamp,
+        accuracyM: position.accuracy,
+        speedMps: position.speed,
+      ));
+      if (verdict != GpsVerdict.accept) {
+        // Keep the live speed readout honest while parked, but record nothing.
+        if (verdict == GpsVerdict.drift && mounted) setState(() => _speedKmh = 0);
+        return;
+      }
+    }
 
     // "Whichever first" filter: emit if 5s OR 10m since last point
     final timeDelta = now.difference(_lastPointTime).inSeconds;
@@ -465,7 +489,7 @@ class _TripsPageState extends State<TripsPage>
 
     // Add final position if available
     final current = _currentPosition;
-    if (current != null && _startedAt != null) {
+    if (current != null && _startedAt != null && _gpsPoints.isNotEmpty) {
       if (_points.isEmpty || _points.last != current) {
         _points.add(current);
         // Also add to GPS points for storage
