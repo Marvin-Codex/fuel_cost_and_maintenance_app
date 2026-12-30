@@ -151,6 +151,7 @@ class _DashboardPageState extends State<DashboardPage> {
   String _units = 'metric';
   String _language = 'en';
   bool _notificationsEnabled = true;
+  List<String> _mutedKinds = const [];
   Map<String, dynamic> _alertSettings = {
     'low_fuel': true,
     'engine_overheating': true,
@@ -205,6 +206,9 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
+    PushService.onForeground = () {
+      if (_hasSession && _isOnline) unawaited(NotificationInbox.instance.refresh(_api));
+    };
     UpgradeHub.openBilling = _openBilling;
     UpgradeHub.isSignedIn = () => _hasSession;
     _restoreCachedSession();
@@ -340,6 +344,9 @@ class _DashboardPageState extends State<DashboardPage> {
         Units.current = Units.fromName(_units);
         _language = (preferences['language'] ?? _language).toString();
         _notificationsEnabled = preferences['notifications_enabled'] != false;
+        _mutedKinds = [
+          for (final k in (preferences['muted_notification_kinds'] as List? ?? const [])) '$k'
+        ];
         if (preferences['alert_settings'] is Map) {
           _alertSettings = Map<String, dynamic>.from(
             preferences['alert_settings'] as Map,
@@ -359,6 +366,7 @@ class _DashboardPageState extends State<DashboardPage> {
     MediaOutbox.instance.lastRejected.removeListener(_showRejectedUploads);
     _connectivitySubscription?.cancel();
     _pendingSyncTimer?.cancel();
+    PushService.onForeground = null;
     _push.dispose();
     _appDatabase.close();
     super.dispose();
@@ -465,6 +473,9 @@ class _DashboardPageState extends State<DashboardPage> {
         Units.current = Units.fromName(_units);
         _language = (preferences['language'] ?? _language).toString();
         _notificationsEnabled = preferences['notifications_enabled'] != false;
+        _mutedKinds = [
+          for (final k in (preferences['muted_notification_kinds'] as List? ?? const [])) '$k'
+        ];
         if (preferences['alert_settings'] is Map) {
           _alertSettings = Map<String, dynamic>.from(
             preferences['alert_settings'] as Map,
@@ -1006,6 +1017,7 @@ class _DashboardPageState extends State<DashboardPage> {
     var selectedUnits = _units;
     var selectedLanguage = _language;
     var notificationsEnabled = _notificationsEnabled;
+    final mutedKinds = {..._mutedKinds};
     var selectedThemeMode = widget.themeMode;
 
     var askOdometer = await _vehicleStore.askForOdometer;
@@ -1200,6 +1212,27 @@ class _DashboardPageState extends State<DashboardPage> {
                       onChanged: (value) =>
                           setDialogState(() => notificationsEnabled = value),
                     ),
+                    if (notificationsEnabled)
+                      for (final (kind, label) in const [
+                        ('welcome', 'Welcome messages'),
+                        ('plan', 'Plan expiry notices'),
+                        ('reminder', 'Maintenance reminders'),
+                        ('moderation', 'Community moderation notices'),
+                        ('system', 'Announcements'),
+                      ])
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(left: 16),
+                          title: Text(label),
+                          value: !mutedKinds.contains(kind),
+                          onChanged: (on) => setDialogState(() {
+                            if (on) {
+                              mutedKinds.remove(kind);
+                            } else {
+                              mutedKinds.add(kind);
+                            }
+                          }),
+                        ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Danger zone alerts'),
@@ -1317,6 +1350,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     'units': selectedUnits,
                     'language': selectedLanguage,
                     'notifications_enabled': notificationsEnabled,
+                    'muted_notification_kinds': mutedKinds.toList(),
                     'alert_settings': alerts,
                     'thresholds': {
                       'low_fuel_percent': lowFuel,
@@ -1340,6 +1374,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     Units.current = Units.fromName(selectedUnits);
                     _language = selectedLanguage;
                     _notificationsEnabled = notificationsEnabled;
+                    _mutedKinds = mutedKinds.toList();
                     _alertSettings = alerts;
                     _thresholds = patch['thresholds'] as Map<String, dynamic>;
                   });
@@ -1403,6 +1438,7 @@ class _DashboardPageState extends State<DashboardPage> {
               setState(() => _selectedIndex = 4);
               break;
             case 'map':
+            case 'appeals':
               setState(() => _selectedIndex = 7);
               break;
           }

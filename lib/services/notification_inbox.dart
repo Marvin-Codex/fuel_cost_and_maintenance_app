@@ -14,6 +14,7 @@ class InboxItem {
     required this.screen,
     required this.createdAt,
     required this.read,
+    this.data = const {},
   });
 
   final int id;
@@ -23,6 +24,9 @@ class InboxItem {
 
   /// Where tapping it should go: billing, maintenance, map (or null).
   final String? screen;
+
+  /// Extra fields from the server (for appealable notices: target_type, target_id, can_appeal).
+  Map data;
   final DateTime createdAt;
   bool read;
 
@@ -37,6 +41,7 @@ class InboxItem {
       screen: data['screen']?.toString(),
       createdAt: DateTime.tryParse('${j['created_at']}')?.toLocal() ?? DateTime.now(),
       read: j['read'] == true,
+      data: data,
     );
   }
 }

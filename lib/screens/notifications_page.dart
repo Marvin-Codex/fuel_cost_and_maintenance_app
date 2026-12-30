@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -46,6 +48,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
         return Icons.workspace_premium_outlined;
       case 'reminder':
         return Icons.build_circle_outlined;
+      case 'appeal':
+        return Icons.gavel_outlined;
       case 'moderation':
         return Icons.map_outlined;
       case 'welcome':
@@ -69,10 +73,57 @@ class _NotificationsPageState extends State<NotificationsPage> {
       setState(() {});
     }
     final screen = item.screen;
-    if (screen != null) {
+    // Appeal answers have no screen of their own; they are read in place.
+    if (screen != null && item.kind != 'appeal') {
       Navigator.of(context).pop();
       widget.onOpen(screen);
     }
+  }
+
+  Future<void> _appeal(InboxItem item) async {
+    final controller = TextEditingController();
+    final message = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Appeal this decision'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          maxLength: 1000,
+          decoration: const InputDecoration(hintText: 'Why should this be restored?'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('Send appeal')),
+        ],
+      ),
+    );
+    if (message == null || !mounted) return;
+    String? problem;
+    try {
+      final res = await widget.api.request('POST', '/api/v1/appeals/', body: {
+        'target_type': item.data['target_type'],
+        'target_id': '${item.data['target_id']}',
+        'message': message,
+      });
+      if (res.statusCode == 201) {
+        item.data = {...item.data, 'can_appeal': false};
+      } else {
+        try {
+          problem = '${(jsonDecode(res.body) as Map)['detail']}';
+        } catch (_) {
+          problem = 'Could not send the appeal.';
+        }
+      }
+    } catch (e) {
+      problem = looksOffline(e) ? offlineMessage('Appeals') : 'Could not send the appeal.';
+    }
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(problem ?? 'Appeal sent. You will get the answer here.')));
   }
 
   @override
@@ -137,6 +188,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                     [if (item.body.isNotEmpty) item.body, _ago(item.createdAt)]
                                         .join('\n')),
                                 isThreeLine: item.body.isNotEmpty,
+                                trailing: item.data['can_appeal'] == true
+                                    ? TextButton(
+                                        onPressed: () => _appeal(item),
+                                        child: const Text('Appeal'))
+                                    : null,
                                 onTap: () => _open(item),
                               ),
                             );

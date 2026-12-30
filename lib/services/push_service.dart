@@ -23,6 +23,9 @@ class PushService {
   static const _pendingResetKey = 'push.pending_token_reset';
   static const _store = FlutterSecureStorage();
   static bool _ready = false;
+
+  /// Called whenever a push arrives while the app is open, so the inbox can refresh at once.
+  static void Function()? onForeground;
   static final FlutterLocalNotificationsPlugin _local = FlutterLocalNotificationsPlugin();
 
   String? _token;
@@ -105,6 +108,7 @@ class PushService {
   }
 
   Future<void> _showInForeground(RemoteMessage message) async {
+    onForeground?.call();
     final note = message.notification;
     if (note == null) return;
     await _local.show(

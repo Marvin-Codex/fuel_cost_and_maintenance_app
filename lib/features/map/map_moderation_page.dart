@@ -42,7 +42,7 @@ class _MapModerationPageState extends State<MapModerationPage> {
             scrollDirection: Axis.horizontal,
             child: Wrap(spacing: 8, children: [
               for (final (i, label) in const [
-                'Places', 'Edits', 'Flags', 'Photos', 'Hidden', 'Activity', 'Incidents'
+                'Places', 'Edits', 'Flags', 'Photos', 'Hidden', 'Appeals', 'Activity', 'Incidents'
               ].indexed)
                 ChoiceChip(
                   label: Text(label),
@@ -59,7 +59,8 @@ class _MapModerationPageState extends State<MapModerationPage> {
             2 => _FlagsQueue(key: const ValueKey('flags'), api: widget.api),
             3 => _PhotosQueue(key: const ValueKey('photos'), api: widget.api),
             4 => _HiddenQueue(key: const ValueKey('hidden'), api: widget.api),
-            5 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
+            5 => _AppealsQueue(key: const ValueKey('appeals'), api: widget.api),
+            6 => _ActivityLog(key: const ValueKey('activity'), api: widget.api),
             _ => IncidentStatsPage(key: const ValueKey('incidents'), api: widget.api),
           },
         ),
@@ -867,6 +868,136 @@ class _EditsQueueState extends State<_EditsQueue> {
               ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Authors asking for hidden content to be put back. Restoring un-hides it; denying needs a reason.
+class _AppealsQueue extends StatefulWidget {
+  const _AppealsQueue({super.key, required this.api});
+  final ApiService api;
+
+  @override
+  State<_AppealsQueue> createState() => _AppealsQueueState();
+}
+
+class _AppealsQueueState extends State<_AppealsQueue> {
+  List<Map<String, dynamic>> _items = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await widget.api.request('GET', '/api/v1/appeals/queue/');
+      if (res.statusCode != 200) throw Exception('Could not load appeals.');
+      final data = (jsonDecode(res.body) as Map)['results'] as List? ?? const [];
+      if (mounted) {
+        setState(() {
+          _items = [for (final e in data) if (e is Map) Map<String, dynamic>.from(e)];
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = looksOffline(e)
+            ? offlineMessage('Moderation')
+            : e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _decide(Map<String, dynamic> appeal, String decision) async {
+    final controller = TextEditingController();
+    final reply = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(decision == 'restore' ? 'Restore this content?' : 'Deny this appeal?'),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          maxLength: 500,
+          decoration: InputDecoration(
+              hintText: decision == 'restore'
+                  ? 'Optional note to the person'
+                  : 'Reason for the person (required)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: Text(decision == 'restore' ? 'Restore' : 'Deny')),
+        ],
+      ),
+    );
+    if (reply == null) return;
+    try {
+      final res = await widget.api.request('POST', '/api/v1/appeals/${appeal['id']}/decide/',
+          body: {'decision': decision, 'response': reply});
+      if (res.statusCode != 200) {
+        var detail = 'Could not save the decision.';
+        try {
+          detail = '${(jsonDecode(res.body) as Map)['detail']}';
+        } catch (_) {}
+        throw Exception(detail);
+      }
+      if (mounted) {
+        setState(() => _items = [
+              for (final i in _items)
+                if (i['id'] != appeal['id']) i
+            ]);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(looksOffline(e)
+                ? offlineMessage('Moderation')
+                : e.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Text(_error!));
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: _items.isEmpty
+          ? ListView(children: const [
+              SizedBox(height: 120),
+              Center(child: Text('No open appeals.')),
+            ])
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: _items.length,
+              separatorBuilder: (_, __) => const Divider(),
+              itemBuilder: (_, i) {
+                final a = _items[i];
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${a['label']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text('${a['target_type']}'.replaceAll('_', ' ') + ' · from ${a['user']}',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 4),
+                  Text('“${a['message']}”'),
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    TextButton(
+                        onPressed: () => _decide(a, 'deny'), child: const Text('Deny')),
+                    FilledButton(
+                        onPressed: () => _decide(a, 'restore'), child: const Text('Restore')),
+                  ]),
+                ]);
+              },
+            ),
     );
   }
 }
