@@ -10,7 +10,7 @@ class ApiService {
       : _baseUrl = _validateBaseUrl(baseUrl ?? _defaultBaseUrl, allowInsecure);
   static const String _defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.200.0.39:8000', // Changed to HTTPS default
+    defaultValue: 'http://10.200.0.144:8000', // Changed to HTTPS default
   );
 
   static String _validateBaseUrl(String url, bool allowInsecure) {
@@ -76,7 +76,9 @@ class ApiService {
 
   Future<void> removeAvatar() async {
     final res = await request('DELETE', '/api/v1/media/avatar/');
-    if (res.statusCode != 204) throw Exception('Could not remove your picture.');
+    if (res.statusCode != 204) {
+      throw Exception('Could not remove your picture.');
+    }
     await _setAvatar(null);
   }
 
