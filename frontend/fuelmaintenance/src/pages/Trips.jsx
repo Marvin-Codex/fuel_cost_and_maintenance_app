@@ -1,3 +1,4 @@
+import { createGpsNoiseFilter, Verdict } from '../utils/gpsNoiseFilter'
 import { consumptionUnit, distanceUnit, distanceValue, fmtConsumption, fmtDistance, fmtSpeed, fmtVolume, priceUnit, toKm, toLitres, toPricePerLitre, useUnits, volumeUnit, volumeValue } from '../utils/units'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createTrip, fetchTripFuelStatus, fetchTripSummary, updateFuelRecord, listTrips, listMaintenanceReminders } from '../api/resources'
@@ -320,9 +321,13 @@ export default function Trips({ onBack, vehicle, access }) {
 
   function beginWatching() {
     if (!navigator.geolocation) return
+    // Drops wrong first fixes, jumps and drift while parked before they count as movement.
+    const noise = createGpsNoiseFilter()
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude, longitude, speed, heading, altitude } = pos.coords
+        const { latitude, longitude, speed, heading, altitude, accuracy } = pos.coords
+        const verdict = noise.add({ latitude, longitude, time: pos.timestamp, accuracy, speed })
+        if (verdict !== Verdict.ACCEPT) return
         setTripPoints((prev) => [...prev, {
           latitude,
           longitude,
