@@ -4,6 +4,7 @@ import { SyncIndicator } from './animations'
 import ThemeToggle from './ui/ThemeToggle'
 import { APP_NAME } from '../config/brand'
 import { cachedAvatarUrl } from '../api/auth'
+import NotificationBell from './NotificationBell'
 
 function Icon({ children, size = 20 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -53,6 +54,7 @@ export default function DashboardHeader({
       <div className="topbar-actions">
         {syncState ? <SyncIndicator state={syncState} pending={pending} /> : null}
         <ThemeToggle />
+        {showProfile ? <NotificationBell /> : null}
         {vehicle && plate ? <span className="vin" title="Number plate"><Icon size={16}><path d="M4 17h16M5 17l1-6h12l1 6M8 11l1-3h6l1 3" /><circle cx="7" cy="18" r="1" /><circle cx="17" cy="18" r="1" /></Icon> <b className="plate">{plate}</b> <span>⌄</span></span> : null}
         {showProfile ? <div className="profile-menu">
           <button className="profile-button" aria-label="Open profile menu" onClick={() => setProfileOpen((open) => !open)}>{avatar ? <img className="profile-avatar" src={avatar} alt="" /> : <Icon size={19}><circle cx="12" cy="8" r="3" /><path d="M5 20c.6-3.2 2.8-5 7-5s6.4 1.8 7 5" /></Icon>}</button>

@@ -164,7 +164,10 @@ function DashboardContent() {
     const openSystem = () => setActiveTab('system')
     window.addEventListener('fm:goto-billing', open)
     window.addEventListener('fm:goto-system', openSystem)
+    const openTab = (e) => { if (typeof e.detail === 'string') setActiveTab(e.detail) }
+    window.addEventListener('fm:goto-tab', openTab)
     return () => {
+      window.removeEventListener('fm:goto-tab', openTab)
       window.removeEventListener('fm:goto-billing', open)
       window.removeEventListener('fm:goto-system', openSystem)
     }
