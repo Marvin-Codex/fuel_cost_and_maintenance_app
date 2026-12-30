@@ -9,6 +9,7 @@ import MapModeration from './MapModeration'
 import SuperAdminMl from './SuperAdminMl'
 import Incidents from './Incidents'
 import Payments from './Payments'
+import Announcements from './Announcements'
 import DashboardHeader from '../components/DashboardHeader'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import './Dashboard.css'
@@ -572,7 +573,7 @@ export default function SuperAdminManage() {
   const { resource = 'workspaces' } = useParams()
   const navigate = useNavigate()
   const isMapView = resource === 'map' || resource === 'map-review'
-  const isMlView = resource === 'ml' || resource === 'payments' || resource === 'incidents'
+  const isMlView = resource === 'ml' || resource === 'announcements' || resource === 'payments' || resource === 'incidents'
   const isPaymentsView = resource === 'payments'
   const section = SECTIONS[resource] ?? SECTIONS.workspaces
   const { state: syncState, pending } = useSyncStatus()
@@ -665,6 +666,7 @@ export default function SuperAdminManage() {
 
   if (isPaymentsView) return shell(<Payments />)
   if (resource === 'incidents') return shell(<Incidents />)
+  if (resource === 'announcements') return shell(<Announcements />)
   if (isMlView) return shell(<SuperAdminMl />)
 
   if (isMapView) {

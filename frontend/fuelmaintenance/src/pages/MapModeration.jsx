@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { acceptPlaceEdit, approvePlace, hidePlace, listAuditLog, listFlags, listHiddenContent, listHiddenPictures, listPendingPictures, listPendingPlaces, restoreContent, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
+import { decideAppeal, listAppealQueue } from '../api/appeals'
 import './CommunityMap.css'
 
 /**
@@ -274,6 +275,60 @@ function FlagQueue() {
   )
 }
 
+function AppealQueue() {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+  const [replies, setReplies] = useState({})
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listAppealQueue(controller.signal)
+      .then((data) => { setItems(data.results); setLoading(false) })
+      .catch((err) => { if (err.name !== 'AbortError') { setError(err.message); setLoading(false) } })
+    return () => controller.abort()
+  }, [])
+
+  async function decide(appeal, decision) {
+    setBusyId(appeal.id); setError(null)
+    try {
+      await decideAppeal(appeal.id, decision, (replies[appeal.id] ?? '').trim())
+      setItems((current) => current.filter((a) => a.id !== appeal.id))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <>
+      {error && <p className="cm-error" role="alert">{error}</p>}
+      {loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
+        <p className="cm-muted">No open appeals.</p>
+      ) : (
+        <ul className="cm-queue">
+          {items.map((a) => (
+            <li key={a.id}>
+              <div>
+                <strong>{a.label}</strong>
+                <small>{a.target_type.replace('_', ' ')} · appeal from {a.user_name ?? a.user ?? 'author'} · {new Date(a.created_at).toLocaleString('en-GB')}</small>
+                <p>“{a.message}”</p>
+                <textarea rows={2} maxLength={500} placeholder="Reply to the person (required to deny)" value={replies[a.id] ?? ''} onChange={(e) => setReplies((r) => ({ ...r, [a.id]: e.target.value }))} />
+              </div>
+              <div className="cm-row">
+                <button type="button" disabled={busyId === a.id} onClick={() => decide(a, 'restore')}>Restore</button>
+                <button type="button" className="ghost danger" disabled={busyId === a.id} onClick={() => decide(a, 'deny')}>Deny</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
 function ActivityLog() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -355,7 +410,7 @@ export default function MapModeration({ isModerator, onBack }) {
         {onBack && <button type="button" className="cm-back" onClick={onBack} aria-label="Back to dashboard">←</button>}
         <div>
           <p className="cm-eyebrow">MODERATION</p>
-          <h2 id="mod-title">{{ places: 'Places to review', edits: 'Suggested edits', flags: 'Flagged content', photos: 'Pictures and videos', hidden: 'Hidden content', activity: 'Activity' }[tab]}</h2>
+          <h2 id="mod-title">{{ places: 'Places to review', edits: 'Suggested edits', flags: 'Flagged content', photos: 'Pictures and videos', hidden: 'Hidden content', appeals: 'Appeals', activity: 'Activity' }[tab]}</h2>
         </div>
         <div className="cm-head-actions">
           <button type="button" className="ghost" onClick={() => load()}>Refresh</button>
@@ -363,7 +418,7 @@ export default function MapModeration({ isModerator, onBack }) {
       </header>
 
       <div className="cm-chips" role="tablist" aria-label="Moderation sections">
-        {[['places', 'New places'], ['edits', 'Edits'], ['flags', 'Flags'], ['photos', 'Photos'], ['hidden', 'Hidden'], ['activity', 'Activity']].map(([key, label]) => (
+        {[['places', 'New places'], ['edits', 'Edits'], ['flags', 'Flags'], ['photos', 'Photos'], ['hidden', 'Hidden'], ['appeals', 'Appeals'], ['activity', 'Activity']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
@@ -372,6 +427,7 @@ export default function MapModeration({ isModerator, onBack }) {
       {tab === 'flags' && <FlagQueue />}
       {tab === 'photos' && <PhotoQueue />}
       {tab === 'hidden' && <HiddenQueue />}
+      {tab === 'appeals' && <AppealQueue />}
       {tab === 'activity' && <ActivityLog />}
       {tab === 'places' && error && <p className="cm-error" role="alert">{error}</p>}
       {tab !== 'places' ? null : loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (

@@ -1,4 +1,5 @@
 import { inputNumber, isImperial, priceValue, setUnits, toPricePerLitre, useUnits } from '../utils/units'
+import { MUTABLE_KINDS } from '../api/notifications'
 import { useEffect, useState } from 'react'
 import {
   createVehicle,
@@ -691,6 +692,22 @@ export default function System({ onBack, vehicle, vehicles = [], access, onVehic
               />
               <span className="system-toggle" aria-hidden="true" />
             </label>
+            {preferences?.notifications_enabled !== false && MUTABLE_KINDS.map(([kind, label]) => (
+              <label className="system-toggle-row" key={kind}>
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={!(preferences?.muted_notification_kinds ?? []).includes(kind)}
+                  onChange={(event) => {
+                    const muted = new Set(preferences?.muted_notification_kinds ?? [])
+                    if (event.target.checked) muted.delete(kind); else muted.add(kind)
+                    updateSetting('muted_notification_kinds', [...muted])
+                  }}
+                />
+                <span className="system-toggle" aria-hidden="true" />
+              </label>
+            ))}
           </div>
         )}
       </section>

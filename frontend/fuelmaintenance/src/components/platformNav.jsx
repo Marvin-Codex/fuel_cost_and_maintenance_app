@@ -21,6 +21,7 @@ const ROUTES = {
   'sa-ml': '/super-admin/ml',
   'sa-payments': '/super-admin/payments',
   'sa-incidents': '/super-admin/incidents',
+  'sa-announcements': '/super-admin/announcements',
 }
 
 export const platformRoute = (id) => ROUTES[id] ?? '/dashboard'
@@ -45,5 +46,6 @@ export const platformNavItems = [
   { id: 'sa-vehicle-presets', label: 'VEHICLE PRESETS', icon: <Icon><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon> },
   { id: 'sa-incidents', label: 'INCIDENTS', icon: <Icon><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" /></Icon> },
   { id: 'sa-payments', label: 'PAYMENTS', icon: <Icon><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></Icon> },
+  { id: 'sa-announcements', label: 'ANNOUNCEMENTS', icon: <Icon><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z" /><path d="M16 9a4 4 0 0 1 0 6" /></Icon> },
   { id: 'sa-ml', label: 'ML DATA', icon: <Icon><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></Icon> },
 ]

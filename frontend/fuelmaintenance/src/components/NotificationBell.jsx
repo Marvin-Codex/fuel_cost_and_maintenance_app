@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchNotifications, markRead, removeNotification, SCREEN_TAB } from '../api/notifications'
+import { createAppeal } from '../api/appeals'
 import './NotificationBell.css'
 
 const POLL_MS = 60000
@@ -21,6 +22,9 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0)
   const [error, setError] = useState('')
   const box = useRef(null)
+  const [appealing, setAppealing] = useState(null)
+  const [appealText, setAppealText] = useState('')
+  const [appealMsg, setAppealMsg] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -37,7 +41,9 @@ export default function NotificationBell() {
   useEffect(() => {
     const first = setTimeout(load, 0)
     const timer = setInterval(() => { if (!document.hidden) load() }, POLL_MS)
-    return () => { clearTimeout(first); clearInterval(timer) }
+    const onVisible = () => { if (!document.hidden) load() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearTimeout(first); clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [load])
 
   useEffect(() => {
@@ -56,11 +62,23 @@ export default function NotificationBell() {
       setUnread((n) => Math.max(0, n - 1))
       markRead([item.id]).catch(() => {})
     }
-    const tab = SCREEN_TAB[item.data?.screen]
+    // Appeal answers (for the author) have no screen of their own; staff go to the queue.
+    const tab = item.kind === 'appeal' ? null : SCREEN_TAB[item.data?.screen]
     if (tab) {
       try { localStorage.setItem('fuelmaintenance.activeTab', tab) } catch { /* optional */ }
       window.dispatchEvent(new CustomEvent('fm:goto-tab', { detail: tab }))
       navigate('/dashboard')
+    }
+  }
+
+  async function sendAppeal(item) {
+    try {
+      await createAppeal(item.data.target_type, item.data.target_id, appealText.trim())
+      setAppealMsg('Appeal sent. You will get the answer here.')
+      setItems((list) => list.map((n) => (n.id === item.id ? { ...n, data: { ...n.data, can_appeal: false } } : n)))
+      setAppealing(null); setAppealText('')
+    } catch (err) {
+      setAppealMsg(err.message)
     }
   }
 
@@ -91,6 +109,7 @@ export default function NotificationBell() {
           </div>
           {error && !items.length ? <p className="notif-empty">{error}</p> : null}
           {!error && !items.length ? <p className="notif-empty">You are all caught up.</p> : null}
+          {appealMsg ? <p className="notif-empty" role="status">{appealMsg}</p> : null}
           <ul>
             {items.map((item) => (
               <li key={item.id} className={item.read ? '' : 'unread'}>
@@ -99,6 +118,17 @@ export default function NotificationBell() {
                   {item.body ? <span>{item.body}</span> : null}
                   <small>{ago(item.created_at)}</small>
                 </button>
+                {item.data?.can_appeal ? (
+                  appealing === item.id ? (
+                    <div className="notif-appeal">
+                      <textarea rows={3} maxLength={1000} value={appealText} onChange={(e) => setAppealText(e.target.value)} placeholder="Why should this be restored?" />
+                      <div>
+                        <button type="button" disabled={appealText.trim().length < 10} onClick={() => sendAppeal(item)}>Send appeal</button>
+                        <button type="button" className="notif-link" onClick={() => { setAppealing(null); setAppealMsg('') }}>Cancel</button>
+                      </div>
+                    </div>
+                  ) : <button type="button" className="notif-link notif-appeal-open" onClick={() => { setAppealing(item.id); setAppealMsg('') }}>Appeal this decision</button>
+                ) : null}
                 <button type="button" className="notif-x" aria-label="Remove notification" onClick={(e) => dismiss(e, item)}>×</button>
               </li>
             ))}
