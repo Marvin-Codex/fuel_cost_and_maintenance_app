@@ -60,6 +60,7 @@ class Place(models.Model):
 
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     verified = models.BooleanField(default=False, help_text='Confirmed by staff')
+    review_note = models.CharField(max_length=280, blank=True)  # moderator's reason when declined/hidden
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name='created_places',
@@ -173,6 +174,7 @@ class RoadReport(models.Model):
     )
     confirm_count = models.PositiveIntegerField(default=0)
     clear_count = models.PositiveIntegerField(default=0)
+    review_note = models.CharField(max_length=280, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
 

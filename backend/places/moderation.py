@@ -72,8 +72,9 @@ def tell_author_hidden(target, noun=None):
         if found is None or found.author is None:
             return
         notify(found.author, 'moderation', f'Your {noun or found.label} was hidden',
-               'It was flagged and a moderator or the system hid it. If you think that is a mistake, you can appeal.',
-               {'screen': 'appeals', 'target_type': kind, 'target_id': str(target.pk), 'can_appeal': True},
+               (f'Reason: {target.review_note}. ' if getattr(target, 'review_note', '') else 'It was flagged and a moderator or the system hid it. ')
+               + 'Open My contributions to see it, or to appeal if you think that is a mistake.',
+               {'screen': 'contributions', 'target_type': kind, 'target_id': str(target.pk), 'can_appeal': True},
                dedupe_key=f'hidden-{kind}-{target.pk}-{timezone.now():%Y%m%d%H%M}')
     except Exception:  # pragma: no cover - never block moderation
         pass

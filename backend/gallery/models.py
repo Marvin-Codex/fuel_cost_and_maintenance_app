@@ -38,6 +38,7 @@ class Media(models.Model):
         APPROVED = 'approved', 'Approved'
         PENDING = 'pending', 'Waiting for review'
         HIDDEN = 'hidden', 'Hidden'
+        REJECTED = 'rejected', 'Rejected'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='media')
@@ -51,6 +52,7 @@ class Media(models.Model):
     size_bytes = models.PositiveIntegerField(default=0)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED)
     taken_on_site = models.BooleanField(default=False)
+    review_note = models.CharField(max_length=280, blank=True)  # moderator's reason when rejected/hidden
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

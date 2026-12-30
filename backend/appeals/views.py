@@ -101,5 +101,5 @@ def decide(request, pk):
         title, body = 'Appeal declined', f'Your {appeal.label} stays hidden.'
     if appeal.response:
         body += f' Moderator: {appeal.response}'
-    notify(appeal.user, 'appeal', title, body, {'screen': 'appeals', 'appeal_id': str(appeal.id)})
+    notify(appeal.user, 'appeal', title, body, {'screen': 'contributions', 'appeal_id': str(appeal.id), 'target_type': appeal.target_type, 'target_id': appeal.target_id})
     return Response(_json(appeal, staff=True))

@@ -28,7 +28,7 @@ def file_url(request, field):
 
 
 def media_json(request, m):
-    return {
+    out = {
         'id': str(m.id),
         'kind': m.kind,
         'purpose': m.purpose,
@@ -42,6 +42,9 @@ def media_json(request, m):
         'mine': bool(request.user.is_authenticated and m.owner_id == request.user.pk),
         'created_at': m.created_at,
     }
+    if out['mine'] or (request.user.is_authenticated and targets.is_staff(request.user)):
+        out['review_note'] = m.review_note
+    return out
 
 
 def avatar_url(request, user):
@@ -202,8 +205,9 @@ class PendingMediaView(APIView):
     def get(self, request):
         if not targets.is_staff(request.user):
             raise Http404
-        wanted = Media.Status.HIDDEN if request.query_params.get('status') == 'hidden' else Media.Status.PENDING
-        qs = Media.objects.filter(status=wanted).select_related('owner')[:100]
+        wanted = [Media.Status.HIDDEN, Media.Status.REJECTED] if request.query_params.get('status') == 'hidden' \
+            else [Media.Status.PENDING]
+        qs = Media.objects.filter(status__in=wanted).select_related('owner')[:100]
         return Response([
             {**media_json(request, m), 'owner': m.owner.get_username()} for m in qs
         ])
@@ -221,17 +225,24 @@ class MediaReviewView(APIView):
         if m is None:
             raise Http404
         action = request.data.get('action')
-        if action not in ('approve', 'hide'):
-            return Response({'detail': 'action must be approve or hide.'}, status=400)
-        m.status = Media.Status.APPROVED if action == 'approve' else Media.Status.HIDDEN
-        m.save(update_fields=['status'])
+        if action not in ('approve', 'hide', 'reject'):
+            return Response({'detail': 'action must be approve, reject or hide.'}, status=400)
+        reason = str(request.data.get('reason') or '').strip()[:280]
+        if action == 'reject' and len(reason) < 3:
+            return Response({'detail': 'Give a reason or pick a template.'}, status=400)
+        m.status = {'approve': Media.Status.APPROVED, 'hide': Media.Status.HIDDEN, 'reject': Media.Status.REJECTED}[action]
+        m.review_note = '' if action == 'approve' else reason
+        m.save(update_fields=['status', 'review_note'])
         if m.owner_id != request.user.pk:
             from notifications.service import notify
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
             notify(m.owner, 'moderation',
-                   f'Your {noun} was approved' if action == 'approve' else f'Your {noun} was hidden',
+                   f'Your {noun} was approved' if action == 'approve'
+                   else f'Your {noun} was {"rejected" if action == "reject" else "hidden"}',
                    'It is now visible on the community map.' if action == 'approve'
-                   else 'A moderator hid it. If you think that is a mistake, you can appeal.',
-                   {'screen': 'map'} if action == 'approve' else
-                   {'screen': 'appeals', 'target_type': 'media', 'target_id': str(m.pk), 'can_appeal': True})
+                   else (f'Reason: {reason}. ' if reason else '') + 'Open My contributions to see it or appeal.',
+                   {'screen': 'contributions', 'target_type': m.purpose if m.purpose != 'report' else 'road_report', 'target_id': m.target_id}
+                   if action == 'approve' else
+                   {'screen': 'contributions', 'target_type': 'media', 'target_id': str(m.pk), 'can_appeal': True,
+                    'parent_type': 'road_report' if m.purpose == 'report' else m.purpose, 'parent_id': m.target_id})
         return Response(media_json(request, m))

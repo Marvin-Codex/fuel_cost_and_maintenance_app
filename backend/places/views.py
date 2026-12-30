@@ -212,7 +212,8 @@ class PlaceViewSet(
     def hide(self, request, pk=None):
         place = self.get_object()
         place.status = Place.Status.HIDDEN
-        place.save(update_fields=['status', 'updated_at'])
+        place.review_note = str(request.data.get('reason') or '')[:280]
+        place.save(update_fields=['status', 'review_note', 'updated_at'])
         moderation.record(request.user, 'place.hide', 'place', place.pk, place.name)
         if place.created_by_id and place.created_by_id != request.user.pk:
             moderation.tell_author_hidden(place)
@@ -425,8 +426,10 @@ class RoadReportViewSet(
     def hide(self, request, pk=None):
         report = self.get_object()
         report.status = RoadReport.Status.HIDDEN
-        report.save(update_fields=['status'])
+        report.review_note = str(request.data.get('reason') or '')[:280]
+        report.save(update_fields=['status', 'review_note'])
         moderation.record(request.user, 'road_report.hide', 'road_report', report.pk, report.get_kind_display())
+        moderation.tell_author_hidden(report)
         return Response(RoadReportSerializer(report, context=self._context([report])).data)
 
 

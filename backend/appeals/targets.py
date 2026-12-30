@@ -30,7 +30,7 @@ def find(target_type, target_id):
         if m is None:
             return None
         noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
-        return Target(m, m.owner, f'{noun} ({m.purpose})', m.status == Media.Status.HIDDEN, _media_restore(m))
+        return Target(m, m.owner, f'{noun} ({m.purpose})', m.status in (Media.Status.HIDDEN, Media.Status.REJECTED), _media_restore(m))
     if target_type not in TYPES or not _is_uuid(target_id):
         return None
     obj = moderation.get_target(target_type, target_id)
