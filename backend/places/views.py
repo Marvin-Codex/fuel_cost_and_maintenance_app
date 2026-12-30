@@ -15,6 +15,7 @@ from . import moderation, prices
 from .models import (
     AuditLog, Category, Flag, FuelPrice, Place, PlaceEdit, Review, ReportVote, RoadReport, Specialization,
 )
+from .paging import ModerationPagination, matches, page_of, paged_response
 from .permissions import CommunityPermission, IsModerator
 from .serializers import (
     AuditLogSerializer, CategorySerializer, FlagCreateSerializer, FlagSerializer,
@@ -437,6 +438,7 @@ class FlagViewSet(ScopedThrottleMixin, mixins.ListModelMixin, mixins.CreateModel
     """Anyone signed in can flag; only moderators can see or resolve flags."""
 
     serializer_class = FlagSerializer
+    pagination_class = ModerationPagination
     http_method_names = ['get', 'post', 'head', 'options']
 
     def get_permissions(self):
@@ -453,9 +455,15 @@ class FlagViewSet(ScopedThrottleMixin, mixins.ListModelMixin, mixins.CreateModel
 
     def list(self, request, *args, **kwargs):
         qs = self.get_queryset()
-        target_type = request.query_params.get('target_type')
-        if target_type:
-            qs = qs.filter(target_type=target_type)
+        p = request.query_params
+        if p.get('target_type'):
+            qs = qs.filter(target_type=p['target_type'])
+        if p.get('reason'):
+            qs = qs.filter(reason=p['reason'])
+        for word in (p.get('q') or '').split()[:5]:
+            qs = qs.filter(models.Q(note__icontains=word) | models.Q(created_by__username__icontains=word)
+                           | models.Q(target_id__icontains=word) | models.Q(reason__icontains=word))
+        qs = qs.order_by('created_at' if p.get('sort') == 'oldest' else '-created_at')
         page = self.paginate_queryset(qs)
         counts = {
             (row['target_type'], row['target_id']): row['n']
@@ -503,10 +511,17 @@ class AuditLogViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.Gener
 
     serializer_class = AuditLogSerializer
     permission_classes = [IsModerator]
+    pagination_class = ModerationPagination
 
     def get_queryset(self):
         qs = AuditLog.objects.all()
         p = self.request.query_params
+        if p.get('action'):
+            qs = qs.filter(action__startswith=p['action'])
+        for word in (p.get('q') or '').split()[:5]:
+            qs = qs.filter(models.Q(target_label__icontains=word) | models.Q(actor_name__icontains=word)
+                           | models.Q(action__icontains=word))
+        qs = qs.order_by('created_at' if p.get('sort') == 'oldest' else '-created_at')
         if p.get('target_type'):
             qs = qs.filter(target_type=p['target_type'])
         if p.get('target_id'):
@@ -519,13 +534,19 @@ class PlaceEditViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.Gene
 
     serializer_class = PlaceEditSerializer
     permission_classes = [IsModerator]
+    pagination_class = ModerationPagination
 
     def get_queryset(self):
         qs = PlaceEdit.objects.select_related('place', 'proposed_by')
         if self.action in ('accept', 'reject'):
             return qs
-        wanted = self.request.query_params.get('status', PlaceEdit.Status.PENDING)
-        return qs if wanted == 'all' else qs.filter(status=wanted)
+        p = self.request.query_params
+        wanted = p.get('status', PlaceEdit.Status.PENDING)
+        qs = qs if wanted == 'all' else qs.filter(status=wanted)
+        for word in (p.get('q') or '').split()[:5]:
+            qs = qs.filter(models.Q(place__name__icontains=word) | models.Q(proposed_by__username__icontains=word)
+                           | models.Q(note__icontains=word))
+        return qs.order_by('-created_at' if p.get('sort') == 'newest' else 'created_at')
 
     def _review(self, request, accept):
         edit = self.get_object()
@@ -567,22 +588,34 @@ class HiddenContentView(APIView):
     POST /community-hidden/ {target_type, target_id} -> puts one item back (and is audited)."""
 
     permission_classes = [IsModerator]
-    LIMIT = 100
+    LIMIT = 500
 
     def get(self, request):
+        """?q= search, ?type= place|review|road_report, ?sort= newest|oldest|label, ?page=, ?page_size="""
+        p = request.query_params
+        want = p.get('type')
         items = []
-        for p in Place.objects.filter(status=Place.Status.HIDDEN).select_related('category').order_by('-updated_at')[:self.LIMIT]:
-            items.append({'target_type': 'place', 'target_id': str(p.pk), 'label': p.name,
-                          'detail': p.category.name, 'at': p.updated_at})
-        for r in Review.objects.filter(status=Review.Status.HIDDEN).select_related('place').order_by('-updated_at')[:self.LIMIT]:
-            items.append({'target_type': 'review', 'target_id': str(r.pk), 'label': moderation.label_for(r),
-                          'detail': (r.text or '')[:120], 'at': r.updated_at})
-        for r in RoadReport.objects.filter(status=RoadReport.Status.HIDDEN).order_by('-created_at')[:self.LIMIT]:
-            items.append({'target_type': 'road_report', 'target_id': str(r.pk), 'label': r.get_kind_display(),
-                          'detail': (r.note or '')[:120], 'at': r.created_at,
-                          'expired': r.expires_at <= timezone.now()})
-        items.sort(key=lambda i: i['at'], reverse=True)
-        return Response({'results': items})
+        if want in (None, '', 'place'):
+            for pl in Place.objects.filter(status=Place.Status.HIDDEN).select_related('category').order_by('-updated_at')[:self.LIMIT]:
+                items.append({'target_type': 'place', 'target_id': str(pl.pk), 'label': pl.name,
+                              'detail': pl.category.name, 'note': pl.review_note, 'at': pl.updated_at})
+        if want in (None, '', 'review'):
+            for r in Review.objects.filter(status=Review.Status.HIDDEN).select_related('place').order_by('-updated_at')[:self.LIMIT]:
+                items.append({'target_type': 'review', 'target_id': str(r.pk), 'label': moderation.label_for(r),
+                              'detail': (r.text or '')[:120], 'note': '', 'at': r.updated_at})
+        if want in (None, '', 'road_report'):
+            for r in RoadReport.objects.filter(status=RoadReport.Status.HIDDEN).order_by('-created_at')[:self.LIMIT]:
+                items.append({'target_type': 'road_report', 'target_id': str(r.pk), 'label': r.get_kind_display(),
+                              'detail': (r.note or '')[:120], 'note': r.review_note, 'at': r.created_at,
+                              'expired': r.expires_at <= timezone.now()})
+        items = [i for i in items if matches(p.get('q'), i['label'], i['detail'], i['note'])]
+        sort = p.get('sort')
+        if sort == 'label':
+            items.sort(key=lambda i: i['label'].lower())
+        else:
+            items.sort(key=lambda i: i['at'], reverse=sort != 'oldest')
+        meta, rows = page_of(request, items)
+        return paged_response(meta, rows)
 
     def post(self, request):
         target = moderation.get_target(request.data.get('target_type'), request.data.get('target_id'))

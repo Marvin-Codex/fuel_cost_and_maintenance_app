@@ -1,4 +1,4 @@
-import io
+import uuid
 from datetime import timedelta
 
 from django.core.files.base import ContentFile
@@ -99,3 +99,41 @@ class ContributionTests(APITestCase):
         self.assertEqual(res.status_code, 200, res.content)
         r.refresh_from_db()
         self.assertEqual(r.status, 'active')  # the report stays live, only the media was rejected
+
+
+class QueueToolsTests(APITestCase):
+    def setUp(self):
+        self.mod = User.objects.create_user('mod2', password='x-pass-1234', is_staff=True)
+        self.au = User.objects.create_user('zed', password='x-pass-1234')
+        cat = Category.objects.create(name='Garage', slug='garage-q')
+        for i in range(25):
+            Place.objects.create(category=cat, name=f'Place {i:02d}', latitude=0.3, longitude=32.5, created_by=self.au)
+        make_media(self.au, 'place', Place.objects.get(name='Place 03').pk)
+        self.client.force_authenticate(self.mod)
+
+    def test_submissions_search_sort_filter_page(self):
+        r = self.client.get('/api/v1/contributions/submissions/').json()
+        self.assertEqual((r['count'], r['pages'], r['page'], len(r['results'])), (25, 3, 1, 10))
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?page=3').json()['results'][-1]['label'], 'Place 24')
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?page=99').json()['page'], 3)  # clamped
+        one = self.client.get('/api/v1/contributions/submissions/?q=place 07').json()
+        self.assertEqual([g['label'] for g in one['results']], ['Place 07'])
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?kind=with_media').json()['count'], 1)
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?type=road_report').json()['count'], 0)
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?sort=newest').json()['results'][0]['label'], 'Place 24')
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?sort=most_media').json()['results'][0]['label'], 'Place 03')
+        self.assertEqual(self.client.get('/api/v1/contributions/submissions/?q=zed').json()['count'], 25)
+
+    def test_other_queues_share_the_page_shape(self):
+        from places.models import AuditLog, Flag
+        for i in range(25):
+            AuditLog.objects.create(actor_name='mod2', action='place.approve' if i % 2 else 'media.reject',
+                                    target_type='place', target_id=uuid.uuid4(), target_label=f'Thing {i}')
+        r = self.client.get('/api/v1/community-audit/?page_size=10').json()
+        self.assertEqual((r['count'], r['pages'], len(r['results'])), (25, 3, 10))
+        self.assertEqual(self.client.get('/api/v1/community-audit/?action=media').json()['count'], 13)
+        self.assertEqual(self.client.get('/api/v1/community-audit/?q=thing 24').json()['count'], 1)
+        for url in ('/api/v1/community-flags/', '/api/v1/place-edits/', '/api/v1/community-hidden/', '/api/v1/appeals/queue/'):
+            body = self.client.get(url + '?q=zzz&sort=oldest').json()
+            self.assertEqual(body['count'], 0, url)
+            self.assertIn('pages', body, url)

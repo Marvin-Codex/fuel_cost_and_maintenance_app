@@ -117,39 +117,66 @@ def reason_templates(request):
 @api_view(['GET'])
 @permission_classes([IsModerator])
 def submissions(request):
-    """Places and reports with the media that came with them, waiting for a decision."""
+    """Places and reports with the media that came with them, waiting for a decision.
+
+    ?q= search (name, author, details)  ?type= place|road_report  ?kind= with_media|decision
+    ?sort= oldest (default)|newest|most_media|author  ?page= ?page_size= (default 10)
+    """
+    from places.paging import matches, page_of, paged_response
+    p = request.query_params
     pending_media = list(Media.objects.filter(status=Media.Status.PENDING, purpose__in=MEDIA_PURPOSE.values())
-                         .select_related('owner')[:500])
-    wanted = {('place', m.target_id) for m in pending_media if m.purpose == Media.Purpose.PLACE}
-    wanted_r = {m.target_id for m in pending_media if m.purpose == Media.Purpose.REPORT}
-    places = Place.objects.filter(status=Place.Status.PENDING).select_related('category', 'created_by')
-    place_map = {str(p.pk): p for p in places}
-    for p in Place.objects.filter(pk__in=[t for _, t in wanted]).select_related('category', 'created_by'):
-        place_map.setdefault(str(p.pk), p)
-    report_map = {str(r.pk): r for r in RoadReport.objects.filter(pk__in=wanted_r).select_related('created_by')}
+                         .values_list('purpose', 'target_id'))
+    counts = {}
+    for purpose, tid in pending_media:
+        counts[(purpose, tid)] = counts.get((purpose, tid), 0) + 1
+    place_ids = {t for (pu, t) in counts if pu == Media.Purpose.PLACE}
+    report_ids = {t for (pu, t) in counts if pu == Media.Purpose.REPORT}
+    place_map = {str(x.pk): x for x in Place.objects.filter(status=Place.Status.PENDING).select_related('category', 'created_by')}
+    for x in Place.objects.filter(pk__in=place_ids).select_related('category', 'created_by'):
+        place_map.setdefault(str(x.pk), x)
+    report_map = {str(x.pk): x for x in RoadReport.objects.filter(pk__in=report_ids).select_related('created_by')}
+
+    rows = []  # (type, obj, label, detail, author, pending media count)
+    kind = p.get('type')
+    if kind in (None, '', 'place'):
+        for x in place_map.values():
+            detail = ' · '.join(v for v in (x.category.name, x.address_text, x.description) if v)
+            rows.append(('place', x, x.name, detail, x.created_by.get_username() if x.created_by_id else 'unknown',
+                         counts.get((Media.Purpose.PLACE, str(x.pk)), 0)))
+    if kind in (None, '', 'road_report'):
+        for x in report_map.values():
+            rows.append(('road_report', x, x.get_kind_display(), x.note,
+                         x.created_by.get_username() if x.created_by_id else 'unknown',
+                         counts.get((Media.Purpose.REPORT, str(x.pk)), 0)))
+    rows = [r for r in rows if matches(p.get('q'), r[2], r[3], r[4])]
+    if p.get('kind') == 'with_media':
+        rows = [r for r in rows if r[5] > 0]
+    elif p.get('kind') == 'decision':
+        rows = [r for r in rows if r[0] == 'place' and r[1].status == Place.Status.PENDING]
+    sort = p.get('sort')
+    if sort == 'newest':
+        rows.sort(key=lambda r: r[1].created_at, reverse=True)
+    elif sort == 'most_media':
+        rows.sort(key=lambda r: (-r[5], r[1].created_at))
+    elif sort == 'author':
+        rows.sort(key=lambda r: (r[4].lower(), r[1].created_at))
+    else:
+        rows.sort(key=lambda r: r[1].created_at)
+    meta, window = page_of(request, rows, size=10, maximum=30)
 
     def media_for(purpose, target_id):
         return [{**media_json(request, m), 'owner': m.owner.get_username(), 'status_label': m.get_status_display()}
                 for m in Media.objects.filter(purpose=purpose, target_id=str(target_id)).select_related('owner')]
 
     groups = []
-    for p in sorted(place_map.values(), key=lambda x: x.created_at)[:LIMIT]:
+    for typ, x, label, detail, author, _n in window:
         groups.append({
-            'target_type': 'place', 'target_id': str(p.pk), 'label': p.name, 'status': p.status,
-            'detail': ' · '.join(x for x in (p.category.name, p.address_text, p.description) if x),
-            'author': p.created_by.get_username() if p.created_by_id else 'unknown',
-            'latitude': p.latitude, 'longitude': p.longitude, 'created_at': p.created_at,
-            'needs_decision': p.status == Place.Status.PENDING,
-            'media': media_for(Media.Purpose.PLACE, p.pk),
+            'target_type': typ, 'target_id': str(x.pk), 'label': label, 'status': x.status, 'detail': detail,
+            'author': author, 'latitude': x.latitude, 'longitude': x.longitude, 'created_at': x.created_at,
+            'needs_decision': typ == 'place' and x.status == Place.Status.PENDING,
+            'media': media_for(Media.Purpose.PLACE if typ == 'place' else Media.Purpose.REPORT, x.pk),
         })
-    for r in sorted(report_map.values(), key=lambda x: x.created_at)[:LIMIT]:
-        groups.append({
-            'target_type': 'road_report', 'target_id': str(r.pk), 'label': r.get_kind_display(), 'status': r.status,
-            'detail': r.note, 'author': r.created_by.get_username() if r.created_by_id else 'unknown',
-            'latitude': r.latitude, 'longitude': r.longitude, 'created_at': r.created_at,
-            'needs_decision': False, 'media': media_for(Media.Purpose.REPORT, r.pk),
-        })
-    return Response({'results': groups, 'templates': REASON_TEMPLATES})
+    return paged_response(meta, groups, templates=REASON_TEMPLATES)
 
 
 def _clean_reason(value):

@@ -59,11 +59,20 @@ def appeals(request):
 @api_view(['GET'])
 @permission_classes([IsModerator])
 def queue(request):
-    """GET /appeals/queue/?status=open|all  (moderators)."""
+    """GET /appeals/queue/?status=open|restored|denied|all &type= &q= &sort=oldest|newest &page= (moderators)."""
+    from places.paging import matches, page_of, paged_response
+    p = request.query_params
     rows = Appeal.objects.select_related('user', 'decided_by')
-    if request.query_params.get('status') != 'all':
-        rows = rows.filter(status=Appeal.Status.OPEN)
-    return Response({'results': [_json(a, staff=True) for a in rows.order_by('created_at')[:100]]})
+    wanted = p.get('status', 'open')
+    if wanted != 'all':
+        rows = rows.filter(status=wanted)
+    if p.get('type'):
+        rows = rows.filter(target_type=p['type'])
+    rows = rows.order_by('-created_at' if p.get('sort') == 'newest' else 'created_at')
+    if p.get('q'):
+        rows = [a for a in rows[:1000] if matches(p['q'], a.label, a.message, a.user.get_username(), a.response)]
+    meta, window = page_of(request, rows if isinstance(rows, list) else rows)
+    return paged_response(meta, [_json(a, staff=True) for a in window])
 
 
 @api_view(['POST'])
