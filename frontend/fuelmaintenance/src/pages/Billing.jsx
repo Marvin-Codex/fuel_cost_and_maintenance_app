@@ -51,6 +51,15 @@ function PayForm({ plan, pay, onDone, onCancel }) {
   const [note, setNote] = useState('')
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
+  // Set by the sign-up page: shown once on the first visit after registering.
+  const [welcome] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem('fuelmaintenance.welcome')
+      if (!raw) return null
+      sessionStorage.removeItem('fuelmaintenance.welcome')
+      return JSON.parse(raw)
+    } catch { return null }
+  })
   const [error, setError] = useState('')
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files])
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews])
@@ -109,6 +118,17 @@ function PayForm({ plan, pay, onDone, onCancel }) {
           ))}
         </div>
       </div>
+      {welcome ? (
+        <div className="bill-welcome" role="status">
+          <strong>Account created. You are signed in.</strong>
+          <p>
+            You are on the <strong>Free</strong> package for now.
+            {welcome.plan
+              ? <> <strong>{welcome.plan}</strong> starts once you have paid below and the payment has been confirmed.</>
+              : <> You can upgrade any time below; a paid package starts once the payment is confirmed.</>}
+          </p>
+        </div>
+      ) : null}
       {error ? <p className="bill-error" role="alert">{error}</p> : null}
       <div className="bill-actions">
         <button type="button" className="upgrade-ghost" onClick={onCancel}>Cancel</button>

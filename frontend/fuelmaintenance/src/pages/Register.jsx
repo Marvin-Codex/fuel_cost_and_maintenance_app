@@ -92,7 +92,19 @@ export default function Register() {
       if (chosen && chosen.key !== 'personal-free' && !chosen.key?.endsWith('-free')) {
         try { localStorage.setItem('fuelmaintenance.wantedPlan', chosen.key) } catch { /* ignore */ }
       }
-      navigate('/login', { replace: true, state: { registered: true } })
+      // Sign them straight in and open Billing, where the chosen package is paid for.
+      const isPaid = Boolean(chosen && chosen.key !== 'personal-free' && !chosen.key?.endsWith('-free'))
+      try {
+        await auth.login(form.username.trim(), form.password)
+      } catch {
+        navigate('/login', { replace: true, state: { registered: true } })
+        return
+      }
+      try {
+        localStorage.setItem('fuelmaintenance.activeTab', 'billing')
+        sessionStorage.setItem('fuelmaintenance.welcome', JSON.stringify({ plan: isPaid ? chosen.name : '' }))
+      } catch { /* ignore */ }
+      navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')
     } finally {
@@ -163,6 +175,9 @@ export default function Register() {
                 <div className="fm-plan-grid">
                   {plans.filter((plan) => plan.kind === 'personal').map(renderPlanCard)}
                 </div>
+              <p className="fm-plan-notice" role="note">
+                <strong>You always start on the Free package.</strong> A paid package you choose here starts only after you have paid and the payment has been confirmed. After you register you are signed in and taken to Billing to pay.
+              </p>
               </fieldset>
             )}
 
@@ -194,6 +209,9 @@ export default function Register() {
                       <div className="fm-plan-grid">
                         {plans.filter((plan) => plan.kind !== 'personal').map(renderPlanCard)}
                       </div>
+                      <p className="fm-plan-notice" role="note">
+                        <strong>You always start on the Free package.</strong> A paid package you choose here starts only after you have paid and the payment has been confirmed. After you register you are signed in and taken to Billing to pay.
+                      </p>
                     </div>
                   </>
                 )}

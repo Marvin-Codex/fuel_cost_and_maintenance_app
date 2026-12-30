@@ -224,3 +224,5 @@
   }
 }
 
+
+.fm-plan-notice { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--fm-line, #2d3850); background: var(--fm-accent-soft, rgba(66,216,244,.08)); font-size: 12px; line-height: 1.5; }
