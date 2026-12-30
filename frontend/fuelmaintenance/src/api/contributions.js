@@ -2,5 +2,5 @@
 import { request } from './map'
 
 export const myContributions = (signal) => request('/contributions/', { signal })
-export const listSubmissions = (signal) => request('/contributions/submissions/', { signal })
+export const listSubmissions = (signal, params) => request('/contributions/submissions/', { signal, params })
 export const reviewSubmission = (body) => request('/contributions/review/', { method: 'POST', body })

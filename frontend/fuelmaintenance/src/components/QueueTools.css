@@ -1,0 +1,5 @@
+.qt-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.qt-bar input, .qt-bar select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border, #d0d5dd); background: inherit; color: inherit; }
+.qt-bar input { flex: 1 1 200px; min-width: 0; }
+.qt-pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 14px 0; flex-wrap: wrap; }
+.qt-count { text-align: center; opacity: .65; margin: 10px 0; font-size: .85rem; }

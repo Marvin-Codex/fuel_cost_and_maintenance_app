@@ -29,7 +29,7 @@ function firstMessage(body) {
 
 export const listPendingPictures = (signal) => request('/media/pending/', { signal })
 export const listHiddenPictures = (signal) => request('/media/pending/', { signal, params: { status: 'hidden' } })
-export const listHiddenContent = (signal) => request('/community-hidden/', { signal })
+export const listHiddenContent = (signal, params) => request('/community-hidden/', { signal, params })
 export const restoreContent = (target_type, target_id) => request('/community-hidden/', { method: 'POST', body: { target_type, target_id } })
 export const reviewPicture = (id, action) => request(`/media/${id}/review/`, { method: 'POST', body: { action } })
 
@@ -134,9 +134,9 @@ export const FLAG_REASONS = [
 ]
 export const createFlag = ({ targetType, targetId, reason, note }) =>
   request('/community-flags/', { method: 'POST', body: { target_type: targetType, target_id: targetId, reason, note } })
-export const listFlags = (signal) => request('/community-flags/', { signal })
+export const listFlags = (signal, params) => request('/community-flags/', { signal, params })
 export const resolveFlag = (id, action) => request(`/community-flags/${id}/resolve/`, { method: 'POST', body: { action } })
-export const listAuditLog = (signal) => request('/community-audit/', { signal })
+export const listAuditLog = (signal, params) => request('/community-audit/', { signal, params })
 
 // Specializations, fuel prices, edit proposals.
 export const FUEL_TYPES = [
@@ -149,6 +149,6 @@ export const reportFuelPrice = (id, { fuelType, priceUgx }) =>
   request(`/places/${id}/fuel-prices/`, { method: 'POST', body: { fuel_type: fuelType, price_ugx: priceUgx } })
 export const proposeEdit = (id, payload) => request(`/places/${id}/edits/`, { method: 'POST', body: payload })
 // Staff only (server-enforced).
-export const listPlaceEdits = (signal) => request('/place-edits/', { signal })
+export const listPlaceEdits = (signal, params) => request('/place-edits/', { signal, params })
 export const acceptPlaceEdit = (id) => request(`/place-edits/${id}/accept/`, { method: 'POST' })
 export const rejectPlaceEdit = (id) => request(`/place-edits/${id}/reject/`, { method: 'POST' })

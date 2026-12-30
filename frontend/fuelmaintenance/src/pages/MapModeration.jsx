@@ -1,8 +1,9 @@
 import './Contributions.css'
-import { useCallback, useEffect, useState } from 'react'
-import { acceptPlaceEdit, listAuditLog, listFlags, listHiddenContent, listHiddenPictures, restoreContent, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
+import { useEffect, useState } from 'react'
+import { FLAG_REASONS, acceptPlaceEdit, listAuditLog, listFlags, listHiddenContent, listHiddenPictures, restoreContent, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
 import { decideAppeal, listAppealQueue } from '../api/appeals'
 import { listSubmissions, reviewSubmission } from '../api/contributions'
+import { Pager, QueueBar, useQueryState, useServerList } from '../components/QueueTools'
 import './CommunityMap.css'
 
 /**
@@ -16,24 +17,17 @@ const FIELD_LABELS = { name: 'Name', description: 'Description', address_text: '
 const show = (v) => (Array.isArray(v) ? (v.length ? v.join(', ') : '(none)') : v === '' || v === null || v === undefined ? '(empty)' : typeof v === 'object' ? JSON.stringify(v) : String(v))
 
 function EditQueue() {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [query, patch, goto] = useQueryState({ sort: 'oldest' })
+  const { data, items, loading, error: loadError, setItems, reload } = useServerList(fetchEdits, query)
+  const [actionError, setError] = useState(null)
+  const error = actionError ?? loadError
   const [busyId, setBusyId] = useState(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listPlaceEdits(controller.signal)
-      .then((data) => { setItems(data.results); setLoading(false) })
-      .catch((err) => { if (err.name !== 'AbortError') { setError(err.message); setLoading(false) } })
-    return () => controller.abort()
-  }, [])
 
   async function decide(edit, accept) {
     setBusyId(edit.id); setError(null)
     try {
       await (accept ? acceptPlaceEdit(edit.id) : rejectPlaceEdit(edit.id))
-      setItems((current) => current.filter((e) => e.id !== edit.id))
+      setItems((current) => current.filter((e) => e.id !== edit.id)); reload()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -43,8 +37,9 @@ function EditQueue() {
 
   return (
     <>
+      <QueueBar query={query} onChange={patch} placeholder="Search place or suggester…" sorts={[['oldest', 'Oldest first'], ['newest', 'Newest first']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? <p className="cm-muted">No pending suggestions.</p> : (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length === 0 ? <p className="cm-muted">No pending suggestions.</p> : (
         <ul className="cm-queue">
           {items.map((edit) => (
             <li key={edit.id}>
@@ -72,6 +67,7 @@ function EditQueue() {
           ))}
         </ul>
       )}
+      <Pager data={data} onPage={goto} />
     </>
   )
 }
@@ -88,29 +84,41 @@ const ACTION_LABELS = {
   'flag.dismissed': 'Dismissed flags',
 }
 
+const toParams = (query, extra = {}) => ({ q: query.q, sort: query.sort, page: query.page, ...extra })
+const fetchEdits = (query, signal) => listPlaceEdits(signal, toParams(query))
+const fetchFlags = (query, signal) => listFlags(signal, toParams(query, { target_type: query.filter, reason: query.reason }))
+const fetchAppeals = (query, signal) => listAppealQueue(signal, toParams(query, { status: query.filter || 'open', type: query.type }))
+const fetchAudit = (query, signal) => listAuditLog(signal, toParams(query, { action: query.filter }))
+const fetchHidden = (query, signal) => listHiddenContent(signal, toParams(query, { type: query.filter }))
+const fetchSubmissions = (query, signal) => listSubmissions(signal, toParams(query, { type: query.filter, kind: query.kind }))
+const TARGET_TYPES = [['', 'All types'], ['place', 'Places'], ['review', 'Reviews'], ['road_report', 'Road reports']]
+
 const HIDDEN_LABELS = { place: 'Place', review: 'Review', road_report: 'Road report' }
 
 function HiddenQueue() {
-  const [items, setItems] = useState([])
-  const [pictures, setPictures] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [query, patch, goto] = useQueryState({ sort: 'newest' })
+  const { data, items, loading, error: loadError, setItems, reload } = useServerList(fetchHidden, query)
+  const [allPictures, setPictures] = useState([])
+  const [actionError, setError] = useState(null)
+  const error = actionError ?? loadError
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([listHiddenContent(controller.signal), listHiddenPictures(controller.signal)])
-      .then(([content, pics]) => { setItems(content.results); setPictures(pics); setError(null) })
-      .catch((err) => { if (err.name !== 'AbortError') setError(err.message) })
-      .finally(() => setLoading(false))
+    listHiddenPictures(controller.signal).then(setPictures).catch(() => {})
     return () => controller.abort()
   }, [])
+  // Hidden pictures are few and arrive in one list; show them on the first page when they match.
+  const needle = query.q.toLowerCase()
+  const pictures = query.page === 1 && (query.filter === '' || query.filter === 'media')
+    ? allPictures.filter((p) => !needle || `${p.owner} ${p.purpose} ${p.review_note ?? ''}`.toLowerCase().includes(needle))
+    : []
 
   async function restore(item) {
     setBusy(item.target_id); setError(null)
     try {
       await restoreContent(item.target_type, item.target_id)
-      setItems((current) => current.filter((i) => i.target_id !== item.target_id))
+      setItems((current) => current.filter((i) => i.target_id !== item.target_id)); reload()
     } catch (err) { setError(err.message) } finally { setBusy(null) }
   }
 
@@ -124,8 +132,9 @@ function HiddenQueue() {
 
   return (
     <>
+      <QueueBar query={query} onChange={patch} placeholder="Search hidden content…" filters={[{ key: 'filter', label: 'Type', options: [...TARGET_TYPES, ['media', 'Pictures and videos']] }]} sorts={[['newest', 'Newest first'], ['oldest', 'Oldest first'], ['label', 'Name A–Z']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading ? <p className="cm-muted">Loading…</p> : items.length + pictures.length === 0 ? (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length + pictures.length === 0 ? (
         <p className="cm-muted">Nothing is hidden.</p>
       ) : (
         <ul className="cm-queue">
@@ -154,40 +163,24 @@ function HiddenQueue() {
           ))}
         </ul>
       )}
+      <Pager data={data} onPage={goto} />
     </>
   )
 }
 
 function FlagQueue() {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [query, patch, goto] = useQueryState({ sort: 'newest' })
+  const { data, items, loading, error: loadError, setItems, reload } = useServerList(fetchFlags, query)
+  const [actionError, setError] = useState(null)
+  const error = actionError ?? loadError
   const [busyId, setBusyId] = useState(null)
-
-  const load = useCallback(async (signal) => {
-    setLoading(true)
-    try {
-      setItems((await listFlags(signal)).results)
-      setError(null)
-    } catch (err) {
-      if (err.name !== 'AbortError') setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    load(controller.signal)
-    return () => controller.abort()
-  }, [load])
 
   async function decide(flag, action) {
     setBusyId(flag.id); setError(null)
     try {
       await resolveFlag(flag.id, action)
       // One decision closes every open flag on the same item.
-      setItems((current) => current.filter((f) => !(f.target_type === flag.target_type && f.target_id === flag.target_id)))
+      setItems((current) => current.filter((f) => !(f.target_type === flag.target_type && f.target_id === flag.target_id))); reload()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -197,8 +190,9 @@ function FlagQueue() {
 
   return (
     <>
+      <QueueBar query={query} onChange={patch} placeholder="Search notes, reporter or id…" filters={[{ key: 'filter', label: 'Type', options: TARGET_TYPES }, { key: 'reason', label: 'Reason', options: [['', 'Any reason'], ...FLAG_REASONS.map((r) => [r.value, r.label])] }]} sorts={[['newest', 'Newest first'], ['oldest', 'Oldest first']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
         <p className="cm-muted">No open flags.</p>
       ) : (
         <ul className="cm-queue">
@@ -220,30 +214,24 @@ function FlagQueue() {
           ))}
         </ul>
       )}
+      <Pager data={data} onPage={goto} />
     </>
   )
 }
 
 function AppealQueue() {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [query, patch, goto] = useQueryState({ sort: 'oldest', filter: 'open' })
+  const { data, items, loading, error: loadError, setItems, reload } = useServerList(fetchAppeals, query)
+  const [actionError, setError] = useState(null)
+  const error = actionError ?? loadError
   const [busyId, setBusyId] = useState(null)
   const [replies, setReplies] = useState({})
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listAppealQueue(controller.signal)
-      .then((data) => { setItems(data.results); setLoading(false) })
-      .catch((err) => { if (err.name !== 'AbortError') { setError(err.message); setLoading(false) } })
-    return () => controller.abort()
-  }, [])
 
   async function decide(appeal, decision) {
     setBusyId(appeal.id); setError(null)
     try {
       await decideAppeal(appeal.id, decision, (replies[appeal.id] ?? '').trim())
-      setItems((current) => current.filter((a) => a.id !== appeal.id))
+      setItems((current) => current.filter((a) => a.id !== appeal.id)); reload()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -253,8 +241,9 @@ function AppealQueue() {
 
   return (
     <>
+      <QueueBar query={query} onChange={patch} placeholder="Search label, message or person…" filters={[{ key: 'filter', label: 'Status', options: [['open', 'Open'], ['restored', 'Accepted'], ['denied', 'Declined'], ['all', 'All']] }, { key: 'type', label: 'Type', options: [['', 'All types'], ['place', 'Places'], ['road_report', 'Road reports'], ['review', 'Reviews'], ['media', 'Pictures and videos']] }]} sorts={[['oldest', 'Oldest first'], ['newest', 'Newest first']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
         <p className="cm-muted">No open appeals.</p>
       ) : (
         <ul className="cm-queue">
@@ -274,27 +263,20 @@ function AppealQueue() {
           ))}
         </ul>
       )}
+      <Pager data={data} onPage={goto} />
     </>
   )
 }
 
 function ActivityLog() {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listAuditLog(controller.signal)
-      .then((data) => { setItems(data.results); setLoading(false) })
-      .catch((err) => { if (err.name !== 'AbortError') { setError(err.message); setLoading(false) } })
-    return () => controller.abort()
-  }, [])
+  const [query, patch, goto] = useQueryState({ sort: 'newest' })
+  const { data, items, loading, error } = useServerList(fetchAudit, query)
 
   return (
     <>
+      <QueueBar query={query} onChange={patch} placeholder="Search action, item or moderator…" filters={[{ key: 'filter', label: 'Action', options: [['', 'All actions'], ['place', 'Places'], ['media', 'Pictures and videos'], ['road_report', 'Road reports'], ['review', 'Reviews'], ['flag', 'Flags'], ['appeal', 'Appeals']] }]} sorts={[['newest', 'Newest first'], ['oldest', 'Oldest first']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
         <p className="cm-muted">No moderator activity yet.</p>
       ) : (
         <ul className="cm-queue">
@@ -308,6 +290,7 @@ function ActivityLog() {
           ))}
         </ul>
       )}
+      <Pager data={data} onPage={goto} />
     </>
   )
 }
@@ -412,27 +395,25 @@ function SubmissionCard({ group, templates, onDone }) {
 }
 
 function SubmissionQueue() {
-  const [groups, setGroups] = useState([])
-  const [templates, setTemplates] = useState({ place: [], road_report: [], media: [] })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const load = useCallback(async (signal) => {
-    try {
-      const data = await listSubmissions(signal)
-      setGroups(data.results); setTemplates(data.templates); setError(null)
-    } catch (err) { if (err.name !== 'AbortError') setError(err.message) } finally { setLoading(false) }
-  }, [])
-  useEffect(() => { const c = new AbortController(); load(c.signal); return () => c.abort() }, [load])
+  const [query, patch, goto] = useQueryState({ sort: 'oldest' })
+  const { data, items: groups, loading, error, reload } = useServerList(fetchSubmissions, query)
+  const templates = data?.templates ?? { place: [], road_report: [], media: [] }
 
   return (
     <>
+      <QueueBar query={query} onChange={patch} placeholder="Search name, author or details…"
+        filters={[
+          { key: 'filter', label: 'Type', options: [['', 'Places and reports'], ['place', 'Places'], ['road_report', 'Road reports']] },
+          { key: 'kind', label: 'Needs', options: [['', 'Everything'], ['with_media', 'Has new media'], ['decision', 'Place awaiting decision']] },
+        ]}
+        sorts={[['oldest', 'Oldest first'], ['newest', 'Newest first'], ['most_media', 'Most new media'], ['author', 'Author A–Z']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading ? <p className="cm-muted">Loading…</p> : groups.length === 0 ? <p className="cm-muted">Nothing is waiting.</p> : (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : groups.length === 0 ? <p className="cm-muted">Nothing is waiting.</p> : (
         <ul className="cm-queue sub-list">
-          {groups.map((g) => <SubmissionCard key={`${g.target_type}-${g.target_id}`} group={g} templates={templates} onDone={() => load()} />)}
+          {groups.map((g) => <SubmissionCard key={`${g.target_type}-${g.target_id}`} group={g} templates={templates} onDone={reload} />)}
         </ul>
       )}
+      <Pager data={data} onPage={goto} />
     </>
   )
 }
