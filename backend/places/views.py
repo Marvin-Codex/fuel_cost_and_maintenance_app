@@ -608,6 +608,18 @@ class HiddenContentView(APIView):
                 items.append({'target_type': 'road_report', 'target_id': str(r.pk), 'label': r.get_kind_display(),
                               'detail': (r.note or '')[:120], 'note': r.review_note, 'at': r.created_at,
                               'expired': r.expires_at <= timezone.now()})
+        if want in (None, '', 'media'):
+            from gallery.models import Media
+            from gallery.views import file_url
+            for m in Media.objects.filter(status__in=[Media.Status.HIDDEN, Media.Status.REJECTED],
+                                          purpose__in=[Media.Purpose.PLACE, Media.Purpose.REPORT]) \
+                    .select_related('owner').order_by('-created_at')[:self.LIMIT]:
+                noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
+                items.append({'target_type': 'media', 'target_id': str(m.pk),
+                              'label': f'{m.get_status_display()} {noun}',
+                              'detail': f'{m.purpose} · from {m.owner.get_username()}', 'note': m.review_note,
+                              'at': m.created_at, 'thumb_url': file_url(request, m.thumb),
+                              'url': file_url(request, m.file), 'kind': m.kind})
         items = [i for i in items if matches(p.get('q'), i['label'], i['detail'], i['note'])]
         sort = p.get('sort')
         if sort == 'label':
@@ -618,6 +630,17 @@ class HiddenContentView(APIView):
         return paged_response(meta, rows)
 
     def post(self, request):
+        if request.data.get('target_type') == 'media':
+            from gallery.models import Media
+            m = Media.objects.filter(pk=str(request.data.get('target_id')),
+                                     status__in=[Media.Status.HIDDEN, Media.Status.REJECTED]).first()
+            if m is None:
+                return Response({'detail': 'That is not hidden.'}, status=400)
+            m.status = Media.Status.APPROVED
+            m.review_note = ''
+            m.save(update_fields=['status', 'review_note'])
+            moderation.record(request.user, 'media.restore', 'media', m.pk, f'{m.kind} on {m.purpose}')
+            return Response({'restored': True})
         target = moderation.get_target(request.data.get('target_type'), request.data.get('target_id'))
         if target is None:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)

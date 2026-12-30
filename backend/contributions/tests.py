@@ -137,3 +137,20 @@ class QueueToolsTests(APITestCase):
             body = self.client.get(url + '?q=zzz&sort=oldest').json()
             self.assertEqual(body['count'], 0, url)
             self.assertIn('pages', body, url)
+
+
+class HiddenMediaPagingTests(APITestCase):
+    def test_hidden_and_rejected_media_are_paged_with_the_rest_and_restorable(self):
+        mod = User.objects.create_user('mod3', password='x-pass-1234', is_staff=True)
+        au = User.objects.create_user('au3', password='x-pass-1234')
+        pid = uuid.uuid4()
+        made = [make_media(au, 'place', pid, status='rejected' if i % 2 else 'hidden') for i in range(23)]
+        self.client.force_authenticate(mod)
+        r = self.client.get('/api/v1/community-hidden/?type=media').json()
+        self.assertEqual((r['count'], r['pages'], len(r['results'])), (23, 2, 20))
+        self.assertEqual(self.client.get('/api/v1/community-hidden/?type=media&page=2').json()['results'].__len__(), 3)
+        self.assertEqual(self.client.get('/api/v1/community-hidden/?type=place').json()['count'], 0)
+        res = self.client.post('/api/v1/community-hidden/', {'target_type': 'media', 'target_id': str(made[0].pk)}, format='json')
+        self.assertEqual(res.status_code, 200)
+        made[0].refresh_from_db()
+        self.assertEqual(made[0].status, 'approved')

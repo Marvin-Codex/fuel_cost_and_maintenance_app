@@ -259,30 +259,9 @@ class _HiddenQueueState extends State<_HiddenQueue> {
     try {
       final content = await widget.api
           .request('GET', '/api/v1/community-hidden/', query: _query.params);
-      final pics = await widget.api
-          .request('GET', '/api/v1/media/pending/', query: {'status': 'hidden'});
-      if (content.statusCode != 200 || pics.statusCode != 200) {
-        throw Exception('Could not load hidden content.');
-      }
+      if (content.statusCode != 200) throw Exception('Could not load hidden content.');
       final contentBody = jsonDecode(content.body) as Map;
       final items = _maps(contentBody['results']);
-      final type = _query.filters['type'] ?? '';
-      final needle = _query.q.toLowerCase();
-      // Hidden pictures arrive as one short list; show them on the first page when they match.
-      for (final p in _maps(jsonDecode(pics.body))) {
-        if (_query.page != 1 || !(type.isEmpty || type == 'media')) break;
-        if (needle.isNotEmpty &&
-            !'${p['owner']} ${p['purpose']} ${p['review_note'] ?? ''}'.toLowerCase().contains(needle)) {
-          continue;
-        }
-        items.add({
-          'target_type': 'media',
-          'target_id': p['id'],
-          'label': 'Hidden ${p['kind'] == 'video' ? 'video' : 'picture'}',
-          'detail': '${p['purpose']} · from ${p['owner']}',
-          'thumb': p['thumb_url'],
-        });
-      }
       if (mounted) {
         setState(() {
           _items = items;
@@ -361,10 +340,10 @@ class _HiddenQueueState extends State<_HiddenQueue> {
           final detail = '${item['detail'] ?? ''}';
           return Card(
             child: ListTile(
-              leading: item['thumb'] != null
+              leading: item['thumb_url'] != null
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.network('${item['thumb']}',
+                      child: Image.network('${item['thumb_url']}',
                           width: 56,
                           height: 56,
                           fit: BoxFit.cover,

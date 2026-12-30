@@ -1,6 +1,6 @@
 import './Contributions.css'
-import { useEffect, useState } from 'react'
-import { FLAG_REASONS, acceptPlaceEdit, listAuditLog, listFlags, listHiddenContent, listHiddenPictures, restoreContent, reviewPicture, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
+import { useState } from 'react'
+import { FLAG_REASONS, acceptPlaceEdit, listAuditLog, listFlags, listHiddenContent, restoreContent, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
 import { decideAppeal, listAppealQueue } from '../api/appeals'
 import { listSubmissions, reviewSubmission } from '../api/contributions'
 import { Pager, QueueBar, useQueryState, useServerList } from '../components/QueueTools'
@@ -92,27 +92,16 @@ const fetchAudit = (query, signal) => listAuditLog(signal, toParams(query, { act
 const fetchHidden = (query, signal) => listHiddenContent(signal, toParams(query, { type: query.filter }))
 const fetchSubmissions = (query, signal) => listSubmissions(signal, toParams(query, { type: query.filter, kind: query.kind }))
 const TARGET_TYPES = [['', 'All types'], ['place', 'Places'], ['review', 'Reviews'], ['road_report', 'Road reports']]
+const HIDDEN_TYPES = [...TARGET_TYPES, ['media', 'Pictures and videos']]
 
-const HIDDEN_LABELS = { place: 'Place', review: 'Review', road_report: 'Road report' }
+const HIDDEN_LABELS = { place: 'Place', review: 'Review', road_report: 'Road report', media: 'Media' }
 
 function HiddenQueue() {
   const [query, patch, goto] = useQueryState({ sort: 'newest' })
   const { data, items, loading, error: loadError, setItems, reload } = useServerList(fetchHidden, query)
-  const [allPictures, setPictures] = useState([])
   const [actionError, setError] = useState(null)
   const error = actionError ?? loadError
   const [busy, setBusy] = useState(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listHiddenPictures(controller.signal).then(setPictures).catch(() => {})
-    return () => controller.abort()
-  }, [])
-  // Hidden pictures are few and arrive in one list; show them on the first page when they match.
-  const needle = query.q.toLowerCase()
-  const pictures = query.page === 1 && (query.filter === '' || query.filter === 'media')
-    ? allPictures.filter((p) => !needle || `${p.owner} ${p.purpose} ${p.review_note ?? ''}`.toLowerCase().includes(needle))
-    : []
 
   async function restore(item) {
     setBusy(item.target_id); setError(null)
@@ -122,42 +111,23 @@ function HiddenQueue() {
     } catch (err) { setError(err.message) } finally { setBusy(null) }
   }
 
-  async function restorePicture(pic) {
-    setBusy(pic.id); setError(null)
-    try {
-      await reviewPicture(pic.id, 'approve')
-      setPictures((current) => current.filter((p) => p.id !== pic.id))
-    } catch (err) { setError(err.message) } finally { setBusy(null) }
-  }
-
   return (
     <>
-      <QueueBar query={query} onChange={patch} placeholder="Search hidden content…" filters={[{ key: 'filter', label: 'Type', options: [...TARGET_TYPES, ['media', 'Pictures and videos']] }]} sorts={[['newest', 'Newest first'], ['oldest', 'Oldest first'], ['label', 'Name A–Z']]} />
+      <QueueBar query={query} onChange={patch} placeholder="Search hidden content…" filters={[{ key: 'filter', label: 'Type', options: HIDDEN_TYPES }]} sorts={[['newest', 'Newest first'], ['oldest', 'Oldest first'], ['label', 'Name A–Z']]} />
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length + pictures.length === 0 ? (
+      {loading && !data ? <p className="cm-muted">Loading…</p> : items.length === 0 ? (
         <p className="cm-muted">Nothing is hidden.</p>
       ) : (
         <ul className="cm-queue">
           {items.map((item) => (
             <li key={`${item.target_type}-${item.target_id}`}>
+              {item.thumb_url ? <a href={item.url} target="_blank" rel="noreferrer">{item.kind === 'video' ? '▶ ' : ''}<img src={item.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a> : null}
               <div>
                 <strong>{item.label}</strong>
-                <small>{HIDDEN_LABELS[item.target_type] ?? item.target_type}{item.detail ? ` · ${item.detail}` : ''}{item.expired ? ' · already expired' : ''}</small>
+                <small>{HIDDEN_LABELS[item.target_type] ?? item.target_type}{item.detail ? ` · ${item.detail}` : ''}{item.note ? ` · ${item.note}` : ''}{item.expired ? ' · already expired' : ''}</small>
               </div>
               <div className="cm-row">
                 <button type="button" className="ghost" disabled={busy === item.target_id} onClick={() => restore(item)}>Unhide</button>
-              </div>
-            </li>
-          ))}
-          {pictures.map((pic) => (
-            <li key={pic.id}>
-              <a href={pic.url} target="_blank" rel="noreferrer">{pic.kind === 'video' ? '▶ ' : ''}<img src={pic.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a>
-              <div>
-                <strong>Hidden {pic.kind === 'video' ? 'video' : 'picture'}</strong>
-                <small>{pic.purpose} · from {pic.owner}</small>
-              </div>
-              <div className="cm-row">
-                <button type="button" className="ghost" disabled={busy === pic.id} onClick={() => restorePicture(pic)}>Unhide</button>
               </div>
             </li>
           ))}
