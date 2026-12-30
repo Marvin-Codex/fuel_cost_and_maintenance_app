@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import '../../widgets/offline_notice.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,163 @@ import '../../services/api_service.dart';
 import 'incident_stats_page.dart';
 import 'map_api.dart';
 import 'map_models.dart';
+
+/// Search / filter / sort / page state shared by every moderation queue. Filter keys are the
+/// API's own parameter names.
+class _Q {
+  _Q({this.q = '', Map<String, String>? filters, this.sort = '', this.page = 1})
+      : filters = filters ?? {};
+  String q;
+  Map<String, String> filters;
+  String sort;
+  int page;
+
+  _Q copy({String? q, Map<String, String>? filters, String? sort, int? page}) => _Q(
+      q: q ?? this.q, filters: filters ?? {...this.filters}, sort: sort ?? this.sort, page: page ?? this.page);
+
+  Map<String, String> get params => {
+        if (q.isNotEmpty) 'q': q,
+        if (sort.isNotEmpty) 'sort': sort,
+        'page': '$page',
+        for (final e in filters.entries) if (e.value.isNotEmpty) e.key: e.value,
+      };
+}
+
+class _FilterSpec {
+  const _FilterSpec(this.key, this.label, this.options);
+  final String key;
+  final String label;
+  final List<(String, String)> options;
+}
+
+/// Search box plus filter and sort dropdowns; every change goes back to page 1.
+class _QueueControls extends StatefulWidget {
+  const _QueueControls({
+    required this.query,
+    required this.onChanged,
+    this.filters = const [],
+    this.sorts = const [],
+    this.hint = 'Search',
+  });
+  final _Q query;
+  final void Function(_Q) onChanged;
+  final List<_FilterSpec> filters;
+  final List<(String, String)> sorts;
+  final String hint;
+
+  @override
+  State<_QueueControls> createState() => _QueueControlsState();
+}
+
+class _QueueControlsState extends State<_QueueControls> {
+  late final _text = TextEditingController(text: widget.query.q);
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  Widget _drop(String label, String value, List<(String, String)> options, void Function(String) on) {
+    return DropdownButton<String>(
+      value: options.any((o) => o.$1 == value) ? value : options.first.$1,
+      isDense: true,
+      underline: const SizedBox.shrink(),
+      hint: Text(label),
+      items: [for (final o in options) DropdownMenuItem(value: o.$1, child: Text(o.$2))],
+      onChanged: (v) => on(v ?? ''),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.query;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(children: [
+        TextField(
+          controller: _text,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: const Icon(Icons.search),
+            hintText: widget.hint,
+            suffixIcon: _text.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _text.clear();
+                      widget.onChanged(q.copy(q: '', page: 1));
+                    }),
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (v) {
+            _debounce?.cancel();
+            _debounce = Timer(const Duration(milliseconds: 400),
+                () => widget.onChanged(q.copy(q: v.trim(), page: 1)));
+            setState(() {});
+          },
+          onSubmitted: (v) => widget.onChanged(q.copy(q: v.trim(), page: 1)),
+        ),
+        if (widget.filters.isNotEmpty || widget.sorts.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final f in widget.filters) ...[
+                _drop(f.label, q.filters[f.key] ?? '', f.options,
+                    (v) => widget.onChanged(q.copy(filters: {...q.filters, f.key: v}, page: 1))),
+                const SizedBox(width: 16),
+              ],
+              if (widget.sorts.isNotEmpty)
+                _drop('Sort', q.sort, widget.sorts, (v) => widget.onChanged(q.copy(sort: v, page: 1))),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+class _PagerBar extends StatelessWidget {
+  const _PagerBar({required this.meta, required this.onPage});
+  final PageMeta? meta;
+  final void Function(int) onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = meta;
+    if (m == null) return const SizedBox.shrink();
+    if (m.pages <= 1) {
+      return Padding(
+        padding: const EdgeInsets.all(6),
+        child: Text('${m.count} ${m.count == 1 ? 'result' : 'results'}',
+            style: Theme.of(context).textTheme.bodySmall),
+      );
+    }
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      IconButton(
+          tooltip: 'Previous page',
+          onPressed: m.page > 1 ? () => onPage(m.page - 1) : null,
+          icon: const Icon(Icons.chevron_left)),
+      Text('Page ${m.page} of ${m.pages} - ${m.count} results'),
+      IconButton(
+          tooltip: 'Next page',
+          onPressed: m.page < m.pages ? () => onPage(m.page + 1) : null,
+          icon: const Icon(Icons.chevron_right)),
+    ]);
+  }
+}
+
+const _typeOptions = [
+  ('', 'All types'),
+  ('place', 'Places'),
+  ('review', 'Reviews'),
+  ('road_report', 'Road reports'),
+];
+const _newestFirst = [('newest', 'Newest first'), ('oldest', 'Oldest first')];
+const _oldestFirst = [('oldest', 'Oldest first'), ('newest', 'Newest first')];
 
 /// Staff-only queue of places waiting for review.
 ///
@@ -79,6 +237,8 @@ class _HiddenQueue extends StatefulWidget {
 }
 
 class _HiddenQueueState extends State<_HiddenQueue> {
+  _Q _query = _Q(sort: 'newest');
+  PageMeta? _meta;
   List<Map<String, dynamic>> _items = const [];
   bool _loading = true;
   String? _error;
@@ -97,14 +257,24 @@ class _HiddenQueueState extends State<_HiddenQueue> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final content = await widget.api.request('GET', '/api/v1/community-hidden/');
+      final content = await widget.api
+          .request('GET', '/api/v1/community-hidden/', query: _query.params);
       final pics = await widget.api
           .request('GET', '/api/v1/media/pending/', query: {'status': 'hidden'});
       if (content.statusCode != 200 || pics.statusCode != 200) {
         throw Exception('Could not load hidden content.');
       }
-      final items = _maps((jsonDecode(content.body) as Map)['results']);
+      final contentBody = jsonDecode(content.body) as Map;
+      final items = _maps(contentBody['results']);
+      final type = _query.filters['type'] ?? '';
+      final needle = _query.q.toLowerCase();
+      // Hidden pictures arrive as one short list; show them on the first page when they match.
       for (final p in _maps(jsonDecode(pics.body))) {
+        if (_query.page != 1 || !(type.isEmpty || type == 'media')) break;
+        if (needle.isNotEmpty &&
+            !'${p['owner']} ${p['purpose']} ${p['review_note'] ?? ''}'.toLowerCase().contains(needle)) {
+          continue;
+        }
         items.add({
           'target_type': 'media',
           'target_id': p['id'],
@@ -116,6 +286,7 @@ class _HiddenQueueState extends State<_HiddenQueue> {
       if (mounted) {
         setState(() {
           _items = items;
+          _meta = PageMeta.from(contentBody);
           _error = null;
         });
       }
@@ -155,8 +326,27 @@ class _HiddenQueueState extends State<_HiddenQueue> {
     }
   }
 
+  void _setQuery(_Q q) {
+    _query = q;
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      _QueueControls(
+        hint: 'Search hidden content',
+        query: _query,
+        filters: const [_FilterSpec('type', 'Type', [..._typeOptions, ('media', 'Pictures and videos')])],
+        sorts: _newestFirst + const [('label', 'Name A-Z')],
+        onChanged: _setQuery,
+      ),
+      Expanded(child: _body(context)),
+      _PagerBar(meta: _meta, onPage: (p) => _setQuery(_query.copy(page: p))),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
     if (_items.isEmpty) return const Center(child: Text('Nothing is hidden.'));
@@ -204,6 +394,8 @@ class _FlagsQueue extends StatefulWidget {
 }
 
 class _FlagsQueueState extends State<_FlagsQueue> {
+  _Q _query = _Q(sort: 'newest');
+  PageMeta? _meta;
   late final MapApi _map = MapApi(widget.api);
   List<ModFlag> _items = const [];
   bool _loading = true;
@@ -222,8 +414,13 @@ class _FlagsQueueState extends State<_FlagsQueue> {
       _error = null;
     });
     try {
-      final items = await _map.openFlags();
-      if (mounted) setState(() => _items = items);
+      final items = await _map.openFlags(query: _query.params);
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _meta = _map.lastMeta;
+        });
+      }
     } on MapApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -250,8 +447,27 @@ class _FlagsQueueState extends State<_FlagsQueue> {
     }
   }
 
+  void _setQuery(_Q q) {
+    _query = q;
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      _QueueControls(
+        hint: 'Search notes or reporter',
+        query: _query,
+        filters: const [_FilterSpec('target_type', 'Type', _typeOptions), _FilterSpec('reason', 'Reason', [('', 'Any reason'), ('spam', 'Spam or fake'), ('wrong_info', 'Wrong information'), ('closed', 'Closed'), ('offensive', 'Offensive'), ('duplicate', 'Duplicate'), ('other', 'Other')])],
+        sorts: _newestFirst,
+        onChanged: _setQuery,
+      ),
+      Expanded(child: _body(context)),
+      _PagerBar(meta: _meta, onPage: (p) => _setQuery(_query.copy(page: p))),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return RefreshIndicator(
@@ -355,6 +571,8 @@ class _ActivityLog extends StatefulWidget {
 }
 
 class _ActivityLogState extends State<_ActivityLog> {
+  _Q _query = _Q(sort: 'newest');
+  PageMeta? _meta;
   late final MapApi _map = MapApi(widget.api);
   List<AuditEntry> _items = const [];
   bool _loading = true;
@@ -372,8 +590,13 @@ class _ActivityLogState extends State<_ActivityLog> {
       _error = null;
     });
     try {
-      final items = await _map.auditLog();
-      if (mounted) setState(() => _items = items);
+      final items = await _map.auditLog(query: _query.params);
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _meta = _map.lastMeta;
+        });
+      }
     } on MapApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -388,8 +611,27 @@ class _ActivityLogState extends State<_ActivityLog> {
     return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
   }
 
+  void _setQuery(_Q q) {
+    _query = q;
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      _QueueControls(
+        hint: 'Search action, item or moderator',
+        query: _query,
+        filters: const [_FilterSpec('action', 'Action', [('', 'All actions'), ('place', 'Places'), ('media', 'Pictures and videos'), ('road_report', 'Road reports'), ('review', 'Reviews'), ('flag', 'Flags'), ('appeal', 'Appeals')])],
+        sorts: _newestFirst,
+        onChanged: _setQuery,
+      ),
+      Expanded(child: _body(context)),
+      _PagerBar(meta: _meta, onPage: (p) => _setQuery(_query.copy(page: p))),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
@@ -456,6 +698,8 @@ class _EditsQueue extends StatefulWidget {
 }
 
 class _EditsQueueState extends State<_EditsQueue> {
+  _Q _query = _Q(sort: 'oldest');
+  PageMeta? _meta;
   late final MapApi _map = MapApi(widget.api);
   List<ModEdit> _items = const [];
   bool _loading = true;
@@ -474,8 +718,13 @@ class _EditsQueueState extends State<_EditsQueue> {
       _error = null;
     });
     try {
-      final items = await _map.pendingEdits();
-      if (mounted) setState(() => _items = items);
+      final items = await _map.pendingEdits(query: _query.params);
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _meta = _map.lastMeta;
+        });
+      }
     } on MapApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -502,8 +751,27 @@ class _EditsQueueState extends State<_EditsQueue> {
     }
   }
 
+  void _setQuery(_Q q) {
+    _query = q;
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      _QueueControls(
+        hint: 'Search place or suggester',
+        query: _query,
+        filters: const <_FilterSpec>[],
+        sorts: _oldestFirst,
+        onChanged: _setQuery,
+      ),
+      Expanded(child: _body(context)),
+      _PagerBar(meta: _meta, onPage: (p) => _setQuery(_query.copy(page: p))),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return RefreshIndicator(
@@ -605,6 +873,8 @@ class _AppealsQueue extends StatefulWidget {
 }
 
 class _AppealsQueueState extends State<_AppealsQueue> {
+  _Q _query = _Q(sort: 'oldest', filters: {'status': 'open'});
+  PageMeta? _meta;
   List<Map<String, dynamic>> _items = const [];
   bool _loading = true;
   String? _error;
@@ -618,11 +888,13 @@ class _AppealsQueueState extends State<_AppealsQueue> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await widget.api.request('GET', '/api/v1/appeals/queue/');
+      final res = await widget.api.request('GET', '/api/v1/appeals/queue/', query: _query.params);
       if (res.statusCode != 200) throw Exception('Could not load appeals.');
-      final data = (jsonDecode(res.body) as Map)['results'] as List? ?? const [];
+      final body = jsonDecode(res.body) as Map;
+      final data = body['results'] as List? ?? const [];
       if (mounted) {
         setState(() {
+          _meta = PageMeta.from(body);
           _items = [for (final e in data) if (e is Map) Map<String, dynamic>.from(e)];
           _error = null;
         });
@@ -688,8 +960,27 @@ class _AppealsQueueState extends State<_AppealsQueue> {
     }
   }
 
+  void _setQuery(_Q q) {
+    _query = q;
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      _QueueControls(
+        hint: 'Search label, message or person',
+        query: _query,
+        filters: const [_FilterSpec('status', 'Status', [('open', 'Open'), ('restored', 'Accepted'), ('denied', 'Declined'), ('all', 'All')]), _FilterSpec('type', 'Type', [..._typeOptions, ('media', 'Pictures and videos')])],
+        sorts: _oldestFirst,
+        onChanged: _setQuery,
+      ),
+      Expanded(child: _body(context)),
+      _PagerBar(meta: _meta, onPage: (p) => _setQuery(_query.copy(page: p))),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
     return RefreshIndicator(
@@ -736,6 +1027,8 @@ class _SubmissionsQueue extends StatefulWidget {
 }
 
 class _SubmissionsQueueState extends State<_SubmissionsQueue> {
+  _Q _query = _Q(sort: 'oldest');
+  PageMeta? _meta;
   List<Map<String, dynamic>> _groups = const [];
   Map<String, List<String>> _templates = const {};
   bool _loading = true;
@@ -750,7 +1043,8 @@ class _SubmissionsQueueState extends State<_SubmissionsQueue> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await widget.api.request('GET', '/api/v1/contributions/submissions/');
+      final res = await widget.api
+          .request('GET', '/api/v1/contributions/submissions/', query: _query.params);
       if (res.statusCode != 200) throw Exception('Could not load submissions.');
       final body = jsonDecode(res.body) as Map;
       final templates = <String, List<String>>{};
@@ -759,6 +1053,7 @@ class _SubmissionsQueueState extends State<_SubmissionsQueue> {
       });
       if (mounted) {
         setState(() {
+          _meta = PageMeta.from(body);
           _groups = [for (final g in (body['results'] as List)) Map<String, dynamic>.from(g as Map)];
           _templates = templates;
           _error = null;
@@ -775,8 +1070,27 @@ class _SubmissionsQueueState extends State<_SubmissionsQueue> {
     }
   }
 
+  void _setQuery(_Q q) {
+    _query = q;
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      _QueueControls(
+        hint: 'Search name, author or details',
+        query: _query,
+        filters: const [_FilterSpec('type', 'Type', [('', 'Places and reports'), ('place', 'Places'), ('road_report', 'Road reports')]), _FilterSpec('kind', 'Needs', [('', 'Everything'), ('with_media', 'Has new media'), ('decision', 'Place awaiting decision')])],
+        sorts: const [('oldest', 'Oldest first'), ('newest', 'Newest first'), ('most_media', 'Most new media'), ('author', 'Author A-Z')],
+        onChanged: _setQuery,
+      ),
+      Expanded(child: _body(context)),
+      _PagerBar(meta: _meta, onPage: (p) => _setQuery(_query.copy(page: p))),
+    ]);
+  }
+
+  Widget _body(BuildContext context) {
     if (_loading && _groups.isEmpty) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
     return RefreshIndicator(

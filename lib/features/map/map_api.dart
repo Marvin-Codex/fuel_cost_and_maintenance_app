@@ -282,8 +282,12 @@ class MapApi {
           'Saved on your phone. Your flag will be sent when you are back online.');
 
   // ---- staff only (server-enforced) ----
-  Future<List<ModEdit>> pendingEdits() async {
-    final data = await _call('GET', '/api/v1/place-edits/');
+  /// Paging info of the most recent moderation list call (edits, flags, activity).
+  PageMeta? lastMeta;
+
+  Future<List<ModEdit>> pendingEdits({Map<String, String>? query}) async {
+    final data = await _call('GET', '/api/v1/place-edits/', query: query);
+    lastMeta = PageMeta.from(data);
     return ((data as Map<String, dynamic>)['results'] as List)
         .whereType<Map<String, dynamic>>()
         .map(ModEdit.fromJson)
@@ -296,8 +300,9 @@ class MapApi {
   Future<void> rejectEdit(String id) =>
       _call('POST', '/api/v1/place-edits/$id/reject/');
 
-  Future<List<ModFlag>> openFlags() async {
-    final data = await _call('GET', '/api/v1/community-flags/');
+  Future<List<ModFlag>> openFlags({Map<String, String>? query}) async {
+    final data = await _call('GET', '/api/v1/community-flags/', query: query);
+    lastMeta = PageMeta.from(data);
     return ((data as Map<String, dynamic>)['results'] as List)
         .whereType<Map<String, dynamic>>()
         .map(ModFlag.fromJson)
@@ -308,8 +313,9 @@ class MapApi {
   Future<void> resolveFlag(String id, String action) =>
       _call('POST', '/api/v1/community-flags/$id/resolve/', body: {'action': action});
 
-  Future<List<AuditEntry>> auditLog() async {
-    final data = await _call('GET', '/api/v1/community-audit/');
+  Future<List<AuditEntry>> auditLog({Map<String, String>? query}) async {
+    final data = await _call('GET', '/api/v1/community-audit/', query: query);
+    lastMeta = PageMeta.from(data);
     return ((data as Map<String, dynamic>)['results'] as List)
         .whereType<Map<String, dynamic>>()
         .map(AuditEntry.fromJson)
@@ -532,5 +538,20 @@ class MapApi {
       if (value is String) return value;
     }
     return null;
+  }
+}
+
+
+/// {count, page, pages} that every moderation list answers with.
+class PageMeta {
+  const PageMeta(this.count, this.page, this.pages);
+  final int count;
+  final int page;
+  final int pages;
+
+  static PageMeta? from(Object? data) {
+    if (data is! Map) return null;
+    int n(Object? v, int d) => v is int ? v : int.tryParse('$v') ?? d;
+    return PageMeta(n(data['count'], 0), n(data['page'], 1), n(data['pages'], 1));
   }
 }
