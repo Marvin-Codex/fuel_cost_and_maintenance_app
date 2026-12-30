@@ -44,6 +44,8 @@ import 'features/analytics/fuel_anomalies.dart';
 import 'services/push_service.dart';
 import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
+import 'screens/notifications_page.dart';
+import 'services/notification_inbox.dart';
 import 'widgets/cost_dashboard.dart';
 import 'widgets/pull_to_refresh.dart';
 import 'widgets/upgrade_prompt.dart';
@@ -184,6 +186,7 @@ class _DashboardPageState extends State<DashboardPage> {
   late final SyncService _sync = SyncService(_api, _appDatabase);
   bool _syncing = false;
   bool _hasSession = false;
+  int _inboxTicks = 0;
   String? _userName;
   String? _selectedVehicleId;
   Map<String, dynamic>? _dashboardSummary;
@@ -255,6 +258,10 @@ class _DashboardPageState extends State<DashboardPage> {
     _pendingSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(_tickClock);
       _updatePendingSyncCount();
+      // Every ~2 minutes while signed in, so the bell badge stays current.
+      if (_hasSession && _isOnline && ++_inboxTicks % 4 == 0) {
+        unawaited(NotificationInbox.instance.refresh(_api));
+      }
     });
     _updatePendingSyncCount();
   }
@@ -413,6 +420,7 @@ class _DashboardPageState extends State<DashboardPage> {
           _vehicleStore.rekeyed[_selectedVehicleId] ?? _selectedVehicleId;
       unawaited(VehiclePhotos.instance.sync(_api));
       unawaited(MediaOutbox.instance.flush(_api));
+      unawaited(NotificationInbox.instance.refresh(_api));
       unawaited(_restoreRemotePreferences());
       final selectedIsActive = _vehicleStore.vehicles.any(
           (vehicle) => vehicle.id == _selectedVehicleId && vehicle.isActive);
@@ -902,6 +910,7 @@ class _DashboardPageState extends State<DashboardPage> {
       await _push.unregister(_api);
       await _api.setToken(null);
       _api.setActiveWorkspace(null);
+      NotificationInbox.instance.clear();
       if (mounted) {
         setState(() {
           _hasSession = false;
@@ -1381,6 +1390,27 @@ class _DashboardPageState extends State<DashboardPage> {
       };
 
   /// Opens Billing, or asks the person to sign in first (billing belongs to an account).
+  void _openNotifications() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => NotificationsPage(
+        api: _api,
+        onOpen: (screen) {
+          switch (screen) {
+            case 'billing':
+              _openBilling();
+              break;
+            case 'maintenance':
+              setState(() => _selectedIndex = 4);
+              break;
+            case 'map':
+              setState(() => _selectedIndex = 7);
+              break;
+          }
+        },
+      ),
+    ));
+  }
+
   void _openBilling({bool welcome = false}) {
     if (!mounted) return;
     if (!_hasSession) {
@@ -2395,6 +2425,19 @@ class _DashboardPageState extends State<DashboardPage> {
               pendingCount: _pendingSyncCount,
             ),
           ),
+          if (_hasSession)
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: _openNotifications,
+              icon: ValueListenableBuilder<int>(
+                valueListenable: NotificationInbox.instance.unread,
+                builder: (_, count, __) => Badge(
+                  isLabelVisible: count > 0,
+                  label: Text(count > 9 ? '9+' : '$count'),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Billing and packages',
             onPressed: _openBilling,
