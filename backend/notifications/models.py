@@ -23,6 +23,7 @@ class Notification(models.Model):
         PLAN = 'plan', 'Package'
         REMINDER = 'reminder', 'Service reminder'
         MODERATION = 'moderation', 'Community'
+        APPEAL = 'appeal', 'Appeal'
         SYSTEM = 'system', 'Announcement'
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
@@ -47,3 +48,16 @@ class Notification(models.Model):
 
     def __str__(self):
         return f'{self.user}: {self.title}'
+
+
+class Announcement(models.Model):
+    """A message from the platform team to everyone, sent from the super-admin screen."""
+
+    title = models.CharField(max_length=140)
+    body = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    recipients = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-created_at']

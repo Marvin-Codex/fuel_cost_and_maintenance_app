@@ -229,7 +229,9 @@ class MediaReviewView(APIView):
             from notifications.service import notify
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
             notify(m.owner, 'moderation',
-                   f'Your {noun} was approved' if action == 'approve' else f'Your {noun} was not published',
-                   'It is now visible on the community map.' if action == 'approve' else 'A moderator hid it.',
-                   {'screen': 'map'})
+                   f'Your {noun} was approved' if action == 'approve' else f'Your {noun} was hidden',
+                   'It is now visible on the community map.' if action == 'approve'
+                   else 'A moderator hid it. If you think that is a mistake, you can appeal.',
+                   {'screen': 'map'} if action == 'approve' else
+                   {'screen': 'appeals', 'target_type': 'media', 'target_id': str(m.pk), 'can_appeal': True})
         return Response(media_json(request, m))

@@ -41,6 +41,9 @@ class UserPreference(models.Model):
     currency = models.CharField(max_length=3, default='UGX')
     language = models.CharField(max_length=10, default='en')
     notifications_enabled = models.BooleanField(default=True)
+    # Kinds of notification the person does not want pushed to their phone (they still land in
+    # the inbox). Billing and appeal answers cannot be muted.
+    muted_notification_kinds = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

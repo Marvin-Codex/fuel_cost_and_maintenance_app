@@ -5,7 +5,7 @@ from rest_framework.response import Response
 
 from django.utils import timezone
 
-from .models import DeviceToken, Notification
+from .models import Announcement, DeviceToken, Notification
 
 
 class TokenSerializer(serializers.Serializer):
@@ -71,3 +71,28 @@ def remove(request, pk):
     if not deleted:
         return Response(status=status.HTTP_404_NOT_FOUND)
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def announcements(request):
+    """Super admin only. POST {title, body} -> every active account gets it in their inbox (and a
+    push unless they muted announcements). GET -> what was sent before."""
+    if not request.user.is_superuser:
+        return Response(status=status.HTTP_403_FORBIDDEN)
+    if request.method == 'GET':
+        return Response({'results': [
+            {'id': a.pk, 'title': a.title, 'body': a.body, 'recipients': a.recipients, 'created_at': a.created_at}
+            for a in Announcement.objects.all()[:50]]})
+    title = str(request.data.get('title', '')).strip()
+    body = str(request.data.get('body', '')).strip()
+    if not 3 <= len(title) <= 140 or len(body) > 500:
+        return Response({'detail': 'Give a title (3-140 characters) and a body up to 500.'}, status=400)
+    from django.contrib.auth import get_user_model
+    from .service import notify
+    sent = 0
+    for user in get_user_model().objects.filter(is_active=True).iterator():
+        if notify(user, 'system', title, body, {'screen': ''}) is not None:
+            sent += 1
+    ann = Announcement.objects.create(title=title, body=body, created_by=request.user, recipients=sent)
+    return Response({'id': ann.pk, 'recipients': sent}, status=status.HTTP_201_CREATED)

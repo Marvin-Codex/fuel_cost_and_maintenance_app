@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'notifications',
     'billing',
     'gallery',
+    'appeals',
 ]
 
 MIDDLEWARE = [

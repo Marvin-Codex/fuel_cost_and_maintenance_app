@@ -214,7 +214,8 @@ class PlaceViewSet(
         place.status = Place.Status.HIDDEN
         place.save(update_fields=['status', 'updated_at'])
         moderation.record(request.user, 'place.hide', 'place', place.pk, place.name)
-        _tell_author(place, request.user, 'Your place was not published', f'{place.name} was hidden by a moderator.')
+        if place.created_by_id and place.created_by_id != request.user.pk:
+            moderation.tell_author_hidden(place)
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
 
     # ---- fuel prices -----------------------------------------------------

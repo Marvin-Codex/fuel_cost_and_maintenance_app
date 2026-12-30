@@ -10,9 +10,16 @@ class UserPreferenceSerializer(serializers.ModelSerializer):
         model = UserPreference
         fields = [
             'alert_settings', 'thresholds', 'units', 'currency', 'language',
-            'notifications_enabled', 'dark_mode', 'updated_at',
+            'notifications_enabled', 'muted_notification_kinds', 'dark_mode', 'updated_at',
         ]
         read_only_fields = ['updated_at']
+
+    MUTABLE = ('welcome', 'plan', 'reminder', 'moderation', 'system')
+
+    def validate_muted_notification_kinds(self, value):
+        if not isinstance(value, list) or any(k not in self.MUTABLE for k in value):
+            raise serializers.ValidationError(f'Only these can be muted: {", ".join(self.MUTABLE)}.')
+        return sorted(set(value))
 
     def validate_alert_settings(self, value):
         defaults = default_alert_settings()

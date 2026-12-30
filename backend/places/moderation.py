@@ -56,7 +56,30 @@ def author_id(target):
     return getattr(target, 'created_by_id', None)
 
 
-def hide_target(target):
+def hide_target(target, notify_author=True):
+    _hide(target)
+    if notify_author:
+        tell_author_hidden(target)
+
+
+def tell_author_hidden(target, noun=None):
+    """Tells the person who made hidden content, and that they can appeal."""
+    try:
+        from appeals import targets as appeal_targets
+        from notifications.service import notify
+        kind = {Place: 'place', Review: 'review', RoadReport: 'road_report'}.get(type(target))
+        found = appeal_targets.find(kind, target.pk) if kind else None
+        if found is None or found.author is None:
+            return
+        notify(found.author, 'moderation', f'Your {noun or found.label} was hidden',
+               'It was flagged and a moderator or the system hid it. If you think that is a mistake, you can appeal.',
+               {'screen': 'appeals', 'target_type': kind, 'target_id': str(target.pk), 'can_appeal': True},
+               dedupe_key=f'hidden-{kind}-{target.pk}-{timezone.now():%Y%m%d%H%M}')
+    except Exception:  # pragma: no cover - never block moderation
+        pass
+
+
+def _hide(target):
     if isinstance(target, Place):
         target.status = Place.Status.HIDDEN
         target.save(update_fields=['status', 'updated_at'])
@@ -81,6 +104,20 @@ def unhide_target(target):
         target.save(update_fields=['status'])
 
 
+def _thank_flaggers(flags, target, hidden):
+    """Tells people who reported something what came of it (never who made it)."""
+    try:
+        from notifications.service import notify
+        what = label_for(target) if target is not None else 'the content'
+        for f in flags:
+            notify(f.created_by, 'moderation', 'Your report was reviewed',
+                   f'We hid {what}. Thanks for helping keep the map accurate.' if hidden
+                   else f'We looked at {what} and left it up.',
+                   {'screen': 'map'}, push=False, dedupe_key=f'flag-{f.pk}')
+    except Exception:  # pragma: no cover
+        pass
+
+
 @transaction.atomic
 def resolve_flags(moderator, target_type, target_id, *, hide):
     """Close every open flag on one item. If hide, also hide the item. Returns flags closed."""
@@ -93,7 +130,9 @@ def resolve_flags(moderator, target_type, target_id, *, hide):
         hide_target(target)
         record(moderator, f'{target_type}.hide', target_type, target_id, label_for(target), via='flag', flags=count)
     status = Flag.Status.ACTIONED if hide else Flag.Status.DISMISSED
+    flaggers = list(flags.select_related('created_by'))
     flags.update(status=status, resolved_by=moderator, resolved_at=timezone.now())
+    _thank_flaggers(flaggers, target, hide)
     record(moderator, 'flag.actioned' if hide else 'flag.dismissed', target_type, target_id,
            label_for(target) if target else '', flags=count)
     return count

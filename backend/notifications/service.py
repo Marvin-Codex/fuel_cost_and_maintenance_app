@@ -28,7 +28,7 @@ def notify(user, kind, title, body='', data=None, *, push=True, dedupe_key=''):
         log.exception('Could not store a notification')
         return None
     _trim(user)
-    if push and _wants_push(user):
+    if push and _wants_push(user, kind):
         try:
             fcm.send_to_user(user, title, body, {'type': kind, 'notification_id': item.pk, **data})
         except Exception:  # pragma: no cover - push is best effort
@@ -36,10 +36,12 @@ def notify(user, kind, title, body='', data=None, *, push=True, dedupe_key=''):
     return item
 
 
-def _wants_push(user):
+def _wants_push(user, kind):
     from preferences.models import UserPreference
     prefs = UserPreference.objects.filter(user=user).first()
-    return prefs is None or prefs.notifications_enabled
+    if prefs is None:
+        return True
+    return prefs.notifications_enabled and kind not in (prefs.muted_notification_kinds or [])
 
 
 def _trim(user):
