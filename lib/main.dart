@@ -2440,22 +2440,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
     return Scaffold(
       appBar: AppBar(
-        // Notifications on the left; the sync status sits just before the menu on the right.
-        leadingWidth: _hasSession ? 56 : 0,
-        leading: _hasSession
-            ? IconButton(
-                tooltip: 'Notifications',
-                onPressed: _openNotifications,
-                icon: ValueListenableBuilder<int>(
-                  valueListenable: NotificationInbox.instance.unread,
-                  builder: (_, count, __) => Badge(
-                    isLabelVisible: count > 0,
-                    label: Text(count > 9 ? '9+' : '$count'),
-                    child: const Icon(Icons.notifications_outlined),
-                  ),
-                ),
-              )
-            : const SizedBox.shrink(),
         title: const Text('Fuel & Maintenance', overflow: TextOverflow.ellipsis),
         actions: [
           if (_workspaces.length > 1)
@@ -2490,6 +2474,19 @@ class _DashboardPageState extends State<DashboardPage> {
               onSync: _syncNow,
             ),
           ),
+          if (_hasSession)
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: _openNotifications,
+              icon: ValueListenableBuilder<int>(
+                valueListenable: NotificationInbox.instance.unread,
+                builder: (_, count, __) => Badge(
+                  isLabelVisible: count > 0,
+                  label: Text(count > 9 ? '9+' : '$count'),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+              ),
+            ),
           // Everything else lives behind the kebab at the far right.
           PopupMenuButton<String>(
             tooltip: 'Menu',
