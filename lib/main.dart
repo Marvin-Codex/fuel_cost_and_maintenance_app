@@ -2428,23 +2428,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fuel & Maintenance'),
-        actions: [
-          if (_workspaces.length > 1)
-            PopupMenuButton<String>(
-              tooltip: 'Workspace',
-              icon: const Icon(Icons.workspaces_outlined),
-              onSelected: _switchWorkspace,
-              itemBuilder: (context) => _workspaces.map((w) {
-                final ws = (w['workspace'] as Map?) ?? {};
-                final id = ws['id']?.toString() ?? '';
-                final name = ws['name']?.toString() ?? 'Workspace';
-                return PopupMenuItem<String>(
-                  value: id,
-                  child: Text(name),
-                );
-              }).toList(),
-            ),
+        // Status on the left: sync and (when signed in) notifications.
+        leadingWidth: _hasSession ? 104 : 56,
+        leading: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
             tooltip: _isOnline ? 'Sync' : 'Offline - will sync when online',
             onPressed: _syncing ? null : _syncNow,
@@ -2474,28 +2460,79 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
             ),
-          IconButton(
-            tooltip: 'Billing and packages',
-            onPressed: _openBilling,
-            icon: const Icon(Icons.workspace_premium_outlined),
-          ),
-          IconButton(
-            tooltip: _hasSession ? 'Profile' : 'Sign in',
-            onPressed: _openAccount,
-            icon: !_hasSession
-                ? const Icon(Icons.login_outlined)
-                : ValueListenableBuilder<String?>(
-                    valueListenable: ApiService.avatarUrl,
-                    builder: (_, url, __) => url == null
-                        ? const Icon(Icons.account_circle_outlined)
-                        : CircleAvatar(
-                            radius: 14, backgroundImage: NetworkImage(url)),
-                  ),
-          ),
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: _showSettingsDialog,
-            icon: const Icon(Icons.settings_outlined),
+        ]),
+        title: const Text('Fuel & Maintenance', overflow: TextOverflow.ellipsis),
+        actions: [
+          if (_workspaces.length > 1)
+            PopupMenuButton<String>(
+              tooltip: 'Workspace',
+              icon: const Icon(Icons.workspaces_outlined),
+              onSelected: _switchWorkspace,
+              itemBuilder: (context) => _workspaces.map((w) {
+                final ws = (w['workspace'] as Map?) ?? {};
+                final id = ws['id']?.toString() ?? '';
+                final name = ws['name']?.toString() ?? 'Workspace';
+                return PopupMenuItem<String>(
+                  value: id,
+                  child: Text(name),
+                );
+              }).toList(),
+            ),
+          // Everything else lives behind the kebab at the far right.
+          PopupMenuButton<String>(
+            tooltip: 'Menu',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              switch (value) {
+                case 'billing':
+                  _openBilling();
+                  break;
+                case 'account':
+                  _openAccount();
+                  break;
+                case 'settings':
+                  _showSettingsDialog();
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'billing',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.workspace_premium_outlined),
+                  title: Text('Billing and packages'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'account',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: _hasSession
+                      ? ValueListenableBuilder<String?>(
+                          valueListenable: ApiService.avatarUrl,
+                          builder: (_, url, __) => url == null
+                              ? const Icon(Icons.account_circle_outlined)
+                              : CircleAvatar(
+                                  radius: 12,
+                                  backgroundImage: NetworkImage(url)),
+                        )
+                      : const Icon(Icons.login_outlined),
+                  title: Text(_hasSession ? 'Profile' : 'Sign in / Sign up'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'settings',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.settings_outlined),
+                  title: Text('Settings'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
