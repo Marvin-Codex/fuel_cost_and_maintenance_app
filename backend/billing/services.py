@@ -105,10 +105,10 @@ def submit_request(user, workspace, plan, months, phone, reference, images, note
 
 def _notify(user, title, body, data):
     try:
-        from notifications import fcm
+        from notifications.service import notify
 
-        fcm.send_to_user(user, title, body, data)
-    except Exception:  # pragma: no cover - push is best effort
+        notify(user, "billing", title, body, {"screen": "billing", **data})
+    except Exception:  # pragma: no cover - notifications are best effort
         pass
 
 

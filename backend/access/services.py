@@ -117,6 +117,33 @@ def record_plan_change(workspace, kind, from_plan, to_plan, user=None, note="", 
     )
 
 
+def _tell_owners(workspace, kind, title, body, key):
+    """Inbox message for each owner of a workspace (best effort, once per key)."""
+    try:
+        from notifications.service import notify
+        for m in workspace.memberships.filter(role__key="owner").select_related("user"):
+            notify(m.user, kind, title, body, {"screen": "billing"}, dedupe_key=key)
+    except Exception:  # pragma: no cover
+        pass
+
+
+def notify_expiring(days=3, now=None):
+    """Tells owners their paid period ends within `days`. Once per period. Returns workspaces told."""
+    from datetime import timedelta
+    from django.utils import timezone
+
+    now = now or timezone.now()
+    soon = Workspace.objects.filter(plan_expires_at__gt=now, plan_expires_at__lte=now + timedelta(days=days)).select_related("plan")
+    n = 0
+    for ws in soon:
+        left = max(0, (ws.plan_expires_at - now).days)
+        _tell_owners(ws, "plan", f"{ws.plan.name} ends soon",
+                     f"Your package ends on {ws.plan_expires_at:%d %b %Y} ({left} day{'s' if left != 1 else ''} left). Renew in Billing to keep it.",
+                     f"plan-expiring-{ws.pk}-{ws.plan_expires_at:%Y%m%d}")
+        n += 1
+    return n
+
+
 def apply_expiry(workspace, now=None):
     """Lazy expiry: a paid period that ended moves the workspace to its scheduled plan (or the
     default free plan). Safe to call on every request; returns the up-to-date workspace."""
@@ -140,6 +167,9 @@ def apply_expiry(workspace, now=None):
                 note="Your paid period ended." if not scheduled else "Scheduled downgrade applied.",
                 expires_at=ended,
             )
+            _tell_owners(locked, "plan", f"{old.name} has ended",
+                         f"{locked.name} is now on the {target.name} package. Renew in Billing to get it back.",
+                         f"plan-ended-{locked.pk}-{ended:%Y%m%d}")
         return locked
 
 

@@ -205,6 +205,7 @@ class PlaceViewSet(
         place.status = Place.Status.APPROVED
         place.save(update_fields=['status', 'updated_at'])
         moderation.record(request.user, 'place.approve', 'place', place.pk, place.name)
+        _tell_author(place, request.user, 'Your place was approved', f'{place.name} is now on the community map.')
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'])
@@ -213,6 +214,7 @@ class PlaceViewSet(
         place.status = Place.Status.HIDDEN
         place.save(update_fields=['status', 'updated_at'])
         moderation.record(request.user, 'place.hide', 'place', place.pk, place.name)
+        _tell_author(place, request.user, 'Your place was not published', f'{place.name} was hidden by a moderator.')
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
 
     # ---- fuel prices -----------------------------------------------------
@@ -548,6 +550,12 @@ class PlaceEditViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.Gene
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         return self._review(request, False)
+
+
+def _tell_author(place, actor, title, body):
+    if place.created_by_id and place.created_by_id != actor.pk:
+        from notifications.service import notify
+        notify(place.created_by, 'moderation', title, body, {'screen': 'map', 'place_id': str(place.pk)}, push=True)
 
 
 class HiddenContentView(APIView):

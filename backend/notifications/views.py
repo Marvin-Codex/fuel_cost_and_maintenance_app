@@ -3,7 +3,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import DeviceToken
+from django.utils import timezone
+
+from .models import DeviceToken, Notification
 
 
 class TokenSerializer(serializers.Serializer):
@@ -25,3 +27,47 @@ def devices(request):
     DeviceToken.objects.update_or_create(
         token=token, defaults={'user': request.user, 'platform': serializer.validated_data.get('platform', '')})
     return Response({'registered': True}, status=status.HTTP_201_CREATED)
+
+
+def _json(n):
+    return {'id': n.pk, 'kind': n.kind, 'title': n.title, 'body': n.body, 'data': n.data,
+            'created_at': n.created_at, 'read': n.read_at is not None}
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def inbox(request):
+    """GET /notifications/?unread=1&limit=50 -> {unread_count, results}. Only your own."""
+    mine = Notification.objects.filter(user=request.user)
+    unread = mine.filter(read_at__isnull=True).count()
+    if request.query_params.get('unread') in ('1', 'true'):
+        mine = mine.filter(read_at__isnull=True)
+    try:
+        limit = max(1, min(100, int(request.query_params.get('limit', 50))))
+    except ValueError:
+        limit = 50
+    return Response({'unread_count': unread, 'results': [_json(n) for n in mine[:limit]]})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def mark_read(request):
+    """POST /notifications/read/ {"ids": [1,2]} or {"all": true}."""
+    mine = Notification.objects.filter(user=request.user, read_at__isnull=True)
+    if request.data.get('all') is not True:
+        ids = request.data.get('ids')
+        if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+            return Response({'detail': 'Send ids as a list of numbers, or all: true.'}, status=400)
+        mine = mine.filter(pk__in=ids)
+    updated = mine.update(read_at=timezone.now())
+    return Response({'marked': updated})
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def remove(request, pk):
+    """DELETE /notifications/<id>/ — removes it from your inbox (never anyone else's)."""
+    deleted, _ = Notification.objects.filter(user=request.user, pk=pk).delete()
+    if not deleted:
+        return Response(status=status.HTTP_404_NOT_FOUND)
+    return Response(status=status.HTTP_204_NO_CONTENT)

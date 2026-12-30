@@ -12,3 +12,38 @@ class DeviceToken(models.Model):
 
     def __str__(self):
         return f'{self.user} · {self.platform or "device"}'
+
+
+class Notification(models.Model):
+    """One message in a person's inbox (shown in the apps' bell / inbox, and pushed to phones)."""
+
+    class Kind(models.TextChoices):
+        WELCOME = 'welcome', 'Welcome'
+        BILLING = 'billing', 'Billing'
+        PLAN = 'plan', 'Package'
+        REMINDER = 'reminder', 'Service reminder'
+        MODERATION = 'moderation', 'Community'
+        SYSTEM = 'system', 'Announcement'
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.SYSTEM)
+    title = models.CharField(max_length=140)
+    body = models.CharField(max_length=500, blank=True)
+    # Where tapping it should go, plus ids the app may need: {"screen": "billing", ...}
+    data = models.JSONField(default=dict, blank=True)
+    # Stops the same event notifying twice (e.g. "plan ends soon" for one period).
+    dedupe_key = models.CharField(max_length=120, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['user', '-created_at'])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'dedupe_key'], condition=~models.Q(dedupe_key=''),
+                name='unique_notification_dedupe_per_user'),
+        ]
+
+    def __str__(self):
+        return f'{self.user}: {self.title}'

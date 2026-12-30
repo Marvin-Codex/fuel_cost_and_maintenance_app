@@ -1,9 +1,9 @@
 from fuel.alerts import _owner_can
 from maintenance.models import MaintenanceReminder
 from maintenance.serializers import MaintenanceReminderSerializer
-from preferences.models import UserPreference
 
-from . import fcm
+from . import fcm  # noqa: F401  (kept importable: tests patch fcm.send_to_user here)
+from .service import notify
 
 
 def _wording(reminder, status):
@@ -28,13 +28,11 @@ def send_due_reminder_pushes():
             continue
         if not _owner_can(reminder.owner, reminder.vehicle, 'reminders.push'):
             continue
-        prefs = UserPreference.objects.filter(user=reminder.owner).first()
-        if prefs is not None and not prefs.notifications_enabled:
-            continue
         title, body = _wording(reminder, status)
-        pushed = fcm.send_to_user(reminder.owner, title, body, {'type': 'reminder', 'reminder_id': reminder.id, 'status': status})
-        if pushed:
-            reminder.notified_status = status
-            reminder.save(update_fields=['notified_status'])
-            sent += pushed
+        item = notify(reminder.owner, 'reminder', title, body,
+                      {'screen': 'maintenance', 'reminder_id': reminder.id, 'status': status})
+        reminder.notified_status = status
+        reminder.save(update_fields=['notified_status'])
+        if item is not None:
+            sent += 1
     return sent

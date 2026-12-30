@@ -81,17 +81,23 @@ class ReminderPushTests(APITestCase):
         self.reminder(90)
         self.assertEqual(self.run_pushes()[0], 0)
 
-    def test_respects_the_notifications_setting(self):
+    def test_notifications_setting_only_stops_the_phone_push(self):
+        from notifications.models import Notification
         self.reminder(1)
         UserPreference.objects.update_or_create(user=self.user, defaults={'notifications_enabled': False})
-        self.assertEqual(self.run_pushes()[0], 0)
+        sent, send = self.run_pushes()
+        self.assertEqual(sent, 1)  # still in the inbox...
+        send.assert_not_called()   # ...but no push to the phone
+        self.assertEqual(Notification.objects.filter(user=self.user, kind='reminder').count(), 1)
 
-    def test_nothing_is_marked_sent_when_no_phone_received_it(self):
+    def test_reminder_lands_in_the_inbox_even_without_a_phone(self):
+        from notifications.models import Notification
         r = self.reminder(1)
         with mock.patch('notifications.reminders.fcm.send_to_user', return_value=0):
-            self.assertEqual(send_due_reminder_pushes(), 0)
+            self.assertEqual(send_due_reminder_pushes(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.user).count(), 1)
         r.refresh_from_db()
-        self.assertEqual(r.notified_status, '')
+        self.assertEqual(r.notified_status, 'due_soon')
 
 
 class PushDiagnosticsTests(APITestCase):
@@ -128,3 +134,59 @@ class PushDiagnosticsTests(APITestCase):
             reminder.save()
             self.assertEqual(send_due_reminder_pushes(), 1)  # due again: told again
         self.assertEqual(send.call_count, 2)
+
+
+class InboxTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        self.a = U.objects.create_user('inbox-a', password='x-pass-1234')
+        self.b = U.objects.create_user('inbox-b', password='x-pass-1234')
+
+    def test_requires_login(self):
+        self.assertEqual(self.client.get('/api/v1/notifications/').status_code, 401)
+
+    def test_list_read_delete_are_private(self):
+        from .service import notify
+        mine = notify(self.a, 'system', 'Hello', 'body', {'screen': 'billing'})
+        theirs = notify(self.b, 'system', 'Secret', 'x')
+        self.client.force_authenticate(self.a)
+        body = self.client.get('/api/v1/notifications/').json()
+        self.assertEqual(body['unread_count'], 1)
+        self.assertEqual([n['title'] for n in body['results']], ['Hello'])
+        # cannot touch someone else's
+        self.assertEqual(self.client.delete(f'/api/v1/notifications/{theirs.pk}/').status_code, 404)
+        self.client.post('/api/v1/notifications/read/', {'ids': [theirs.pk]}, format='json')
+        theirs.refresh_from_db()
+        self.assertIsNone(theirs.read_at)
+        # mark mine read, then delete
+        self.assertEqual(self.client.post('/api/v1/notifications/read/', {'all': True}, format='json').json()['marked'], 1)
+        self.assertEqual(self.client.get('/api/v1/notifications/').json()['unread_count'], 0)
+        self.assertEqual(self.client.delete(f'/api/v1/notifications/{mine.pk}/').status_code, 204)
+        self.assertEqual(self.client.post('/api/v1/notifications/read/', {'ids': 'x'}, format='json').status_code, 400)
+
+    def test_dedupe_and_trim(self):
+        from .models import Notification
+        from .service import KEEP_PER_USER, notify
+        self.assertIsNotNone(notify(self.a, 'plan', 'Ends soon', dedupe_key='k1'))
+        self.assertIsNone(notify(self.a, 'plan', 'Ends soon', dedupe_key='k1'))
+        for i in range(KEEP_PER_USER + 5):
+            notify(self.a, 'system', f'n{i}')
+        self.assertEqual(Notification.objects.filter(user=self.a).count(), KEEP_PER_USER)
+
+    def test_register_sends_welcome(self):
+        from .models import Notification
+        res = self.client.post('/api/v1/auth/register/', {
+            'username': 'newbie', 'email': 'n@example.com', 'password': 'Str0ng-pass-99'}, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertTrue(Notification.objects.filter(user__username='newbie', kind='welcome').exists())
+
+    def test_expiring_plan_notifies_owner_once(self):
+        from access.services import notify_expiring
+        from .models import Notification
+        ws = upgrade(self.a)
+        ws.plan_expires_at = timezone.now() + timedelta(days=2)
+        ws.save()
+        self.assertEqual(notify_expiring(), 1)
+        notify_expiring()  # the daily job runs again: still one message
+        self.assertEqual(Notification.objects.filter(user=self.a, kind='plan').count(), 1)

@@ -225,4 +225,11 @@ class MediaReviewView(APIView):
             return Response({'detail': 'action must be approve or hide.'}, status=400)
         m.status = Media.Status.APPROVED if action == 'approve' else Media.Status.HIDDEN
         m.save(update_fields=['status'])
+        if m.owner_id != request.user.pk:
+            from notifications.service import notify
+            noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
+            notify(m.owner, 'moderation',
+                   f'Your {noun} was approved' if action == 'approve' else f'Your {noun} was not published',
+                   'It is now visible on the community map.' if action == 'approve' else 'A moderator hid it.',
+                   {'screen': 'map'})
         return Response(media_json(request, m))

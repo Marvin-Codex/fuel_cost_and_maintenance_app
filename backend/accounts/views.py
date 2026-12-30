@@ -24,6 +24,13 @@ class RegisterView(generics.CreateAPIView):
     permission_classes = [AllowAny]
     throttle_classes = [RegisterAddressThrottle]
 
+    def perform_create(self, serializer):
+        user = serializer.save()
+        from notifications.service import notify
+        notify(user, 'welcome', 'Welcome aboard',
+               'You start on the Free package. A paid package starts once your payment is made and confirmed.',
+               {'screen': 'billing'}, push=False)
+
 
 class LoginView(TokenObtainPairView):
     """POST /api/v1/auth/login/ — username + password → JWT pair + user."""

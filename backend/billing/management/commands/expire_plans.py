@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from access.models import Workspace
-from access.services import apply_expiry
+from access.services import apply_expiry, notify_expiring
 
 
 class Command(BaseCommand):
@@ -15,4 +15,4 @@ class Command(BaseCommand):
             before = ws.plan_id
             if apply_expiry(ws).plan_id != before:
                 n += 1
-        self.stdout.write(f"Expired {n} workspace plan(s).")
+        self.stdout.write(f"Expired {n} workspace plan(s). Warned {notify_expiring()} workspace(s) whose plan ends soon.")
