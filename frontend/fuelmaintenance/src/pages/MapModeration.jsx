@@ -88,6 +88,8 @@ const ACTION_LABELS = {
   'flag.dismissed': 'Dismissed flags',
 }
 
+const HIDDEN_LABELS = { place: 'Place', review: 'Review', road_report: 'Road report' }
+
 function HiddenQueue() {
   const [items, setItems] = useState([])
   const [pictures, setPictures] = useState([])
