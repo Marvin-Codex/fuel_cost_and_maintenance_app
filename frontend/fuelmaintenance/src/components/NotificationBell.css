@@ -20,3 +20,4 @@
 .notif-appeal { margin: 0 12px 10px; display: grid; gap: 6px; }
 .notif-appeal textarea { width: 100%; resize: vertical; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border, #d0d5dd); background: inherit; color: inherit; }
 .notif-appeal div { display: flex; gap: 10px; align-items: center; }
+.notif-all{display:block;margin:6px auto 8px}

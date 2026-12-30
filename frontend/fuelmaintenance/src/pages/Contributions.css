@@ -1,0 +1,55 @@
+.ct-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
+.ct-card { border: 1px solid var(--border, #d9dee5); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; background: var(--surface, transparent); }
+.ct-card > header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.ct-card small { display: block; opacity: .7; }
+.ct-card h4 { margin: 6px 0 0; font-size: .85rem; opacity: .8; }
+.ct-reason { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(220, 60, 60, .1); }
+.ct-chip { display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(120,120,120,.18); white-space: nowrap; }
+.ct-chip.ok { background: rgba(40,160,90,.18); color: #1d7a45; }
+.ct-chip.wait { background: rgba(230,160,20,.2); color: #94650a; }
+.ct-chip.bad { background: rgba(220,60,60,.18); color: #b32727; }
+.ct-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ct-media { margin: 0; display: grid; gap: 6px; align-content: start; }
+.ct-thumb { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #0002; }
+.ct-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ct-media.rejected .ct-thumb img, .ct-media.hidden .ct-thumb img { filter: grayscale(.8) brightness(.7); }
+.ct-thumb .ct-chip { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.65); color: #fff; }
+.ct-thumb .ct-chip.bad { background: #b32727; }
+.ct-thumb .ct-chip.ok { background: #1d7a45; }
+.ct-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.6rem; text-shadow: 0 1px 4px #000; z-index: 1; }
+.ct-media figcaption { font-size: .78rem; opacity: .85; }
+.ct-appeal { padding: 8px 10px; border-radius: 8px; background: rgba(120,120,120,.12); font-size: .88rem; }
+.ct-appeal p { margin: 4px 0 0; }
+.ct-appeal.restored { background: rgba(40,160,90,.12); }
+.ct-appeal.denied { background: rgba(220,60,60,.1); }
+.ct-appeal-form { display: grid; gap: 6px; }
+.ct-appeal-form textarea { width: 100%; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border, #d0d5dd); background: inherit; color: inherit; }
+.ct-error { color: #b32727; margin: 0; }
+
+/* Inbox */
+.ib-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.ib-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 14px; border: 1px solid var(--border, #d9dee5); border-radius: 12px; }
+.ib-item.unread { border-left: 4px solid var(--accent, #2563eb); }
+.ib-item small { opacity: .65; }
+.ib-item p { margin: 2px 0 0; grid-column: 1; }
+.ib-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; align-items: center; }
+.ib-tag { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; opacity: .6; }
+
+/* Staff submissions */
+.sub-list { gap: 14px; }
+.sub-card { display: grid; gap: 10px; }
+.sub-decision { border: 1px solid var(--border, #d9dee5); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 6px 10px; }
+.sub-reason { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.sub-reason select, .sub-reason input { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border, #d0d5dd); background: inherit; color: inherit; min-width: 160px; }
+.sub-media-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sub-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.sub-tile { display: grid; gap: 6px; align-content: start; padding: 6px; border-radius: 10px; border: 2px solid transparent; }
+.sub-tile.reject { border-color: #b32727; }
+.sub-tile.approve { border-color: #1d7a45; }
+.sub-tile a { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: #0002; }
+.sub-tile img { width: 100%; height: 100%; object-fit: cover; }
+.sub-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.6rem; text-shadow: 0 1px 4px #000; }
+.sub-toggle { display: flex; gap: 4px; }
+.sub-toggle button { flex: 1; padding: 4px; border-radius: 6px; border: 1px solid var(--border, #d0d5dd); background: transparent; color: inherit; cursor: pointer; }
+.sub-toggle button.on { background: #1d7a45; color: #fff; border-color: #1d7a45; }
+.sub-toggle button.on.bad { background: #b32727; border-color: #b32727; }

@@ -27,6 +27,8 @@ import Analytics from './Analytics'
 import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
+import Contributions from './Contributions'
+import Inbox from './Inbox'
 import Billing from './Billing'
 import Incidents from './Incidents'
 import Payments from './Payments'
@@ -536,6 +538,9 @@ function DashboardContent() {
     { id: 'analytics', label: 'ANALYTICS', allowed: access.tabs.analytics, icon: <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon> },
     // Community map: open to every signed-in user (global community data, not workspace data).
     { id: 'map', label: 'MAP', allowed: true, icon: <Icon><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></Icon> },
+    // Personal pages: open to every signed-in user.
+    { id: 'contributions', label: 'MY CONTRIBUTIONS', allowed: true, icon: <Icon><path d="M4 5h16v14H4z" /><path d="m4 15 4-4 4 4 3-3 5 5" /><circle cx="9" cy="9" r="1.2" /></Icon> },
+    { id: 'inbox', label: 'INBOX', allowed: true, icon: <Icon><path d="M4 13V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7" /><path d="M4 13h4l1 3h6l1-3h4v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" /></Icon> },
     // Moderation queue: staff/superuser only. Built conditionally so the item is never even
     // in the list for anyone else (the API still enforces it).
     ...(isModerator
@@ -559,7 +564,7 @@ function DashboardContent() {
   // Tabs outside TAB_PERMISSIONS: the map is open to all; moderation needs the staff flag.
   // A remembered 'map-moderation' tab from a previous (staff) session falls back here.
   const visibleTab =
-    activeTab === 'overview' || activeTab === 'map' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'payments' && isModerator) || (activeTab === 'incidents' && isModerator)
+    activeTab === 'overview' || activeTab === 'map' || activeTab === 'contributions' || activeTab === 'inbox' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'payments' && isModerator) || (activeTab === 'incidents' && isModerator)
       ? activeTab
       : permittedTab
 
@@ -724,7 +729,7 @@ function DashboardContent() {
   // map and its moderation tools. Without this they would land on "Access restricted" with no
   // sidebar at all. Only the two community pages are offered; every workspace tab stays hidden.
   if (isModerator && accessState === 'ready' && !access.canAny(Object.values(TAB_PERMISSIONS).flat())) {
-    const modTab = ['map-moderation', 'payments', 'incidents'].includes(activeTab) ? activeTab : 'map'
+    const modTab = ['map-moderation', 'payments', 'incidents', 'contributions', 'inbox'].includes(activeTab) ? activeTab : 'map'
     return (
       <main className={`dashboard-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <UpgradeDialog />
@@ -737,7 +742,7 @@ function DashboardContent() {
           onSignOut={signOut}
         />
         <Sidebar
-          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'map-moderation' || item.id === 'payments' || item.id === 'incidents')}
+          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'contributions' || item.id === 'inbox' || item.id === 'map-moderation' || item.id === 'payments' || item.id === 'incidents')}
           activeTab={modTab}
           onTabChange={setActiveTab}
           collapsed={sidebarCollapsed}
@@ -747,7 +752,11 @@ function DashboardContent() {
           ariaLabel="Community sections"
         />
         <section className="dashboard-content">
-          {modTab === 'map-moderation'
+          {modTab === 'contributions'
+            ? <Contributions />
+            : modTab === 'inbox'
+              ? <Inbox />
+            : modTab === 'map-moderation'
             ? <MapModeration isModerator onBack={() => setActiveTab('map')} />
             : modTab === 'incidents'
               ? <Incidents onBack={() => setActiveTab('map')} />
@@ -900,6 +909,10 @@ function DashboardContent() {
           <Analytics onBack={() => setActiveTab('overview')} vehicles={vehicles} access={access} />
         ) : visibleTab === 'map' ? (
           <CommunityMap isModerator={isModerator} onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'contributions' ? (
+          <Contributions />
+        ) : visibleTab === 'inbox' ? (
+          <Inbox />
         ) : visibleTab === 'map-moderation' && isModerator ? (
           <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'incidents' && isModerator ? (
