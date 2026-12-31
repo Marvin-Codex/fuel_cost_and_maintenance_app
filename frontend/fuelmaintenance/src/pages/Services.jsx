@@ -77,6 +77,31 @@ function reminderDetail(reminder) {
   return parts.join(' · ') || 'Scheduled maintenance'
 }
 
+const SERVICE_TYPES = ['Oil Change', 'Brake Inspection', 'Air Filter Replacement', 'Battery Service', 'Tyre Service', 'Timing Belt', 'Full Service']
+
+/** Dropdown of common services; "Other…" reveals a box so the person can type their own. */
+function ServiceTypeField({ name, value, onChange, label }) {
+  const isOther = !SERVICE_TYPES.includes(value)
+  const pick = (next) => onChange({ target: { name, value: next } })
+  return (
+    <>
+      <label className={isOther ? '' : 'form-wide'}>
+        {label}
+        <select value={isOther ? '__other__' : value} onChange={(event) => pick(event.target.value === '__other__' ? '' : event.target.value)}>
+          {SERVICE_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+          <option value="__other__">Other…</option>
+        </select>
+      </label>
+      {isOther && (
+        <label>
+          Specify the service
+          <input name={name} type="text" required maxLength={120} placeholder="e.g. Wheel alignment" value={value} onChange={onChange} />
+        </label>
+      )}
+    </>
+  )
+}
+
 export default function Services({ onBack, vehicle, access }) {
   useUnits()
   const vehicleId = vehicle?.rawId ?? vehicle?.id ?? null
@@ -271,7 +296,7 @@ export default function Services({ onBack, vehicle, access }) {
   function startEdit(record) {
     setEditingId(record.id)
     setForm({
-      service_type: record.service_type || 'Other',
+      service_type: record.service_type || '',
       service_date: String(record.service_date || todayIso()).slice(0, 10),
       odometer_km: record.odometer_km == null ? '' : inputNumber(distanceValue(Number(record.odometer_km)), 0),
       cost: record.cost == null ? '' : String(Number(record.cost)),
@@ -499,14 +524,7 @@ export default function Services({ onBack, vehicle, access }) {
             {isReminderOpen && (
               <form className="add-service-form" onSubmit={saveReminder}>
                 <div className="form-grid">
-                  <label className="form-wide">
-                    Service
-                    <input name="service_type" list="service-type-options" value={reminderForm.service_type} onChange={updateReminderForm} required maxLength={120} />
-                    <datalist id="service-type-options">
-                      <option value="Oil Change" /><option value="Brake Inspection" /><option value="Air Filter Replacement" />
-                      <option value="Battery Service" /><option value="Tyre Service" /><option value="Timing Belt" /><option value="Full Service" />
-                    </datalist>
-                  </label>
+                  <ServiceTypeField name="service_type" label="Service" value={reminderForm.service_type} onChange={updateReminderForm} />
                   <label>
                     Due at odometer ({distanceUnit()})
                     <input name="due_odometer_km" type="number" min="0" step="1" placeholder="e.g. 50000" value={reminderForm.due_odometer_km} onChange={updateReminderForm} />
@@ -586,18 +604,7 @@ export default function Services({ onBack, vehicle, access }) {
             {isFormOpen && (
               <form className="add-service-form" onSubmit={saveService}>
                 <div className="form-grid">
-                  <label>
-                    Service type
-                    <select name="service_type" value={form.service_type} onChange={updateForm}>
-                      <option>Oil Change</option>
-                      <option>Brake Inspection</option>
-                      <option>Air Filter Replacement</option>
-                      <option>Battery Service</option>
-                      <option>Tyre Service</option>
-                      <option>Other</option>
-                      {!['Oil Change', 'Brake Inspection', 'Air Filter Replacement', 'Battery Service', 'Tyre Service', 'Other'].includes(form.service_type) && <option>{form.service_type}</option>}
-                    </select>
-                  </label>
+                  <ServiceTypeField name="service_type" label="Service type" value={form.service_type} onChange={updateForm} />
                   <label>
                     Date
                     <input name="service_date" type="date" max={todayIso()} value={form.service_date} onChange={updateForm} required />

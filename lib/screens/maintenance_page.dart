@@ -12,6 +12,7 @@ import '../services/local_maintenance_store.dart';
 import '../features/reminders/reminder_rules.dart';
 import '../widgets/controller_owner.dart';
 import '../widgets/pull_to_refresh.dart';
+import '../widgets/service_type_field.dart';
 
 class MaintenancePage extends StatefulWidget {
   const MaintenancePage({
@@ -245,11 +246,7 @@ class _MaintenancePageState extends State<MaintenancePage>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextField(
-                      controller: type,
-                      maxLength: 120,
-                      decoration: const InputDecoration(labelText: 'Service'),
-                    ),
+                    ServiceTypeField(controller: type, label: 'Service'),
                     const SizedBox(height: 12),
                     TextField(
                       controller: dueKm,
@@ -551,17 +548,10 @@ class _MaintenancePageState extends State<MaintenancePage>
                       ),
                       const SizedBox(height: 12),
                     ],
-                    TextField(
+                    ServiceTypeField(
                       controller: serviceTypeController,
-                      textCapitalization: TextCapitalization.sentences,
-                      maxLength: 100,
-                      decoration: InputDecoration(
-                        labelText: 'Service type',
-                        hintText: 'e.g. Oil & filter change',
-                        prefixIcon: const Icon(Icons.build_outlined),
-                        errorText: serviceTypeError,
-                      ),
-                      onChanged: (_) {
+                      errorText: serviceTypeError,
+                      onChanged: () {
                         if (serviceTypeError != null) {
                           setDialogState(() => serviceTypeError = null);
                         }
