@@ -225,6 +225,9 @@ class _MaintenancePageState extends State<MaintenancePage>
     final dueKm = TextEditingController();
     final repeatKm = TextEditingController();
     final repeatMonths = TextEditingController();
+    final remindKm = TextEditingController();
+    final remindDays = TextEditingController();
+    final reminderNotes = TextEditingController();
     DateTime? dueDate;
     String? error;
     var saving = false;
@@ -300,6 +303,31 @@ class _MaintenancePageState extends State<MaintenancePage>
                           labelText: 'Repeat every (months, optional)',
                           hintText: 'e.g. 6'),
                     ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: remindKm,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                          labelText:
+                              'Remind me before (${Units.current.distanceUnit}, optional)',
+                          hintText: '1000'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: remindDays,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Remind me before (days, optional)',
+                          hintText: '7'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reminderNotes,
+                      maxLength: 200,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration:
+                          const InputDecoration(labelText: 'Notes (optional)'),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'When you log this service, the next reminder is scheduled for you.',
@@ -367,6 +395,16 @@ class _MaintenancePageState extends State<MaintenancePage>
                                   Units.current.toKm(rKm.toDouble()).round(),
                             if (rMonths != null && rMonths > 0)
                               'repeat_every_months': rMonths,
+                            if (int.tryParse(remindKm.text.trim()) != null)
+                              'remind_before_km': Units.current
+                                  .toKm(int.parse(remindKm.text.trim())
+                                      .toDouble())
+                                  .round(),
+                            if (int.tryParse(remindDays.text.trim()) != null)
+                              'remind_before_days':
+                                  int.parse(remindDays.text.trim()),
+                            if (reminderNotes.text.trim().isNotEmpty)
+                              'notes': reminderNotes.text.trim(),
                           });
                           if (result == null) {
                             setDialogState(() {
@@ -459,6 +497,12 @@ class _MaintenancePageState extends State<MaintenancePage>
                 ? editing.cost.toStringAsFixed(0)
                 : editing.cost.toStringAsFixed(2)));
     final notesController = TextEditingController(text: editing?.notes ?? '');
+    final partsController =
+        TextEditingController(text: editing?.partsReplaced.join(', ') ?? '');
+    final technicianController =
+        TextEditingController(text: editing?.technician ?? '');
+    final centerController =
+        TextEditingController(text: editing?.serviceCenter ?? '');
     String? vehicleId = editing != null
         ? editing.vehicleId
         : widget.vehicles.any((vehicle) => vehicle.id == widget.vehicleId)
@@ -557,6 +601,36 @@ class _MaintenancePageState extends State<MaintenancePage>
                     ),
                     const SizedBox(height: 12),
                     TextField(
+                      controller: partsController,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Parts replaced (optional)',
+                        hintText: 'e.g. Oil filter, 5W-30 oil (comma separated)',
+                        prefixIcon: Icon(Icons.build_circle_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: technicianController,
+                      maxLength: 150,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Technician (optional)',
+                        prefixIcon: Icon(Icons.engineering_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: centerController,
+                      maxLength: 180,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Service center (optional)',
+                        prefixIcon: Icon(Icons.store_mall_directory_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
                       controller: notesController,
                       maxLines: 2,
                       maxLength: 500,
@@ -638,9 +712,13 @@ class _MaintenancePageState extends State<MaintenancePage>
                           serviceDate: serviceDate,
                           odometerKm: odo,
                           cost: cost,
-                          partsReplaced: editing?.partsReplaced ?? const [],
-                          technician: editing?.technician ?? '',
-                          serviceCenter: editing?.serviceCenter ?? '',
+                          partsReplaced: partsController.text
+                              .split(',')
+                              .map((part) => part.trim())
+                              .where((part) => part.isNotEmpty)
+                              .toList(),
+                          technician: technicianController.text.trim(),
+                          serviceCenter: centerController.text.trim(),
                           notes: notes.length > 500
                               ? notes.substring(0, 500)
                               : notes,
@@ -1073,9 +1151,14 @@ class _MaintenancePageState extends State<MaintenancePage>
         subtitle: Text(
           '${record.serviceDate.toLocal().toString().split(' ').first} • '
           '${Units.current.distance(record.odometerKm)} • ${record.cost.toStringAsFixed(2)}'
+          '${record.partsReplaced.isNotEmpty ? '\n${record.partsReplaced.join(', ')}' : ''}'
+          '${(record.serviceCenter.isNotEmpty || record.technician.isNotEmpty) ? '\n${[record.serviceCenter, record.technician].where((v) => v.isNotEmpty).join(' • ')}' : ''}'
           '${record.notes.isNotEmpty ? '\n${record.notes}' : ''}',
         ),
-        isThreeLine: record.notes.isNotEmpty,
+        isThreeLine: record.notes.isNotEmpty ||
+            record.partsReplaced.isNotEmpty ||
+            record.serviceCenter.isNotEmpty ||
+            record.technician.isNotEmpty,
         trailing: (canEdit || canDelete)
             ? PopupMenuButton<String>(
                 tooltip: 'Edit or delete',

@@ -93,7 +93,7 @@ export default function Services({ onBack, vehicle, access }) {
   const [isReminderOpen, setIsReminderOpen] = useState(false)
   const [savingReminder, setSavingReminder] = useState(false)
   const [reminderForm, setReminderForm] = useState({
-    service_type: 'Oil Change', due_odometer_km: '', due_date: '', repeat_every_km: '', repeat_every_months: '', notes: '',
+    service_type: 'Oil Change', due_odometer_km: '', due_date: '', repeat_every_km: '', repeat_every_months: '', remind_before_km: '', remind_before_days: '', notes: '',
   })
   const [notifyState, setNotifyState] = useState(() => (notificationsAvailable() ? Notification.permission : 'unsupported'))
   const [savedMessage, setSavedMessage] = useState('')
@@ -103,6 +103,8 @@ export default function Services({ onBack, vehicle, access }) {
     odometer_km: '',
     cost: '',
     parts: '',
+    technician: '',
+    service_center: '',
     notes: '',
   })
 
@@ -205,13 +207,15 @@ export default function Services({ onBack, vehicle, access }) {
     if (reminderForm.due_date) payload.due_date = reminderForm.due_date
     if (reminderForm.repeat_every_km) payload.repeat_every_km = Math.round(toKm(Number(reminderForm.repeat_every_km)))
     if (reminderForm.repeat_every_months) payload.repeat_every_months = Number(reminderForm.repeat_every_months)
+    if (reminderForm.remind_before_km !== '') payload.remind_before_km = Math.round(toKm(Number(reminderForm.remind_before_km)))
+    if (reminderForm.remind_before_days !== '') payload.remind_before_days = Number(reminderForm.remind_before_days)
     if (reminderForm.notes.trim()) payload.notes = reminderForm.notes.trim()
     setSavingReminder(true)
     try {
       const created = await createMaintenanceReminder(payload)
       setReminders((current) => [created, ...current])
       setSavedMessage(`Reminder for ${payload.service_type} added.`)
-      setReminderForm({ service_type: 'Oil Change', due_odometer_km: '', due_date: '', repeat_every_km: '', repeat_every_months: '', notes: '' })
+      setReminderForm({ service_type: 'Oil Change', due_odometer_km: '', due_date: '', repeat_every_km: '', repeat_every_months: '', remind_before_km: '', remind_before_days: '', notes: '' })
       setIsReminderOpen(false)
     } catch (err) {
       setFormError(err.message)
@@ -272,6 +276,8 @@ export default function Services({ onBack, vehicle, access }) {
       odometer_km: record.odometer_km == null ? '' : inputNumber(distanceValue(Number(record.odometer_km)), 0),
       cost: record.cost == null ? '' : String(Number(record.cost)),
       parts: Array.isArray(record.parts_replaced) ? record.parts_replaced.join(', ') : '',
+      technician: record.technician || '',
+      service_center: record.service_center || '',
       notes: record.notes || '',
     })
     setSavedMessage('')
@@ -308,6 +314,8 @@ export default function Services({ onBack, vehicle, access }) {
     }
     const parts = form.parts.split(',').map((part) => part.trim()).filter(Boolean)
     if (parts.length) payload.parts_replaced = parts
+    payload.technician = form.technician.trim()
+    payload.service_center = form.service_center.trim()
     if (form.notes.trim()) payload.notes = form.notes.trim()
     setSaving(true)
     try {
@@ -515,6 +523,14 @@ export default function Services({ onBack, vehicle, access }) {
                     Repeat every (months)
                     <input name="repeat_every_months" type="number" min="0" max="120" step="1" placeholder="e.g. 6" value={reminderForm.repeat_every_months} onChange={updateReminderForm} />
                   </label>
+                  <label>
+                    Remind me before (km)
+                    <input name="remind_before_km" type="number" min="0" step="1" placeholder="1000" value={reminderForm.remind_before_km} onChange={updateReminderForm} />
+                  </label>
+                  <label>
+                    Remind me before (days)
+                    <input name="remind_before_days" type="number" min="0" max="365" step="1" placeholder="7" value={reminderForm.remind_before_days} onChange={updateReminderForm} />
+                  </label>
                   <label className="form-wide">
                     Notes
                     <input name="notes" type="text" maxLength={200} value={reminderForm.notes} onChange={updateReminderForm} />
@@ -546,6 +562,7 @@ export default function Services({ onBack, vehicle, access }) {
                 <div className="history-service">
                   <strong>{record.service_type || 'Service'}</strong>
                   <small>{fmtDistance(record.odometer_km)} · {Array.isArray(record.parts_replaced) && record.parts_replaced.length ? record.parts_replaced.join(', ') : 'No parts listed'}</small>
+                  {(record.service_center || record.technician) && <small>{[record.service_center, record.technician].filter(Boolean).join(' · ')}</small>}
                   {record.notes && <small>{record.notes}</small>}
                 </div>
                 <strong className="history-cost">{formatCost(record.cost)}</strong>
@@ -592,6 +609,14 @@ export default function Services({ onBack, vehicle, access }) {
                   <label>
                     Cost (UGX)
                     <input name="cost" type="number" min="0" step="1" placeholder="180000" value={form.cost} onChange={updateForm} required />
+                  </label>
+                  <label>
+                    Technician
+                    <input name="technician" type="text" maxLength={150} placeholder="Optional" value={form.technician} onChange={updateForm} />
+                  </label>
+                  <label>
+                    Service center
+                    <input name="service_center" type="text" maxLength={180} placeholder="Optional" value={form.service_center} onChange={updateForm} />
                   </label>
                   <label className="form-wide">
                     Parts replaced
