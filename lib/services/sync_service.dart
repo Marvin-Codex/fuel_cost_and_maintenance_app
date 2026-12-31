@@ -312,6 +312,9 @@ class SyncService {
       'total_cost': (payload['cost'] as num?)?.toDouble() ?? 0,
       'odometer_km': odometer, // null clears it
       'fuel_type': 'petrol',
+      'station': (payload['station'] ?? '').toString(),
+      'receipt_reference': (payload['receipt_reference'] ?? '').toString(),
+      'notes': (payload['notes'] ?? '').toString(),
     };
     switch (operation) {
       case 'update':
@@ -453,6 +456,9 @@ class SyncService {
         cost: double.tryParse('${row['total_cost']}') ?? 0,
         odometer: double.tryParse('${row['odometer_km']}') ?? 0,
         filledAt: DateTime.tryParse('${row['purchased_at'] ?? row['date']}')?.toLocal(),
+        station: (row['station'] ?? '').toString(),
+        receiptReference: (row['receipt_reference'] ?? '').toString(),
+        notes: (row['notes'] ?? '').toString(),
       );
 
   Future<void> _pullFuel(LocalFuelStore store) async {
@@ -473,6 +479,9 @@ class SyncService {
             existing.cost != incoming.cost ||
             existing.odometer != incoming.odometer ||
             existing.vehicleId != incoming.vehicleId ||
+            existing.station != incoming.station ||
+            existing.receiptReference != incoming.receiptReference ||
+            existing.notes != incoming.notes ||
             existing.filledAt != incoming.filledAt) {
           await store.saveFromServer(incoming);
         }

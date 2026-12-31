@@ -34,6 +34,11 @@ class FuelRecords extends Table {
   RealColumn get cost => real()();
   RealColumn get odometer => real()();
   DateTimeColumn get filledAt => dateTime()();
+  // Optional details (added in schema 4).
+  TextColumn get station => text().withDefault(const Constant(''))();
+  TextColumn get receiptReference =>
+      text().withDefault(const Constant(''))();
+  TextColumn get notes => text().withDefault(const Constant(''))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -127,13 +132,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (migrator, from, to) async {
           if (from < 2) await migrator.addColumn(vehicles, vehicles.isActive);
           if (from < 3) await migrator.createTable(gpsPoints);
+          if (from < 4) {
+            await migrator.addColumn(fuelRecords, fuelRecords.station);
+            await migrator.addColumn(fuelRecords, fuelRecords.receiptReference);
+            await migrator.addColumn(fuelRecords, fuelRecords.notes);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

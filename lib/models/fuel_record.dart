@@ -6,6 +6,9 @@ class FuelRecord {
     required this.cost,
     required this.odometer,
     this.filledAt,
+    this.station = '',
+    this.receiptReference = '',
+    this.notes = '',
   });
 
   final String id;
@@ -15,6 +18,10 @@ class FuelRecord {
   /// Dashboard reading in km; 0 means it was not recorded (the reading is optional).
   final double odometer;
   final DateTime? filledAt;
+  // Optional details.
+  final String station;
+  final String receiptReference;
+  final String notes;
 
   bool get hasOdometer => odometer > 0;
 
@@ -24,6 +31,9 @@ class FuelRecord {
     double? cost,
     double? odometer,
     DateTime? filledAt,
+    String? station,
+    String? receiptReference,
+    String? notes,
   }) =>
       FuelRecord(
         id: id,
@@ -32,6 +42,9 @@ class FuelRecord {
         cost: cost ?? this.cost,
         odometer: odometer ?? this.odometer,
         filledAt: filledAt ?? this.filledAt,
+        station: station ?? this.station,
+        receiptReference: receiptReference ?? this.receiptReference,
+        notes: notes ?? this.notes,
       );
 
   double get costPerLitre => litres > 0 ? cost / litres : 0;

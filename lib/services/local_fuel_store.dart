@@ -37,6 +37,9 @@ class LocalFuelStore {
         cost: row.cost,
         odometer: row.odometer,
         filledAt: row.filledAt,
+        station: row.station,
+        receiptReference: row.receiptReference,
+        notes: row.notes,
       );
 
   FuelRecordsCompanion _fuelCompanion(domain.FuelRecord record) =>
@@ -47,6 +50,9 @@ class LocalFuelStore {
         cost: Value(record.cost),
         odometer: Value(record.odometer),
         filledAt: Value(record.filledAt ?? DateTime.now()),
+        station: Value(record.station),
+        receiptReference: Value(record.receiptReference),
+        notes: Value(record.notes),
       );
 
   Map<String, dynamic> _payload(domain.FuelRecord r) => {
@@ -58,6 +64,9 @@ class LocalFuelStore {
         // Optional: omitted when it was not recorded.
         'odometer': r.hasOdometer ? r.odometer : null,
         'filled_at': (r.filledAt ?? DateTime.now()).toIso8601String(),
+        'station': r.station,
+        'receipt_reference': r.receiptReference,
+        'notes': r.notes,
       };
 
   /// Returns all fuel records (synchronous cache). Call `load()` first.
@@ -86,6 +95,9 @@ class LocalFuelStore {
     required double cost,
     double? odometer,
     DateTime? filledAt,
+    String station = '',
+    String receiptReference = '',
+    String notes = '',
   }) async {
     await _initialized;
     if (!_valid(litres, cost, odometer ?? 0)) return null;
@@ -96,6 +108,9 @@ class LocalFuelStore {
       cost: cost,
       odometer: odometer ?? 0,
       filledAt: filledAt ?? DateTime.now(),
+      station: station,
+      receiptReference: receiptReference,
+      notes: notes,
     );
     await _db.transaction(() async {
       await _db.into(_db.fuelRecords).insert(_fuelCompanion(record));

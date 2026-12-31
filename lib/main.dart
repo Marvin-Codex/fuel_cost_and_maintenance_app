@@ -2097,6 +2097,10 @@ class _DashboardPageState extends State<DashboardPage> {
         : (vehicles.any((vehicle) => vehicle.id == _selectedVehicleId)
             ? _selectedVehicleId
             : vehicles.first.id);
+    final stationCtl = TextEditingController(text: editing?.station ?? '');
+    final receiptCtl =
+        TextEditingController(text: editing?.receiptReference ?? '');
+    final fuelNotesCtl = TextEditingController(text: editing?.notes ?? '');
     final litres = TextEditingController(
         text: editing == null ? '' : _shown(Units.current.volumeValue(editing.litres)));
     double priceForSelected() {
@@ -2252,6 +2256,36 @@ class _DashboardPageState extends State<DashboardPage> {
                       onChanged: (_) =>
                           setDialogState(() => odometerError = null),
                     ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: stationCtl,
+                      maxLength: 150,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Station (optional)',
+                        prefixIcon: Icon(Icons.local_gas_station_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: receiptCtl,
+                      maxLength: 120,
+                      decoration: const InputDecoration(
+                        labelText: 'Receipt reference (optional)',
+                        prefixIcon: Icon(Icons.receipt_long_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: fuelNotesCtl,
+                      maxLines: 2,
+                      maxLength: 500,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (optional)',
+                        prefixIcon: Icon(Icons.notes_outlined),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -2309,6 +2343,9 @@ class _DashboardPageState extends State<DashboardPage> {
                               litres: litresValue!,
                               cost: costValue!,
                               odometer: odometerValue,
+                              station: stationCtl.text.trim(),
+                              receiptReference: receiptCtl.text.trim(),
+                              notes: fuelNotesCtl.text.trim(),
                             );
                             // The price used becomes this fuel's going price from now on;
                             // earlier logs keep their own.
@@ -2329,6 +2366,9 @@ class _DashboardPageState extends State<DashboardPage> {
                               litres: litresValue,
                               cost: costValue,
                               odometer: odometerValue ?? 0,
+                              station: stationCtl.text.trim(),
+                              receiptReference: receiptCtl.text.trim(),
+                              notes: fuelNotesCtl.text.trim(),
                             ));
                           }
                           unawaited(_syncNow());
@@ -3931,6 +3971,9 @@ class _FuelContentState extends State<_FuelContent> {
                               ? Units.current.distance(record.odometer)
                               : null
                         ),
+                        ('Station', record.station),
+                        ('Receipt reference', record.receiptReference),
+                        ('Notes', record.notes),
                       ],
                       actions: [
                         if (widget.onEdit != null)
