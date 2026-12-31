@@ -48,6 +48,8 @@ class _MaintenancePageState extends State<MaintenancePage>
   String? _completingReminderId;
   late String _vehicleFilterId;
   String _periodFilter = 'all';
+  String _reminderStatus = 'all'; // all | overdue | upcoming
+  String _reminderType = 'all';
   late final TabController _tabs;
 
   @override
@@ -689,6 +691,19 @@ class _MaintenancePageState extends State<MaintenancePage>
 
   @override
   Widget build(BuildContext context) {
+    final reminderTypes = <String>{
+      for (final r in _reminders) (r['service_type'] ?? 'Service').toString()
+    }.toList()
+      ..sort();
+    final shown = _reminders.where((r) {
+      final overdue =
+          (r['computed_status'] ?? r['status']).toString() == 'overdue';
+      final statusOk = _reminderStatus == 'all' ||
+          (_reminderStatus == 'overdue' ? overdue : !overdue);
+      final typeOk = _reminderType == 'all' ||
+          (r['service_type'] ?? 'Service').toString() == _reminderType;
+      return statusOk && typeOk;
+    }).toList();
     final days = int.tryParse(_periodFilter);
     final cutoff =
         days == null ? null : DateTime.now().subtract(Duration(days: days));
@@ -739,10 +754,67 @@ class _MaintenancePageState extends State<MaintenancePage>
             child: TabBarView(
               controller: _tabs,
               children: [
+                Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              value: _reminderStatus,
+                              decoration:
+                                  const InputDecoration(labelText: 'Status'),
+                              items: const [
+                                DropdownMenuItem(
+                                    value: 'all', child: Text('All')),
+                                DropdownMenuItem(
+                                    value: 'overdue', child: Text('Overdue')),
+                                DropdownMenuItem(
+                                    value: 'upcoming',
+                                    child: Text('Upcoming')),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _reminderStatus = v);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              value: reminderTypes.contains(_reminderType)
+                                  ? _reminderType
+                                  : 'all',
+                              decoration: const InputDecoration(
+                                  labelText: 'Service type'),
+                              items: [
+                                const DropdownMenuItem(
+                                    value: 'all', child: Text('All types')),
+                                for (final t in reminderTypes)
+                                  DropdownMenuItem(
+                                      value: t,
+                                      child: Text(t,
+                                          overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _reminderType = v);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
                 PullToRefresh(
                   onRefresh: _refresh,
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 88),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 88),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
             // Upcoming reminders section
@@ -764,6 +836,12 @@ class _MaintenancePageState extends State<MaintenancePage>
                           ],
                         ),
                       )
+                    : shown.isEmpty && _reminders.isNotEmpty
+                        ? const EmptyState(
+                            icon: Icons.filter_alt_off_outlined,
+                            title: 'No matching reminders',
+                            message: 'Try a different status or service type.',
+                          )
                     : _reminders.isEmpty
                         ? const EmptyState(
                             icon: Icons.event_available_outlined,
@@ -774,11 +852,11 @@ class _MaintenancePageState extends State<MaintenancePage>
                         : ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            itemCount: _reminders.length,
+                            itemCount: shown.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 12),
                             itemBuilder: (context, index) {
-                              final reminder = _reminders[index];
+                              final reminder = shown[index];
                               final isOverdue = (reminder['computed_status'] ??
                                       reminder['status']) ==
                                   'overdue';
@@ -870,6 +948,9 @@ class _MaintenancePageState extends State<MaintenancePage>
 
                     ],
                   ),
+                ),
+                    ),
+                  ],
                 ),
                 Column(
                   children: [
