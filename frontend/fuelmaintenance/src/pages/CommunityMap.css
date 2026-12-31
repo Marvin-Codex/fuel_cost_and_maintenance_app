@@ -109,3 +109,4 @@
 @media (prefers-reduced-motion: reduce) { .cm-me { animation: none; } }
 
 .cm-list h3.cm-sub { margin-top: 14px; }
+.cm-review-head { display: flex; align-items: center; gap: 8px; }

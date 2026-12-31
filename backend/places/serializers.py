@@ -85,15 +85,21 @@ class PlaceSerializer(serializers.ModelSerializer):
 
 class ReviewSerializer(serializers.ModelSerializer):
     author = serializers.SerializerMethodField()
+    author_avatar = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
 
     class Meta:
         model = Review
-        fields = ['id', 'rating', 'text', 'author', 'is_mine', 'created_at', 'updated_at']
+        fields = ['id', 'rating', 'text', 'author', 'author_avatar', 'is_mine', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_author(self, obj):
         return obj.user.get_full_name() or obj.user.get_username()
+
+    def get_author_avatar(self, obj):
+        # Approved profile picture thumbnail, or None (clients then show the name's initials).
+        from gallery.views import avatar_url
+        return avatar_url(self.context.get('request'), obj.user)
 
     def get_is_mine(self, obj):
         request = self.context.get('request')

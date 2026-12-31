@@ -1,3 +1,4 @@
+import UserAvatar from '../components/UserAvatar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
@@ -267,7 +268,7 @@ function PlaceDetails({ place, signedIn, specializations, onClose, onChanged }) 
         <ul className="cm-reviews">
           {reviews.map((review) => (
             <li key={review.id}>
-              <div><strong>{review.is_mine ? 'You' : review.author}</strong> <Stars value={review.rating} size={12} /></div>
+              <div className="cm-review-head"><UserAvatar name={review.author} src={review.author_avatar} /><strong>{review.is_mine ? 'You' : review.author}</strong> <Stars value={review.rating} size={12} /></div>
               {review.text && <p>{review.text}</p>}
               {signedIn && !review.is_mine && <FlagButton targetType="review" targetId={review.id} label="Report review" />}
               <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</time>

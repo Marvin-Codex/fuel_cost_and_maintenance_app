@@ -1285,6 +1285,21 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                       children: [
                         Row(
                           children: [
+                            CircleAvatar(
+                              radius: 12,
+                              backgroundImage: review.authorAvatar == null
+                                  ? null
+                                  : NetworkImage(review.authorAvatar!),
+                              child: review.authorAvatar == null
+                                  ? Text(
+                                      _initials(review.author),
+                                      style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
                             Text(review.isMine ? 'You' : review.author,
                                 style: textTheme.titleSmall),
                             const SizedBox(width: 8),
@@ -2278,4 +2293,14 @@ class _SuggestEditSheetState extends State<_SuggestEditSheet> {
       ),
     );
   }
+}
+
+
+/// Up to two initials of a display name (for people without a profile picture).
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '?';
+  final first = parts.first[0];
+  final last = parts.length > 1 ? parts.last[0] : '';
+  return (first + last).toUpperCase();
 }

@@ -187,6 +187,7 @@ class MapReview {
     required this.rating,
     required this.text,
     required this.author,
+    this.authorAvatar,
     required this.isMine,
     required this.createdAt,
   });
@@ -195,6 +196,7 @@ class MapReview {
   final int rating;
   final String text;
   final String author;
+  final String? authorAvatar;
   final bool isMine;
   final DateTime? createdAt;
 
@@ -203,6 +205,7 @@ class MapReview {
         rating: (json['rating'] as num?)?.toInt() ?? 0,
         text: json['text'] as String? ?? '',
         author: json['author'] as String? ?? '',
+        authorAvatar: json['author_avatar'] as String?,
         isMine: json['is_mine'] == true,
         createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
       );
