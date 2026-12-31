@@ -17,8 +17,11 @@ from gallery.models import Media
 from gallery.views import media_json
 from notifications.service import notify
 from places import moderation
-from places.models import Place, RoadReport
+from places.models import AuditLog, Place, RoadReport
 from places.permissions import IsModerator
+from places.serializers import PlaceSerializer
+
+from . import trail
 
 LIMIT = 100
 MEDIA_PURPOSE = {'place': Media.Purpose.PLACE, 'road_report': Media.Purpose.REPORT}
@@ -61,7 +64,8 @@ def _appeal_state(appeals, target_type, target_id, declined):
 def _media_item(request, m, appeals):
     data = media_json(request, m)
     appeal, can = _appeal_state(appeals, 'media', m.pk, m.status in DECLINED)
-    data.update(status_label=m.get_status_display(), appeal=appeal, can_appeal=can)
+    data.update(status_label=m.get_status_display(), appeal=appeal, can_appeal=can,
+                can_delete=m.status == Media.Status.PENDING and m.purpose in MEDIA_PURPOSE.values())
     return data
 
 
@@ -93,6 +97,7 @@ def mine(request):
             'status': obj.status, 'status_label': _status_label(kind, obj),
             'review_note': obj.review_note if authored else '',
             'mine': authored, 'appeal': appeal if authored else None, 'can_appeal': can and authored,
+            **(_permissions(kind, obj) if authored else {}),
             'media': [_media_item(request, m, appeals) for m in by_target.get((purpose, str(obj.pk)), [])],
         }
 
@@ -243,7 +248,7 @@ def review(request):
             else:
                 target.status = RoadReport.Status.HIDDEN
                 target.save(update_fields=['status', 'review_note'])
-            moderation.record(request.user, f'{kind}.hide', kind, target.pk, label)
+            moderation.record(request.user, f'{kind}.hide', kind, target.pk, label, reason=reason)
             if author:
                 notes.setdefault(author, []).append(f'{label} was declined. Reason: {reason}.')
         for m, action, why in rows:
@@ -251,7 +256,7 @@ def review(request):
             m.review_note = '' if action == 'approve' else why
             m.reviewed_at = timezone.now()
             m.save(update_fields=['status', 'review_note', 'reviewed_at'])
-            moderation.record(request.user, f'media.{action}', 'media', m.pk, f'{m.kind} on {label}')
+            moderation.record(request.user, f'media.{action}', 'media', m.pk, f'{m.kind} on {label}', reason=why, parent=label)
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
             notes.setdefault(m.owner, []).append(
                 f'A {noun} on {label} was approved.' if action == 'approve'
@@ -264,3 +269,108 @@ def review(request):
                {'screen': 'contributions', 'target_type': kind, 'target_id': str(target.pk),
                 'can_appeal': any('rejected' in x or 'declined' in x for x in lines)})
     return Response({'ok': True})
+
+
+# ---- edit / delete / history ------------------------------------------------------------
+
+def _reacted(kind, obj):
+    """True once a moderator (or the system) has acted on it. The author's own edits don't count."""
+    initial = Place.Status.PENDING if kind == 'place' else RoadReport.Status.ACTIVE
+    if obj.status != initial:
+        return True
+    return AuditLog.objects.filter(target_type=kind, target_id=obj.pk).exclude(action__endswith='_own').exists()
+
+
+def _permissions(kind, obj):
+    open_ = not _reacted(kind, obj)
+    return {
+        'can_edit': open_, 'can_delete': open_,
+        'can_suggest': kind == 'place' and obj.status == Place.Status.APPROVED,
+        'locked': not open_,
+    }
+
+
+def _own_or_staff(request, kind, ident):
+    if kind not in MEDIA_PURPOSE:
+        raise Http404
+    obj = moderation.get_target(kind, ident)
+    if obj is None:
+        raise Http404
+    staff = media_targets.is_staff(request.user)
+    if not staff and getattr(obj, 'created_by_id', None) != request.user.pk:
+        # People who only added pictures to someone else's item may see that item's trail of their own files.
+        if not Media.objects.filter(owner=request.user, purpose=MEDIA_PURPOSE[kind], target_id=str(obj.pk)).exists():
+            raise Http404
+    return obj, staff
+
+
+REPORT_EDITABLE = ('kind', 'note')
+
+
+@api_view(['GET', 'PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def detail(request, kind, pk):
+    """GET: the item with its full history. PATCH/DELETE: the author, until a moderator reacts."""
+    obj, staff = _own_or_staff(request, kind, pk)
+    authored = getattr(obj, 'created_by_id', None) == request.user.pk
+    if request.method == 'GET':
+        events, media = trail.build(kind, obj, request.user, staff)
+        appeals = list(Appeal.objects.filter(user=request.user).order_by('-created_at'))
+        if kind == 'place':
+            summary = {'label': obj.name, 'detail': ' · '.join(x for x in (obj.category.name, obj.address_text, obj.description) if x)}
+        else:
+            summary = {'label': obj.get_kind_display(), 'detail': obj.note}
+        return Response({
+            'target_type': kind, 'target_id': str(obj.pk), **summary,
+            'status': obj.status, 'status_label': _status_label(kind, obj),
+            'author': obj.created_by.get_username() if obj.created_by_id else 'unknown',
+            'latitude': obj.latitude, 'longitude': obj.longitude, 'created_at': obj.created_at,
+            'review_note': obj.review_note if (authored or staff) else '',
+            'mine': authored, **(_permissions(kind, obj) if authored else {}),
+            'media': [_media_item(request, m, appeals) for m in media],
+            'trail': events,
+        })
+    if not authored:
+        raise Http404
+    if _reacted(kind, obj):
+        return Response({'detail': 'A moderator has already reviewed this, so it is locked. '
+                                   + ('You can suggest an edit instead.' if kind == 'place' and obj.status == Place.Status.APPROVED else '')},
+                        status=403)
+    if request.method == 'DELETE':
+        label = moderation.label_for(obj)
+        for m in Media.objects.filter(purpose=MEDIA_PURPOSE[kind], target_id=str(obj.pk)):
+            m.delete()
+        moderation.record(request.user, f'{kind}.delete_own', kind, obj.pk, label)
+        obj.delete()
+        return Response(status=204)
+    # PATCH
+    changes = {}
+    if kind == 'place':
+        incoming = {k: v for k, v in request.data.items() if k in ('name', 'description', 'address_text', 'phone', 'whatsapp', 'email')}
+        if not incoming:
+            return Response({'detail': 'Nothing to change.'}, status=400)
+        ser = PlaceSerializer(obj, data=incoming, partial=True, context={'request': request})
+        ser.is_valid(raise_exception=True)
+        for k, v in ser.validated_data.items():
+            if getattr(obj, k) != v:
+                changes[k] = [getattr(obj, k), v]
+        if changes:
+            ser.save()
+    else:
+        for k in REPORT_EDITABLE:
+            if k in request.data:
+                v = str(request.data[k]).strip()
+                if k == 'kind' and v not in RoadReport.Kind.values:
+                    return Response({'detail': 'Unknown report type.'}, status=400)
+                if k == 'note' and len(v) > 280:
+                    return Response({'detail': 'Keep the note under 280 characters.'}, status=400)
+                if getattr(obj, k) != v:
+                    changes[k] = [getattr(obj, k), v]
+                    setattr(obj, k, v)
+        if not changes and not any(k in request.data for k in REPORT_EDITABLE):
+            return Response({'detail': 'Nothing to change.'}, status=400)
+        if changes:
+            obj.save(update_fields=list(changes))
+    if changes:
+        moderation.record(request.user, f'{kind}.edit_own', kind, obj.pk, moderation.label_for(obj), changes=changes)
+    return Response({'ok': True, 'changed': list(changes)})

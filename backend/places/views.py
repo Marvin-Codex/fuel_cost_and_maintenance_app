@@ -215,7 +215,7 @@ class PlaceViewSet(
         place.status = Place.Status.HIDDEN
         place.review_note = str(request.data.get('reason') or '')[:280]
         place.save(update_fields=['status', 'review_note', 'updated_at'])
-        moderation.record(request.user, 'place.hide', 'place', place.pk, place.name)
+        moderation.record(request.user, 'place.hide', 'place', place.pk, place.name, reason=place.review_note)
         if place.created_by_id and place.created_by_id != request.user.pk:
             moderation.tell_author_hidden(place)
         return Response(PlaceSerializer(place, context=self.get_serializer_context()).data)
@@ -429,7 +429,7 @@ class RoadReportViewSet(
         report.status = RoadReport.Status.HIDDEN
         report.review_note = str(request.data.get('reason') or '')[:280]
         report.save(update_fields=['status', 'review_note'])
-        moderation.record(request.user, 'road_report.hide', 'road_report', report.pk, report.get_kind_display())
+        moderation.record(request.user, 'road_report.hide', 'road_report', report.pk, report.get_kind_display(), reason=report.review_note)
         moderation.tell_author_hidden(report)
         return Response(RoadReportSerializer(report, context=self._context([report])).data)
 
@@ -623,7 +623,7 @@ class HiddenContentView(APIView):
                 noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
                 parent = parents.get((m.purpose, m.target_id), 'Deleted item')
                 items.append({'target_type': 'media', 'target_id': str(m.pk),
-                              'label': f'{m.get_status_display()} {noun}', 'parent': parent,
+                              'label': f'{m.get_status_display()} {noun}', 'parent': parent, 'parent_id': m.target_id,
                               'parent_type': 'place' if m.purpose == 'place' else 'road_report',
                               'detail': f'from {m.owner.get_username()}', 'note': m.review_note,
                               'uploaded_at': m.created_at, 'decided_at': m.reviewed_at,

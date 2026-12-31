@@ -8,7 +8,7 @@ from rest_framework.test import APITestCase
 from accounts.models import User
 from gallery.models import Media
 from notifications.models import Notification
-from places.models import Category, Place, RoadReport
+from places.models import Category, Flag, Place, RoadReport
 
 
 def make_media(owner, purpose, target, status='pending'):
@@ -171,3 +171,79 @@ class HiddenMediaDetailsTests(APITestCase):
         self.assertEqual(item['parent_type'], 'place')
         self.assertTrue(item['uploaded_at'] and item['decided_at'])
         self.assertEqual(self.client.get('/api/v1/community-hidden/?type=media&q=parent garage').json()['count'], 1)
+
+
+class EditDeleteTrailTests(APITestCase):
+    def setUp(self):
+        self.au = User.objects.create_user('au5', password='x-pass-1234')
+        self.other = User.objects.create_user('other5', password='x-pass-1234')
+        self.mod = User.objects.create_user('mod5', password='x-pass-1234', is_staff=True)
+        cat = Category.objects.create(name='Garage', slug='garage-e')
+        self.place = Place.objects.create(category=cat, name='Old Name', latitude=0.3, longitude=32.5, created_by=self.au)
+        self.m = make_media(self.au, 'place', self.place.pk)
+
+    def url(self, kind='place', obj=None):
+        return f'/api/v1/contributions/{kind}/{(obj or self.place).pk}/'
+
+    def test_author_edits_and_deletes_until_a_moderator_reacts(self):
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.patch(self.url(), {'name': 'Hacked'}, format='json').status_code, 404)
+        self.assertEqual(self.client.delete(self.url()).status_code, 404)
+        self.client.force_authenticate(self.au)
+        mine = self.client.get('/api/v1/contributions/').json()['places'][0]
+        self.assertTrue(mine['can_edit'] and mine['can_delete'])
+        self.assertTrue(mine['media'][0]['can_delete'])
+        self.assertEqual(self.client.patch(self.url(), {'name': 'New Name'}, format='json').status_code, 200)
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.name, 'New Name')
+        self.client.force_authenticate(self.mod)
+        self.client.post('/api/v1/contributions/review/', {'target_type': 'place', 'target_id': str(self.place.pk), 'decision': 'approve'}, format='json')
+        self.client.force_authenticate(self.au)
+        self.assertEqual(self.client.patch(self.url(), {'name': 'Again'}, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(self.url()).status_code, 403)
+        mine = self.client.get('/api/v1/contributions/').json()['places'][0]
+        self.assertTrue(mine['locked'] and mine['can_suggest'] and not mine['can_edit'])
+        self.assertEqual(self.client.delete(f'/api/v1/media/{self.m.pk}/').status_code, 204)  # still pending => author may remove
+
+    def test_media_is_locked_for_the_author_once_reviewed(self):
+        self.m.status = 'rejected'; self.m.save()
+        self.client.force_authenticate(self.au)
+        self.assertEqual(self.client.delete(f'/api/v1/media/{self.m.pk}/').status_code, 403)
+
+    def test_delete_removes_place_and_media(self):
+        self.client.force_authenticate(self.au)
+        self.assertEqual(self.client.delete(self.url()).status_code, 204)
+        self.assertFalse(Place.objects.filter(pk=self.place.pk).exists())
+        self.assertFalse(Media.objects.filter(pk=self.m.pk).exists())
+
+    def test_report_edit(self):
+        r = RoadReport.objects.create(kind='pothole', latitude=0.3, longitude=32.5, created_by=self.au,
+                                      expires_at=timezone.now() + timedelta(days=2))
+        self.client.force_authenticate(self.au)
+        self.assertEqual(self.client.patch(self.url('road_report', r), {'note': 'Deep one', 'kind': 'nonsense'}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(self.url('road_report', r), {'note': 'Deep one'}, format='json').status_code, 200)
+        r.refresh_from_db()
+        self.assertEqual(r.note, 'Deep one')
+
+    def test_trail_for_author_and_staff(self):
+        self.client.force_authenticate(self.au)
+        self.client.patch(self.url(), {'name': 'New Name'}, format='json')
+        self.client.force_authenticate(self.mod)
+        self.client.post('/api/v1/contributions/review/', {'target_type': 'place', 'target_id': str(self.place.pk), 'decision': 'approve',
+                         'media': [{'id': str(self.m.pk), 'action': 'reject', 'reason': 'Blurry or too dark to see anything'}]}, format='json')
+        Flag.objects.create(target_type='place', target_id=self.place.pk, reason='spam', created_by=self.other)
+        staff_view = self.client.get(self.url()).json()
+        titles = [e['title'] for e in staff_view['trail']]
+        self.assertEqual(titles[0], 'Added')
+        for t in ('Edited by its author', 'Approved', 'Picture rejected', 'Reported'):
+            self.assertIn(t, titles)
+        self.assertIn('mod5', [e['by'] for e in staff_view['trail']])
+        self.client.force_authenticate(self.au)
+        own = self.client.get(self.url()).json()
+        by = [e['by'] for e in own['trail']]
+        self.assertNotIn('mod5', by)
+        self.assertNotIn('other5', by)
+        self.assertIn('Moderation team', by)
+        self.assertEqual(self.client.get(self.url('place')).status_code, 200)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(self.url()).status_code, 404)

@@ -185,6 +185,9 @@ class MediaDetailView(APIView):
         m = Media.objects.filter(pk=pk).first()
         if m is None or not (m.owner_id == request.user.pk or request.user.is_staff):
             raise Http404
+        if (not request.user.is_staff and m.purpose in (Media.Purpose.PLACE, Media.Purpose.REPORT)
+                and m.status != Media.Status.PENDING):
+            return Response({'detail': 'A moderator has already reviewed this, so it can no longer be removed.'}, status=403)
         m.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -236,6 +239,8 @@ class MediaReviewView(APIView):
         m.review_note = '' if action == 'approve' else reason
         m.reviewed_at = timezone.now()
         m.save(update_fields=['status', 'review_note', 'reviewed_at'])
+        from places import moderation as _mod
+        _mod.record(request.user, f'media.{action}', 'media', m.pk, f'{m.kind} on {m.purpose}', reason=reason)
         if m.owner_id != request.user.pk:
             from notifications.service import notify
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'

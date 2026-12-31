@@ -5,6 +5,7 @@ from . import views
 app_name = 'contributions'
 
 urlpatterns = [
+    path('<str:kind>/<uuid:pk>/', views.detail, name='detail'),
     path('', views.mine, name='mine'),
     path('submissions/', views.submissions, name='submissions'),
     path('review/', views.review, name='review'),
