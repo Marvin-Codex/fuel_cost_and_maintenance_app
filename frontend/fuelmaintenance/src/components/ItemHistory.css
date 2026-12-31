@@ -1,0 +1,23 @@
+.ih-dialog { border: 0; border-radius: 16px; padding: 0; width: min(640px, calc(100vw - 24px)); max-height: 88vh; background: var(--surface, #fff); color: inherit; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.ih-dialog::backdrop { background: rgba(0,0,0,.5); }
+.ih-body { padding: 18px 20px 22px; display: grid; gap: 10px; overflow: auto; max-height: 88vh; }
+.ih-body header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.ih-body h3 { margin: 0; }
+.ih-body h4 { margin: 8px 0 0; }
+.ih-body small { display: block; opacity: .7; }
+.ih-reason { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(220,60,60,.1); }
+.ih-error { color: #b32727; }
+.ih-media { display: flex; gap: 8px; flex-wrap: wrap; }
+.ih-media a { position: relative; width: 110px; height: 82px; border-radius: 8px; overflow: hidden; display: block; }
+.ih-media img { width: 100%; height: 100%; object-fit: cover; }
+.ih-badge { position: absolute; left: 4px; bottom: 4px; font-size: .65rem; padding: 1px 6px; border-radius: 99px; background: rgba(0,0,0,.65); color: #fff; }
+.ih-badge.rejected, .ih-badge.hidden { background: #b32727; }
+.ih-badge.approved { background: #1d7a45; }
+.ih-trail { list-style: none; margin: 0; padding: 0 0 0 6px; border-left: 2px solid rgba(120,120,120,.35); display: grid; gap: 14px; }
+.ih-trail li { position: relative; padding-left: 16px; }
+.ih-trail p { margin: 2px 0 0; font-size: .9rem; }
+.ih-dot { position: absolute; left: -13px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #7a8699; }
+.ih-trail .ok .ih-dot { background: #1d7a45; }
+.ih-trail .bad .ih-dot { background: #b32727; }
+.ih-trail .warn .ih-dot { background: #d98a14; }
+.ih-trail .info .ih-dot { background: #2f7de1; }

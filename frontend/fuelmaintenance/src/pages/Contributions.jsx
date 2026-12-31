@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { myContributions } from '../api/contributions'
+import { deleteOwn, deleteOwnMedia, editOwn, myContributions } from '../api/contributions'
+import { proposeEdit } from '../api/map'
+import ItemHistory from '../components/ItemHistory'
 import { createAppeal } from '../api/appeals'
 import './Contributions.css'
 
@@ -42,6 +44,12 @@ function Appeal({ item, targetType, targetId, onSent }) {
 }
 
 function MediaTile({ m, onSent }) {
+  const [busy, setBusy] = useState(false)
+  async function remove() {
+    if (!window.confirm('Remove this file? This cannot be undone.')) return
+    setBusy(true)
+    try { await deleteOwnMedia(m.id); onSent() } catch (err) { window.alert(err.message) } finally { setBusy(false) }
+  }
   return (
     <figure className={`ct-media ${m.status}`}>
       <div className="ct-thumb">
@@ -50,12 +58,52 @@ function MediaTile({ m, onSent }) {
         <span className={`ct-chip ${STATUS_CLASS[m.status] ?? ''}`}>{m.status_label}</span>
       </div>
       {m.review_note && m.status !== 'approved' ? <figcaption>Reason: {m.review_note}</figcaption> : null}
+      {m.can_delete ? <button type="button" className="ghost" disabled={busy} onClick={remove}>Remove</button> : null}
       <Appeal item={m} targetType="media" targetId={m.id} onSent={onSent} />
     </figure>
   )
 }
 
+function EditForm({ item, suggest, onDone, onCancel }) {
+  const isPlace = item.target_type === 'place'
+  const [form, setForm] = useState(isPlace ? { name: item.label, description: '', address_text: '', phone: '' } : { note: item.detail ?? '' })
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const labels = { name: 'Name', description: 'Description', address_text: 'Address', phone: 'Phone', note: 'Note' }
+
+  async function save(e) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try {
+      const body = Object.fromEntries(Object.entries(form).filter(([, v]) => !suggest || String(v).trim() !== ''))
+      if (suggest) await proposeEdit(item.target_id, { ...body, note }); else await editOwn(item.target_type, item.target_id, body)
+      onDone(suggest ? 'Suggestion sent. A moderator will review it.' : 'Saved.')
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+  return (
+    <form className="ct-edit" onSubmit={save}>
+      {Object.keys(form).map((k) => (
+        k === 'description' || k === 'note'
+          ? <label key={k}>{labels[k]}<textarea rows={2} value={form[k]} onChange={set(k)} placeholder={suggest ? 'Leave blank to keep as is' : ''} /></label>
+          : <label key={k}>{labels[k]}<input value={form[k]} onChange={set(k)} placeholder={suggest ? 'Leave blank to keep as is' : ''} /></label>
+      ))}
+      {suggest ? <label>Why? (optional)<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} /></label> : null}
+      {error ? <p className="ct-error" role="alert">{error}</p> : null}
+      <div><button type="submit" disabled={busy}>{suggest ? 'Send suggestion' : 'Save changes'}</button> <button type="button" className="ghost" onClick={onCancel}>Cancel</button></div>
+    </form>
+  )
+}
+
 function Card({ item, onSent }) {
+  const [mode, setMode] = useState(null) // 'edit' | 'suggest'
+  const [history, setHistory] = useState(false)
+  const [msg, setMsg] = useState('')
+  async function remove() {
+    if (!window.confirm(`Delete "${item.label}" and its pictures? This cannot be undone.`)) return
+    try { await deleteOwn(item.target_type, item.target_id); onSent() } catch (err) { setMsg(err.message) }
+  }
   const declinedMedia = item.media.filter((m) => m.status === 'rejected' || m.status === 'hidden').length
   return (
     <li className="ct-card">
@@ -67,6 +115,16 @@ function Card({ item, onSent }) {
         {item.mine ? <span className={`ct-chip ${STATUS_CLASS[item.status] ?? ''}`}>{item.status_label}</span> : null}
       </header>
       {item.review_note ? <p className="ct-reason">Reason: {item.review_note}</p> : null}
+      <div className="ct-actions">
+        <button type="button" className="ghost" onClick={() => setHistory(true)}>Details and history</button>
+        {item.can_edit ? <button type="button" className="ghost" onClick={() => setMode('edit')}>Edit</button> : null}
+        {item.can_delete ? <button type="button" className="ghost danger" onClick={remove}>Delete</button> : null}
+        {item.mine && item.locked && item.can_suggest ? <button type="button" className="ghost" onClick={() => setMode('suggest')}>Suggest an edit</button> : null}
+        {item.mine && item.locked && !item.can_suggest && item.status !== 'hidden' ? <small>Locked: a moderator has reviewed this.</small> : null}
+      </div>
+      {msg ? <p role="status">{msg}</p> : null}
+      {mode ? <EditForm item={item} suggest={mode === 'suggest'} onCancel={() => setMode(null)} onDone={(m) => { setMode(null); setMsg(m); onSent() }} /> : null}
+      {history ? <ItemHistory type={item.target_type} id={item.target_id} onClose={() => setHistory(false)} /> : null}
       {item.mine ? <Appeal item={item} targetType={item.target_type} targetId={item.target_id} onSent={onSent} /> : null}
       {item.media.length ? (
         <>

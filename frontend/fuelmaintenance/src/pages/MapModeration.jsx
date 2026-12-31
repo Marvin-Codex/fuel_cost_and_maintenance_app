@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { FLAG_REASONS, acceptPlaceEdit, listAuditLog, listFlags, listHiddenContent, restoreContent, listPlaceEdits, rejectPlaceEdit, resolveFlag } from '../api/map'
 import { decideAppeal, listAppealQueue } from '../api/appeals'
 import { listSubmissions, reviewSubmission } from '../api/contributions'
+import ItemHistory from '../components/ItemHistory'
 import { Pager, QueueBar, useQueryState, useServerList } from '../components/QueueTools'
 import './CommunityMap.css'
 
@@ -104,6 +105,7 @@ function HiddenQueue() {
   const [actionError, setError] = useState(null)
   const error = actionError ?? loadError
   const [busy, setBusy] = useState(null)
+  const [historyFor, setHistoryFor] = useState(null)
 
   async function restore(item) {
     setBusy(item.target_id); setError(null)
@@ -132,12 +134,16 @@ function HiddenQueue() {
                 {item.note ? <small>Reason: {item.note}</small> : null}
               </div>
               <div className="cm-row">
+                {(item.target_type === 'media' ? item.parent_id : item.target_type !== 'review') ? (
+                  <button type="button" className="ghost" onClick={() => setHistoryFor(item.target_type === 'media' ? { type: item.parent_type, id: item.parent_id } : { type: item.target_type, id: item.target_id })}>History</button>
+                ) : null}
                 <button type="button" className="ghost" disabled={busy === item.target_id} onClick={() => restore(item)}>Unhide</button>
               </div>
             </li>
           ))}
         </ul>
       )}
+      {historyFor ? <ItemHistory type={historyFor.type} id={historyFor.id} onClose={() => setHistoryFor(null)} /> : null}
       <Pager data={data} onPage={goto} />
     </>
   )
@@ -189,6 +195,7 @@ function FlagQueue() {
           ))}
         </ul>
       )}
+      {historyFor ? <ItemHistory type={historyFor.type} id={historyFor.id} onClose={() => setHistoryFor(null)} /> : null}
       <Pager data={data} onPage={goto} />
     </>
   )
@@ -288,6 +295,7 @@ function SubmissionCard({ group, templates, onDone }) {
   const [reason, setReason] = useState('')
   const [media, setMedia] = useState(() => Object.fromEntries(pendingMedia.map((m) => [m.id, { action: 'approve', reason: '' }])))
   const [busy, setBusy] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const [error, setError] = useState(null)
   const typeKey = group.target_type === 'place' ? 'place' : 'road_report'
 
@@ -310,6 +318,8 @@ function SubmissionCard({ group, templates, onDone }) {
         <strong>{group.label}</strong>
         <small>{group.target_type.replace('_', ' ')} · by {group.author} · {new Date(group.created_at).toLocaleString('en-GB')}</small>
         {group.detail && <p>{group.detail}</p>}
+        <button type="button" className="ghost" onClick={() => setShowHistory(true)}>History</button>
+        {showHistory ? <ItemHistory type={group.target_type} id={group.target_id} onClose={() => setShowHistory(false)} /> : null}
         <a href={`https://www.openstreetmap.org/?mlat=${group.latitude}&mlon=${group.longitude}#map=18/${group.latitude}/${group.longitude}`} target="_blank" rel="noopener noreferrer">View location</a>
       </div>
 
