@@ -58,6 +58,7 @@ class SyncService {
         for (final vehicle in existingVehicles) vehicle.id: vehicle
       };
       for (final row in rows) {
+        try {
         final id = row['id']?.toString();
         if (id == null) continue;
         final isActive = row['is_active'] != false;
@@ -77,33 +78,56 @@ class SyncService {
         if (serverKm != null && serverConfirmed != null) {
           await vehicleStore.applyServerOdometer(id, serverKm, serverConfirmed, null);
         }
+        final year = (row['year'] is int)
+            ? row['year'] as int
+            : int.tryParse('${row['year']}');
+        final tank = double.tryParse('${row['tank_capacity_liters']}');
+        final consumption = double.tryParse('${row['combined_fuel_consumption_l_100km']}');
+        final seats = int.tryParse('${row['seats']}');
+        final cc = int.tryParse('${row['engine_capacity_cc']}');
         if (existing != null) {
-          if (existing.isActive != isActive) {
-            await vehicleStore.setVehicleActive(id, isActive);
-          }
-          if (plate != null && plate.isNotEmpty && existing.licensePlate != plate) {
-            await vehicleStore.setPlate(id, plate);
+          // The server (web) is the source of truth unless this phone has an unsent edit.
+          final unsent = await vehicleStore.hasPendingSync(id);
+          if (!unsent) {
+            await vehicleStore.applyServerDetails(
+              id,
+              name: (row['name'] ?? '').toString(),
+              manufacturer: (row['make'] ?? '').toString(),
+              model: (row['model'] ?? '').toString(),
+              year: year,
+              fuelType: row['fuel_type']?.toString(),
+              tankCapacityLitres: tank,
+              seatingCapacity: seats,
+            );
+            if (existing.isActive != isActive) {
+              await vehicleStore.setVehicleActive(id, isActive, queue: false);
+            }
+            if (plate != null && plate.isNotEmpty && existing.licensePlate != plate) {
+              await vehicleStore.setPlate(id, plate);
+            }
           }
           continue;
         }
         final v = model.Vehicle(
           id: id,
           name: (row['name'] ?? '').toString(),
-          type: model.VehicleType.car,
+          type: _typeFromBody(row['body_type']?.toString()),
           manufacturer: (row['make'] ?? '').toString(),
           model: (row['model'] ?? '').toString(),
-          year: (row['year'] is int)
-              ? row['year'] as int
-              : int.tryParse('${row['year']}') ?? 2024,
-          engine: '',
+          year: year ?? 2024,
+          engine: cc == null ? '' : '$cc cc',
           fuelType: (row['fuel_type'] ?? 'petrol').toString(),
-          tankCapacityLitres: 50,
-          referenceConsumption: 6.7,
+          tankCapacityLitres: tank ?? 50,
+          referenceConsumption: consumption ?? 6.7,
+          seatingCapacity: seats,
           isActive: isActive,
           licensePlate: plate,
         );
         await vehicleStore.upsertVehicle(v, queue: false);
         existingById[id] = v;
+        } catch (_) {
+          // One bad row must not stop the rest from syncing.
+        }
       }
     } catch (_) {
       // Offline: keep local data.
@@ -248,16 +272,42 @@ class SyncService {
   /// vehicle is first created, so a vehicle pulled from the server never has its real tank
   /// size overwritten by the phone's default.
   Map<String, dynamic> _vehicleBody(Map<String, dynamic> p, {required bool create}) => {
-        'name': p['name'],
-        'make': p['manufacturer'] ?? '',
-        'model': p['model'] ?? '',
+        // Only fields the queued change actually carries: a bare "is_active" toggle must not
+        // blank the name (the server would refuse it and the change would retry forever).
+        if (p.containsKey('name') && p['name'] != null) 'name': p['name'],
+        if (p.containsKey('manufacturer')) 'make': p['manufacturer'] ?? '',
+        if (p.containsKey('model')) 'model': p['model'] ?? '',
         if (p['year'] != null) 'year': p['year'],
-        'fuel_type': p['fuel_type'] ?? 'petrol',
+        if (p.containsKey('fuel_type') || create)
+          'fuel_type': _serverFuelType(p['fuel_type']?.toString()),
         if (p['license_plate'] != null && '${p['license_plate']}'.isNotEmpty)
           'license_plate': p['license_plate'],
+        if (p['seating_capacity'] != null) 'seats': p['seating_capacity'],
+        if (_bodyTypeFor('${p['type']}') != null) 'body_type': _bodyTypeFor('${p['type']}'),
         if (create && p['tank_capacity_litres'] != null)
           'tank_capacity_liters': p['tank_capacity_litres'],
         if (p['is_active'] != null) 'is_active': p['is_active'],
+      };
+
+  /// The server's body type for a phone vehicle type (bikes/trucks have no exact match).
+  /// Cars return null so a web-chosen body type (hatchback, wagon…) is never overwritten.
+  static String? _bodyTypeFor(String type) => switch (type) {
+        'suv' => 'suv',
+        'van' => 'van',
+        'pickup' => 'pickup',
+        'bus' => 'bus',
+        'car' || 'null' => null,
+        _ => 'other',
+      };
+
+  /// The phone vehicle type for a server body type.
+  static model.VehicleType _typeFromBody(String? body) => switch (body) {
+        'suv' || 'crossover' => model.VehicleType.suv,
+        'van' => model.VehicleType.van,
+        'pickup' => model.VehicleType.pickup,
+        'bus' => model.VehicleType.bus,
+        'other' => model.VehicleType.utility,
+        _ => model.VehicleType.car,
       };
 
   Future<bool> _syncVehicle(

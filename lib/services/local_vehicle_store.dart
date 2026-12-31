@@ -400,6 +400,43 @@ class LocalVehicleStore {
   }
 
   /// Saves (or, with null/empty, clears) a vehicle's number plate.
+  /// True while an edit to this vehicle is still waiting to be sent to the server.
+  Future<bool> hasPendingSync(String vehicleId) async {
+    await _initialized;
+    final rows = await (_db.select(_db.syncQueue)
+          ..where((r) => r.targetTable.equals('vehicles') & r.recordId.equals(vehicleId))
+          ..limit(1))
+        .get();
+    return rows.isNotEmpty;
+  }
+
+  /// Applies what the server (e.g. an edit made on the web) says about a vehicle. Not queued.
+  Future<void> applyServerDetails(
+    String id, {
+    required String name,
+    required String manufacturer,
+    required String model,
+    int? year,
+    String? fuelType,
+    double? tankCapacityLitres,
+    int? seatingCapacity,
+  }) async {
+    await _initialized;
+    await (_db.update(_db.vehicles)..where((r) => r.id.equals(id))).write(
+      VehiclesCompanion(
+        name: name.isEmpty ? const Value.absent() : Value(name),
+        manufacturer: Value(manufacturer),
+        model: Value(model),
+        year: year == null ? const Value.absent() : Value(year),
+        fuelType: (fuelType == null || fuelType.isEmpty) ? const Value.absent() : Value(fuelType),
+        tankCapacityLitres:
+            tankCapacityLitres == null ? const Value.absent() : Value(tankCapacityLitres),
+        seatingCapacity: seatingCapacity == null ? const Value.absent() : Value(seatingCapacity),
+      ),
+    );
+    await _loadCache();
+  }
+
   Future<void> setPlate(String vehicleId, String? plate) async {
     await _initialized;
     await _ensurePlateTable();
@@ -560,14 +597,14 @@ class LocalVehicleStore {
     await _loadCache();
   }
 
-  Future<void> setVehicleActive(String id, bool isActive) async {
+  Future<void> setVehicleActive(String id, bool isActive, {bool queue = true}) async {
     await _initialized;
     await _db.transaction(() async {
       await (_db.update(_db.vehicles)..where((row) => row.id.equals(id))).write(
         VehiclesCompanion(isActive: Value(isActive)),
       );
       // Add to sync queue if this is a local record
-      if (!id.startsWith('server-')) {
+      if (queue && !id.startsWith('server-')) {
         await _db.into(_db.syncQueue).insert(
               SyncQueueCompanion(
                 targetTable: const Value('vehicles'),
