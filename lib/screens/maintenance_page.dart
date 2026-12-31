@@ -811,7 +811,7 @@ class _MaintenancePageState extends State<MaintenancePage>
                       ),
                     ),
                     Expanded(
-                PullToRefresh(
+                      child: PullToRefresh(
                   onRefresh: _refresh,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 88),
