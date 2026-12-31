@@ -291,12 +291,10 @@ class _TelemetryPageState extends State<TelemetryPage> {
     final scheme = Theme.of(context).colorScheme;
 
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Telemetry', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 4),
           Text(
             vehicle?.label ?? 'Select a vehicle to view live telemetry.',
             style: Theme.of(context).textTheme.bodySmall,

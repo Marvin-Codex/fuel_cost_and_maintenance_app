@@ -220,7 +220,6 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Analytics', style: theme.textTheme.headlineSmall),
               Text('Expense and usage summary', style: theme.textTheme.bodySmall),
             ]),
           ),

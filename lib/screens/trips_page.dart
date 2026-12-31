@@ -779,26 +779,6 @@ class _TripsPageState extends State<TripsPage>
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Trips',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                const Text('Record journeys with GPS, or by odometer, and review history.'),
-              ],
-            ),
-          ),
-        ),
         TabBar(
           controller: _tabs,
           tabs: [

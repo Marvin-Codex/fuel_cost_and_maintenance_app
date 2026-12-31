@@ -2491,7 +2491,23 @@ class _DashboardPageState extends State<DashboardPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fuel & Maintenance', overflow: TextOverflow.ellipsis),
+        title: Text(
+          // WhatsApp-style: the app name only on Overview, otherwise the page name.
+          const {
+                1: 'Vehicles',
+                2: 'Fuel',
+                3: 'Trips',
+                4: 'Service',
+                5: 'Plan trip',
+                6: 'Telemetry',
+                7: 'Community map',
+                8: 'Map review',
+                9: 'Vehicle tracking',
+                10: 'Analytics',
+              }[safeIndex] ??
+              'Fuel & Maintenance',
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           if (_workspaces.length > 1)
             PopupMenuButton<String>(
@@ -3773,7 +3789,7 @@ class _FuelContentState extends State<_FuelContent> {
     return PullToRefresh(
       onRefresh: widget.onRefresh ?? () async {},
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           FuelAlertsCard(
@@ -3785,8 +3801,6 @@ class _FuelContentState extends State<_FuelContent> {
             ),
             currency: widget.currency,
           ),
-          Text('Fuel records', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 4),
           Text(
             records.isEmpty
                 ? 'No fuel purchases match these filters.'
@@ -3948,16 +3962,9 @@ class _VehiclesContent extends StatelessWidget {
     return PullToRefresh(
       onRefresh: onRefresh ?? () async {},
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Text('Vehicles', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Your tracked fleet and reference specifications.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 16),
           if (vehicles.isEmpty)
             EmptyListState(
               icon: Icons.directions_car_outlined,

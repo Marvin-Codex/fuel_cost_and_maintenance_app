@@ -273,12 +273,6 @@ class _PlanTripPageState extends State<PlanTripPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
         const OfflineBanner('The trip planner', margin: EdgeInsets.only(bottom: 12)),
-        Text('Plan a trip', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        Text(
-          'Compare routes and estimate fuel consumption before you drive.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
         const SectionHeader('Endpoints'),
         PlaceSearchField(
           api: _places,
