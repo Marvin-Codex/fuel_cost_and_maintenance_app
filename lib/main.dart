@@ -3927,12 +3927,7 @@ class _FuelContentState extends State<_FuelContent> {
               },
             ),
           if (records.isNotEmpty) const SizedBox(height: 8),
-          if (widget.onAdd != null)
-            OutlinedButton.icon(
-                onPressed: widget.onAdd,
-                icon: const Icon(Icons.add),
-                label: const Text('Log a fuel purchase'))
-          else
+          if (widget.onAdd == null)
             const _ReadOnlyMessage(
               message: 'Your role can view fuel records but not log new ones.',
             ),
@@ -3985,8 +3980,6 @@ class _VehiclesContent extends StatelessWidget {
               title: 'No vehicles yet',
               message: 'Add your first vehicle to start tracking fuel and maintenance.',
               onRefresh: onRefresh,
-              action: onAdd,
-              actionLabel: 'Add vehicle',
             )
           else
             Column(
