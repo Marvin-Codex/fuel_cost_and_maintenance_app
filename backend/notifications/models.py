@@ -58,6 +58,10 @@ class Announcement(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
     recipients = models.PositiveIntegerField(default=0)
+    category = models.CharField(max_length=12, default='info')
+    audience = models.CharField(max_length=12, default='all')
+    screen = models.CharField(max_length=20, blank=True, default='')
+    pushed = models.BooleanField(default=True)
 
     class Meta:
         ordering = ['-created_at']

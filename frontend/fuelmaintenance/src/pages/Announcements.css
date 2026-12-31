@@ -1,0 +1,29 @@
+.an-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.an-grid{grid-template-columns:1fr}}
+.an-card{background:var(--fm-surface);border:1px solid var(--fm-line);border-radius:14px;padding:18px;color:var(--fm-ink)}
+.an-card h3{margin:0 0 12px;font-size:1rem}
+.an-form{display:grid;gap:14px}
+.an-field{display:grid;gap:6px;font-size:.85rem;color:var(--fm-ink-soft)}
+.an-field input,.an-field textarea,.an-field select{font:inherit;color:var(--fm-ink);background:var(--fm-surface);border:1px solid var(--fm-line-strong);border-radius:10px;padding:9px 11px}
+.an-field input:focus,.an-field textarea:focus,.an-field select:focus{outline:2px solid var(--fm-accent);outline-offset:1px}
+.an-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.an-row{grid-template-columns:1fr}}
+.an-count{justify-self:end;font-size:.75rem;color:var(--fm-muted)}
+.an-check{display:flex;gap:8px;align-items:center;font-size:.88rem;color:var(--fm-ink)}
+.an-send{background:var(--fm-accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer}
+.an-send:disabled{opacity:.5;cursor:not-allowed}
+.an-ok{color:var(--fm-ok);margin:0}
+.an-err{color:var(--fm-danger);margin:0}
+.an-prev{border:1px solid var(--fm-line);border-left:4px solid var(--fm-accent);border-radius:10px;padding:12px 14px;background:var(--fm-accent-soft)}
+.an-prev.is-update{border-left-color:var(--fm-ok)}
+.an-prev.is-maintenance{border-left-color:var(--fm-warn);background:var(--fm-warn-bg)}
+.an-prev.is-urgent{border-left-color:var(--fm-danger);background:var(--fm-danger-bg)}
+.an-prev strong{display:block;margin-bottom:4px}
+.an-prev p{margin:0;white-space:pre-wrap;color:var(--fm-ink-soft)}
+.an-meta{margin:8px 0 0;font-size:.78rem;color:var(--fm-muted)}
+.an-hist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.an-hist li{border:1px solid var(--fm-line);border-radius:10px;padding:10px 12px}
+.an-hist b{font-size:.9rem}
+.an-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:.7rem;background:var(--fm-accent-soft);color:var(--fm-accent-strong)}
+.an-tag.urgent{background:var(--fm-danger-bg);color:var(--fm-danger)}
+.an-tag.maintenance{background:var(--fm-warn-bg);color:var(--fm-warn)}

@@ -24,8 +24,8 @@ export async function removeNotification(id) {
 // Where a notification's `data.screen` should open in the dashboard.
 export const SCREEN_TAB = { billing: 'billing', maintenance: 'services', map: 'map', appeals: 'map-moderation', contributions: 'contributions', inbox: 'inbox' }
 
-export const announce = async (title, body) => json(await authenticatedFetch('/api/v1/notifications/announcements/', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, body }),
+export const announce = async (fields) => json(await authenticatedFetch('/api/v1/notifications/announcements/', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
 }), 'Unable to send the announcement.')
 
 // Kinds a person may switch off (billing and appeal answers always arrive).

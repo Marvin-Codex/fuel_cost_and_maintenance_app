@@ -82,17 +82,30 @@ def announcements(request):
         return Response(status=status.HTTP_403_FORBIDDEN)
     if request.method == 'GET':
         return Response({'results': [
-            {'id': a.pk, 'title': a.title, 'body': a.body, 'recipients': a.recipients, 'created_at': a.created_at}
+            {'id': a.pk, 'title': a.title, 'body': a.body, 'recipients': a.recipients, 'created_at': a.created_at,
+             'category': a.category, 'audience': a.audience, 'screen': a.screen, 'pushed': a.pushed}
             for a in Announcement.objects.all()[:50]]})
     title = str(request.data.get('title', '')).strip()
     body = str(request.data.get('body', '')).strip()
+    category = str(request.data.get('category', 'info'))
+    audience = str(request.data.get('audience', 'all'))
+    screen = str(request.data.get('screen', ''))
+    push = request.data.get('push', True) is not False
     if not 3 <= len(title) <= 140 or len(body) > 500:
         return Response({'detail': 'Give a title (3-140 characters) and a body up to 500.'}, status=400)
+    if category not in ('info', 'update', 'maintenance', 'urgent') or audience not in ('all', 'staff') \
+            or screen not in ('', 'billing', 'maintenance', 'map', 'inbox'):
+        return Response({'detail': 'Unknown category, audience or link.'}, status=400)
     from django.contrib.auth import get_user_model
+    from django.db.models import Q
     from .service import notify
+    users = get_user_model().objects.filter(is_active=True)
+    if audience == 'staff':
+        users = users.filter(Q(is_staff=True) | Q(is_superuser=True))
     sent = 0
-    for user in get_user_model().objects.filter(is_active=True).iterator():
-        if notify(user, 'system', title, body, {'screen': ''}) is not None:
+    for user in users.iterator():
+        if notify(user, 'system', title, body, {'screen': screen, 'category': category}, push=push) is not None:
             sent += 1
-    ann = Announcement.objects.create(title=title, body=body, created_by=request.user, recipients=sent)
+    ann = Announcement.objects.create(title=title, body=body, created_by=request.user, recipients=sent,
+                                      category=category, audience=audience, screen=screen, pushed=push)
     return Response({'id': ann.pk, 'recipients': sent}, status=status.HTTP_201_CREATED)
