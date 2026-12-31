@@ -12,6 +12,7 @@ import {
   listMaintenanceRecords,
   listMaintenanceReminders,
 } from '../api/resources'
+import DetailsDialog from '../components/DetailsDialog'
 import './Services.css'
 
 function formatCost(value) {
@@ -136,6 +137,7 @@ export default function Services({ onBack, vehicle, access }) {
   const canAdd = Boolean(access?.can('maintenance.add'))
   const canEdit = Boolean(access?.can('maintenance.edit'))
   const [editingId, setEditingId] = useState(null)
+  const [detail, setDetail] = useState(null) // { kind: 'record' | 'reminder', item }
   const canDelete = Boolean(access?.can('maintenance.delete'))
 
   useEffect(() => {
@@ -472,6 +474,7 @@ export default function Services({ onBack, vehicle, access }) {
                   {(reminder.computed_status || reminder.status || 'open').replace('_', ' ')}
                   <small>{reminder.km_remaining !== null && reminder.km_remaining !== undefined ? `${formatKm(Math.abs(reminder.km_remaining))} ${reminder.km_remaining >= 0 ? 'left' : 'over'}` : reminder.due_date ? formatDate(reminder.due_date) : ''}</small>
                 </span>
+                <button className="services-complete-button" type="button" onClick={() => setDetail({ kind: 'reminder', item: reminder })}>VIEW</button>
                 {canEdit && (
                   <button
                     className="services-complete-button"
@@ -584,6 +587,9 @@ export default function Services({ onBack, vehicle, access }) {
                   {record.notes && <small>{record.notes}</small>}
                 </div>
                 <strong className="history-cost">{formatCost(record.cost)}</strong>
+                <span className="history-actions">
+                  <button type="button" className="services-complete-button" onClick={() => setDetail({ kind: 'record', item: record })}>VIEW</button>
+                </span>
                 {(canEdit || canDelete) && (
                   <span className="history-actions">
                     {canEdit && <button type="button" className="services-complete-button" onClick={() => startEdit(record)}>EDIT</button>}
@@ -641,6 +647,53 @@ export default function Services({ onBack, vehicle, access }) {
           </>
         )}
       </section>
+      {detail?.kind === 'record' && (
+        <DetailsDialog
+          title={detail.item.service_type || 'Service'}
+          subtitle={`${formatDate(detail.item.service_date)} · ${formatCost(detail.item.cost)}`}
+          onClose={() => setDetail(null)}
+          rows={[
+            { label: 'Service', value: detail.item.service_type },
+            { label: 'Date', value: formatDate(detail.item.service_date) },
+            { label: 'Odometer', value: fmtDistance(detail.item.odometer_km) },
+            { label: 'Cost', value: formatCost(detail.item.cost) },
+            { label: 'Parts replaced', value: Array.isArray(detail.item.parts_replaced) ? detail.item.parts_replaced.join(', ') : '' },
+            { label: 'Technician', value: detail.item.technician },
+            { label: 'Service center', value: detail.item.service_center },
+            { label: 'Notes', value: detail.item.notes },
+            { label: 'Added', value: detail.item.created_at ? new Date(detail.item.created_at).toLocaleString() : '' },
+            { label: 'Last updated', value: detail.item.updated_at ? new Date(detail.item.updated_at).toLocaleString() : '' },
+          ]}
+          actions={[
+            ...(canEdit ? [{ label: 'Edit', onClick: () => startEdit(detail.item) }] : []),
+            ...(canDelete ? [{ label: 'Delete', danger: true, onClick: () => removeService(detail.item) }] : []),
+          ]}
+        />
+      )}
+      {detail?.kind === 'reminder' && (
+        <DetailsDialog
+          title={detail.item.service_type || 'Service reminder'}
+          subtitle={(detail.item.computed_status || detail.item.status || 'open').replace('_', ' ')}
+          onClose={() => setDetail(null)}
+          rows={[
+            { label: 'Service', value: detail.item.service_type },
+            { label: 'Status', value: (detail.item.computed_status || detail.item.status || '').replace('_', ' ') },
+            { label: 'Due at odometer', value: detail.item.due_odometer_km != null ? fmtDistance(detail.item.due_odometer_km) : '' },
+            { label: 'Remaining', value: detail.item.km_remaining != null ? `${formatKm(Math.abs(detail.item.km_remaining))} ${detail.item.km_remaining >= 0 ? 'left' : 'over'}` : '' },
+            { label: 'Due date', value: detail.item.due_date ? formatDate(detail.item.due_date) : '' },
+            { label: 'Days remaining', value: detail.item.days_remaining != null ? String(detail.item.days_remaining) : '' },
+            { label: 'Repeats every', value: [detail.item.repeat_every_km ? fmtDistance(detail.item.repeat_every_km) : null, detail.item.repeat_every_months ? `${detail.item.repeat_every_months} month(s)` : null].filter(Boolean).join(' or ') },
+            { label: 'Remind me before', value: [detail.item.remind_before_km != null ? fmtDistance(detail.item.remind_before_km) : null, detail.item.remind_before_days != null ? `${detail.item.remind_before_days} day(s)` : null].filter(Boolean).join(' or ') },
+            { label: 'Notes', value: detail.item.notes },
+            { label: 'Completed', value: detail.item.completed_at ? new Date(detail.item.completed_at).toLocaleString() : '' },
+            { label: 'Created', value: detail.item.created_at ? new Date(detail.item.created_at).toLocaleString() : '' },
+          ]}
+          actions={canEdit && (detail.item.status || 'open') === 'open' ? [
+            { label: 'Mark done', onClick: () => markComplete(detail.item) },
+            { label: 'Dismiss', danger: true, onClick: () => dismissReminder(detail.item) },
+          ] : []}
+        />
+      )}
     </section>
   )
 }

@@ -12,6 +12,7 @@ import {
 } from '../api/resources'
 import FuelAlerts from './FuelAlerts'
 import { UpgradeNotice } from '../components/ui/UpgradePrompt'
+import DetailsDialog from '../components/DetailsDialog'
 import './Fuel.css'
 
 const PERIODS = {
@@ -113,6 +114,7 @@ export default function Fuel({ onBack, vehicle, access }) {
   const canEditFuel = Boolean(access?.can('fuel.edit'))
   const canDeleteFuel = Boolean(access?.can('fuel.delete'))
   useUnits()
+  const [detail, setDetail] = useState(null)
   const [editingId, setEditingId] = useState(null)
   // Current price per litre for each fuel type (petrol and diesel differ).
   const [typePrices, setTypePrices] = useState({})
@@ -586,6 +588,9 @@ export default function Fuel({ onBack, vehicle, access }) {
                   <span>{[entry.fuel_type, formatLiters(entry.quantity_liters), entry.odometer_km ? `Odometer ${fmtDistance(entry.odometer_km)}` : null, entry.station].filter(Boolean).join(' · ')}</span>
                 </div>
                 <strong className="fuel-history-cost">{formatUgx(entry.total_cost)}</strong>
+                <span className="fuel-history-actions">
+                  <button type="button" onClick={() => setDetail(entry)}>VIEW</button>
+                </span>
                 {(canEditFuel || canDeleteFuel) && (
                   <span className="fuel-history-actions">
                     {canEditFuel && <button type="button" onClick={() => startEditFuel(entry)}>EDIT</button>}
@@ -619,6 +624,31 @@ export default function Fuel({ onBack, vehicle, access }) {
         </section>
       )}
       {!canAddFuel && <p className="fuel-demo-note">Your role can view fuel data but not create records.</p>}
+      {detail && (
+        <DetailsDialog
+          title={`Fill-up on ${formatDate(detail.date)}`}
+          subtitle={formatUgx(detail.total_cost)}
+          onClose={() => setDetail(null)}
+          rows={[
+            { label: 'Date', value: formatDate(detail.date) },
+            { label: 'Fuel type', value: detail.fuel_type },
+            { label: 'Quantity', value: formatLiters(detail.quantity_liters) },
+            { label: 'Price per litre', value: detail.unit_price != null ? formatUgx(detail.unit_price) : '' },
+            { label: 'Total cost', value: formatUgx(detail.total_cost) },
+            { label: 'Odometer', value: detail.odometer_km ? fmtDistance(detail.odometer_km) : '' },
+            { label: 'Full tank', value: detail.is_full_tank ? 'Yes' : '' },
+            { label: 'Station', value: detail.station },
+            { label: 'Receipt reference', value: detail.receipt_reference },
+            { label: 'Notes', value: detail.notes },
+            { label: 'Added', value: detail.created_at ? new Date(detail.created_at).toLocaleString() : '' },
+            { label: 'Last updated', value: detail.updated_at ? new Date(detail.updated_at).toLocaleString() : '' },
+          ]}
+          actions={[
+            ...(canEditFuel ? [{ label: 'Edit', onClick: () => startEditFuel(detail) }] : []),
+            ...(canDeleteFuel ? [{ label: 'Delete', danger: true, onClick: () => removeFuel(detail) }] : []),
+          ]}
+        />
+      )}
     </section>
   )
 }

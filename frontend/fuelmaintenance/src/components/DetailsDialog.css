@@ -1,0 +1,16 @@
+.dd-dialog { position: fixed; inset: 0; margin: auto; padding: 0; width: min(520px, calc(100vw - 24px)); height: fit-content; max-height: min(88vh, 720px); border: 1px solid var(--fm-line-strong); border-radius: 16px; background: var(--fm-surface); color: var(--fm-ink); box-shadow: 0 24px 70px rgba(0,0,0,.45); overflow: hidden; }
+.dd-dialog::backdrop { background: rgba(8,14,24,.62); backdrop-filter: blur(2px); }
+.dd-body { display: grid; gap: 12px; padding: 18px 20px 20px; max-height: min(88vh, 720px); overflow: auto; }
+.dd-body header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid var(--fm-line); }
+.dd-body h3 { margin: 0; font-size: 18px; color: var(--fm-ink); }
+.dd-body small { display: block; margin-top: 3px; color: var(--fm-muted); }
+.dd-x { border: 0; background: transparent; color: var(--fm-ink-soft); font-size: 22px; line-height: 1; cursor: pointer; }
+.dd-body dl { margin: 0; display: grid; gap: 0; }
+.dd-body dl > div { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--fm-line); }
+.dd-body dt { color: var(--fm-muted); font-size: 12px; }
+.dd-body dd { margin: 0; color: var(--fm-ink); font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.dd-body footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.dd-body footer button { padding: 8px 14px; border-radius: 9px; border: 1px solid var(--fm-line-strong); background: transparent; color: var(--fm-ink); cursor: pointer; }
+.dd-body footer button:hover { background: var(--fm-accent-soft); }
+.dd-body footer button.danger { color: var(--fm-danger); border-color: var(--fm-danger); }
+.dd-body footer button.danger:hover { background: var(--fm-danger-bg); }
