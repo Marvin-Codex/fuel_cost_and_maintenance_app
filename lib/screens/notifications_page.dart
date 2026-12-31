@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../services/notification_inbox.dart';
+import '../widgets/details_sheet.dart';
 import '../widgets/offline_notice.dart';
 
 /// The inbox: payment decisions, package expiry, service reminders, community moderation.
@@ -70,11 +71,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
       _inbox.markRead(widget.api, ids: [item.id]);
       setState(() {});
     }
+    // Preview first; the linked page is one tap away from the sheet.
     final screen = item.screen;
-    if (screen != null) {
-      Navigator.of(context).pop();
-      widget.onOpen(screen);
-    }
+    showDetailsSheet(
+      context,
+      title: item.title,
+      subtitle: item.createdAt.toLocal().toString().split('.').first,
+      rows: [('Message', item.body.isEmpty ? 'No further details.' : item.body)],
+      actions: [
+        if (screen != null)
+          DetailsAction('Open', () {
+            Navigator.of(context).pop();
+            widget.onOpen(screen);
+          }),
+        DetailsAction('Delete', () {
+          _inbox.remove(widget.api, item);
+          setState(() {});
+        }, danger: true),
+      ],
+    );
   }
 
   @override
