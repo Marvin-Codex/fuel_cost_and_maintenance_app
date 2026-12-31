@@ -991,13 +991,22 @@ class _DashboardPageState extends State<DashboardPage> {
     final alerts = Map<String, dynamic>.from(_alertSettings);
     final thresholds = Map<String, dynamic>.from(_thresholds);
     // One price per fuel type the person's vehicles use (petrol and diesel differ).
-    final fuelTypes = {
+    // Every fuel type, so a price can be set before a vehicle of that type exists.
+    const standardFuelTypes = [
+      'petrol',
+      'diesel',
+      'electric',
+      'hybrid',
+      'lpg',
+      'cng',
+      'other',
+    ];
+    final fuelTypes = <String>{
+      ...standardFuelTypes,
       for (final v in _vehicleStore.vehicles.where((v) => v.isActive))
         v.fuelType.trim().toLowerCase(),
       ..._priceBook.knownTypes,
-    }.toList()
-      ..sort();
-    if (fuelTypes.isEmpty) fuelTypes.add('petrol');
+    }.where((t) => t.isNotEmpty).toList();
     final priceControllers = {
       for (final t in fuelTypes)
         t: TextEditingController(

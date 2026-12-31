@@ -86,11 +86,12 @@ function FuelPricesSettings({ vehicles }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
+  // Every fuel type, so a price can be set before a vehicle of that type exists.
   const types = [...new Set([
+    'petrol', 'diesel', 'electric', 'hybrid', 'lpg', 'cng', 'other',
     ...vehicles.filter((v) => v.is_active !== false).map((v) => String(v.fuel_type || 'petrol').toLowerCase()),
     ...history.map((row) => row.fuel_type),
-  ])].sort()
-  if (types.length === 0) types.push('petrol')
+  ])]
 
   useEffect(() => {
     let alive = true

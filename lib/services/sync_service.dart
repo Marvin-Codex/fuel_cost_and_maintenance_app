@@ -180,7 +180,11 @@ class SyncService {
             success = await _syncVehicle(vehicleStore, payload, operation, recordId);
             break;
           case 'fuel_records':
-            success = await _syncFuelRecord(fuelStore, payload, operation, recordId);
+            final fuelVehicle = vehicleStore.vehicles
+                .where((v) => v.id == payload['vehicle_id']?.toString())
+                .firstOrNull;
+            success = await _syncFuelRecord(fuelStore, payload, operation, recordId,
+                fuelType: _serverFuelType(fuelVehicle?.fuelType));
             break;
           case 'trips':
             success = await _syncTrip(payload, operation, recordId);
@@ -295,12 +299,20 @@ class SyncService {
     }
   }
 
+  /// The server only accepts its own fuel type names; anything else is "other".
+  static String _serverFuelType(String? raw) {
+    final value = (raw ?? '').trim().toLowerCase();
+    const known = {'petrol', 'diesel', 'electric', 'hybrid', 'lpg', 'cng', 'other'};
+    return value.isEmpty ? 'petrol' : (known.contains(value) ? value : 'other');
+  }
+
   Future<bool> _syncFuelRecord(
     LocalFuelStore store,
     Map<String, dynamic> payload,
     String operation,
-    String recordId,
-  ) async {
+    String recordId, {
+    String fuelType = 'petrol',
+  }) async {
     final rawOdometer = (payload['odometer'] as num?)?.round();
     // 0 (or missing) means "not recorded".
     final odometer = rawOdometer == null || rawOdometer <= 0 ? null : rawOdometer;
@@ -311,7 +323,7 @@ class SyncService {
       // The exact total paid; the server derives the unit price from it.
       'total_cost': (payload['cost'] as num?)?.toDouble() ?? 0,
       'odometer_km': odometer, // null clears it
-      'fuel_type': 'petrol',
+      'fuel_type': fuelType,
       'station': (payload['station'] ?? '').toString(),
       'receipt_reference': (payload['receipt_reference'] ?? '').toString(),
       'notes': (payload['notes'] ?? '').toString(),
