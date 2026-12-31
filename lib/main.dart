@@ -1094,10 +1094,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         showSelectedIcon: false,
                         style: const ButtonStyle(
                           visualDensity: VisualDensity.compact,
-                          padding: MaterialStatePropertyAll(
+                          padding: WidgetStatePropertyAll(
                               EdgeInsets.symmetric(horizontal: 4)),
                           textStyle:
-                              MaterialStatePropertyAll(TextStyle(fontSize: 12)),
+                              WidgetStatePropertyAll(TextStyle(fontSize: 12)),
                         ),
                         segments: [
                           for (final size in MapIconSize.values)
