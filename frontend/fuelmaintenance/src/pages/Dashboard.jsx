@@ -28,6 +28,7 @@ import Fuel from './Fuel'
 import MapModeration from './MapModeration'
 import Contributions from './Contributions'
 import VehiclePresetPicker from '../components/VehiclePresetPicker'
+import './Overview.css'
 import Inbox from './Inbox'
 import Billing from './Billing'
 import Incidents from './Incidents'
@@ -44,16 +45,6 @@ function Icon({ children, size = 20 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {children}
     </svg>
-  )
-}
-
-function Metric({ icon, label, value, detail, accent = '' }) {
-  return (
-    <article className="metric-card">
-      <div className="metric-heading"><span>{icon}</span><small>{label}</small></div>
-      <strong className={accent}>{value}</strong>
-      <p>{detail}</p>
-    </article>
   )
 }
 
@@ -229,13 +220,6 @@ function DashboardContent() {
     ? fmtConsumption(monthlyFuel / monthlyDistance * 100).replace(` ${consumptionUnit()}`, '')
     : '—'
   const nextReminder = reminders[0] ?? null
-  const reminderDueLabel = nextReminder
-    ? (nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined
-        ? `${formatNumber(distanceValue(nextReminder.km_remaining))} ${distanceUnit().toUpperCase()}`
-        : nextReminder.days_remaining !== null && nextReminder.days_remaining !== undefined
-          ? `${nextReminder.days_remaining} DAYS`
-          : nextReminder.due_date ? String(nextReminder.due_date) : 'DUE')
-    : 'NONE'
   // Most-repeated route this month, used by the prediction panel.
   const frequentTrip = (() => {
     if (!monthTrips.length) return null
@@ -688,7 +672,7 @@ function DashboardContent() {
           subtitle={roleLabel}
           ariaLabel="Community sections"
         />
-        <section className="dashboard-content">
+        <section className={`dashboard-content${visibleTab === 'overview' ? ' is-overview' : ''}`}>
           {modTab === 'contributions'
             ? <Contributions />
             : modTab === 'inbox'
@@ -862,95 +846,110 @@ function DashboardContent() {
         ) : visibleTab === 'system' ? (
           <System key={selectedVehicle ? String(selectedVehicle.id) : 'system'} onBack={() => setActiveTab('overview')} vehicle={selectedVehicle} vehicles={vehicles} access={access} onVehiclesChanged={loadVehicles} />
         ) : (
-          <div className="masonry">
-        <section className="metric-grid">
-          <Metric label="ODOMETER" value={selectedVehicle ? formatNumber(distanceValue(Number(selectedVehicle.odometer))) : '\u2014'} detail={summaryLoading ? 'LOADING\u2026' : `${distanceUnit().toUpperCase()} CURRENT`} accent="cyan" icon={<Icon><path d="M4 18a8 8 0 1 1 16 0" /><path d="m12 14 3-3M4 18h16" /></Icon>} />
-          <Metric label="FUEL COST" value={summary ? formatUgxShort(summary.fuel.this_month_cost) : summaryLoading ? '\u2026' : '\u2014'} detail="UGX THIS MONTH" accent="white" icon={<Icon><rect x="3" y="6" width="17" height="12" rx="2" /><path d="M7 10h6v4H7zM20 9l2 2v5" /></Icon>} />
-          <Metric label="DISTANCE" value={summary ? formatNumber(distanceValue(Number(summary.trips.month_distance_km))) : summaryLoading ? '\u2026' : '\u2014'} detail={summary ? `${distanceUnit().toUpperCase()} THIS MONTH  \u25c9 ${summary.trips.month_count} TRIPS` : 'NO TRIPS YET'} accent="white" icon={<Icon><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /><circle cx="6" cy="4" r="2" /><circle cx="18" cy="4" r="2" /></Icon>} />
-          <Metric label="EFFICIENCY" value={efficiency} detail={`MONTHLY TRIP FUEL / DISTANCE · ${consumptionUnit().toUpperCase()}`} accent="amber" icon={<Icon><path d="M12 3a9 9 0 1 1-9 9" /><path d="M12 7v5l3 2" /></Icon>} />
-          <Metric label="SERVICE SPEND" value={summary ? formatUgxShort(summary.maintenance.this_month_cost) : summaryLoading ? '\u2026' : '\u2014'} detail={summary ? `UGX THIS MONTH \u00b7 ${summary.maintenance.record_count} RECORDS` : 'NO RECORDS YET'} accent="amber" icon={<Icon><path d="M12 3a9 9 0 1 1-9 9" /><path d="M12 7v5l3 2" /></Icon>} />
-          {(summaryError || vehiclesError) && <p className="dashboard-notice" role="alert">{summaryError ?? vehiclesError} <button type="button" className="dashboard-retry" onClick={() => refreshOverview()}>Try again</button></p>}
-        </section>
-        <p className="sample-dashboard-note" role="note">Chart, alerts, and sensor-specific panels below are illustrative until records or live telemetry are connected.</p>
-
-        <section className="panel telemetry-panel">
-          <div className="panel-title"><h2><span className="trend-icon">⌁</span> TELEMETRY CURVES</h2></div>
-          <div className="chart-meta"><span>TRIP CONSUMPTION ({consumptionUnit().toUpperCase()})</span><strong>{consumptionAvg !== null ? `Avg ${fmtConsumption(consumptionAvg)}` : 'No data yet'}</strong></div>
-          {consumption ? (
-            <div className="chart">
-              <div className="chart-grid" />
-              <svg viewBox="0 0 600 230" preserveAspectRatio="none" role="img" aria-label="Trip consumption curve">
-                <defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#3bd4f2" stopOpacity=".34" /><stop offset="1" stopColor="#3bd4f2" stopOpacity="0" /></linearGradient></defs>
-                <path className="chart-area" d={`${consumption.d} L600,230 L0,230Z`} />
-                <path className="chart-line" d={consumption.d} />
-                <circle className="point end-point" cx={consumption.lastX} cy={consumption.lastY} r="5" />
-              </svg>
-              <span className="chart-label peak">{consumption.max.toFixed(1)}L (Peak)</span>
-              <span className="chart-label low">{consumption.min.toFixed(1)}L (Min)</span>
-            </div>
-          ) : (
-            <p className="super-admin-empty">Log at least two trips with distance and fuel to see your real consumption curve.</p>
-          )}
-          <div className="trip-labels">{monthTrips.length ? `${monthTrips.length} recent trip${monthTrips.length === 1 ? '' : 's'} \u00b7 oldest \u2192 newest` : 'No trip data yet'}</div>
-        </section>
-
-        <section className="panel alert-panel service">
-          <div className="panel-accent amber-line" />
-          <div className="card-top"><span className="service-icon"><Icon><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6M3 16l5 5 3-3-5-5z" /></Icon></span><div><small>NEXT SERVICE ALERT</small><h2>{nextReminder ? (nextReminder.service_type || 'Service due') : 'No open reminders'}</h2></div><b>{reminderDueLabel}</b></div>
-          {nextReminder && (
-            <div className="service-meter">
-              <span>Maintenance threshold <b>{nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined ? `${fmtDistance(nextReminder.km_remaining)} remaining` : nextReminder.due_date ? `Due ${nextReminder.due_date}` : 'Due soon'}</b></span>
-              <div className="meter"><i /></div>
-              <span>{nextReminder.due_odometer_km ? `Target: ${fmtDistance(nextReminder.due_odometer_km)}` : 'No odometer target'}{nextReminder.due_date ? ` \u00b7 ${nextReminder.due_date}` : ''}</span>
-            </div>
-          )}
-          <div className="service-bottom">
-            <p>{reminders.length ? `${reminders.length} open reminder${reminders.length === 1 ? '' : 's'}\nfor this vehicle` : 'Nothing due right now'}</p>
-            <button type="button" onClick={() => setActiveTab('services')}>VIEW<br />SERVICE <Icon size={15}><path d="M5 4h14v16H5zM8 2v4M16 2v4M5 9h14" /></Icon></button>
-          </div>
-        </section>
-
-        {!access?.can('predictions.use') && <UpgradeNotice title="Route and fuel predictions are part of a paid package" />}
-        {access?.can('predictions.use') && (
-          <section className="panel alert-panel predictive">
-            <div className="panel-accent cyan-line" />
-            <div className="card-top"><span className="service-icon cyan-bg"><Icon><rect x="4" y="7" width="16" height="12" rx="2" /><path d="M8 7V4h8v3M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" /></Icon></span><div><small>FREQUENT ROUTE</small><h2>{frequentTrip ? `${formatNumber(frequentTrip.avgKm)} km ${frequentTrip.start} \u2192 ${frequentTrip.destination}` : 'Not enough trip history'}</h2></div><b className="optimized">{frequentTrip ? `${frequentTrip.count} TRIPS` : 'LEARNING'}</b></div>
-            {frequentTrip ? (
-              <>
-                <p className="route">△ &nbsp;{frequentTrip.start}&nbsp; → &nbsp;{frequentTrip.destination} <small>Most repeated route this month</small></p>
-                <div className="prediction-stats">
-                  <div><small>ESTIMATED BURN</small><strong>{frequentTrip.avgLiters !== null ? `${frequentTrip.avgLiters.toFixed(1)} Liters` : '—'}</strong></div>
-                  <div><small>PROJECTED COST</small><strong>{frequentTrip.avgCost !== null ? `UGX ${formatUgxShort(frequentTrip.avgCost)}` : '—'}</strong></div>
-                </div>
-                <div className="predictive-footer">
-                  <p>Average of {frequentTrip.count} logged trips<br />on this route</p>
-                  <button type="button" onClick={() => setActiveTab('trips')}>START<br />TRIP <span>→</span></button>
-                </div>
-              </>
-            ) : (
-              <div className="predictive-footer"><p>Log the same route twice and the estimate appears here.</p></div>
-            )}
-          </section>
-        )}
-
-        <section className="panel reminders">
-          <div className="panel-title"><h2><span className="warning">△</span> ALERTS &amp; REMINDERS</h2><b>{reminders.length} ACTIVE</b></div>
-          {reminders.length ? reminders.map((reminder) => (
-            <div className="reminder" key={reminder.id}>
-              <i />
+          <div className="ov">
+            <div className="ov-intro">
               <div>
-                <strong>{reminder.service_type || 'Service reminder'}</strong>
-                <p>{[reminder.km_remaining !== null && reminder.km_remaining !== undefined ? `Due in ${fmtDistance(reminder.km_remaining)}` : null, reminder.due_date ? `By ${reminder.due_date}` : null, reminder.notes].filter(Boolean).join(' · ') || 'Scheduled maintenance'}</p>
+                <h1>Overview</h1>
+                <p>{selectedVehicle ? 'This month at a glance for your selected vehicle.' : 'Add a vehicle to see your costs and reminders.'}</p>
               </div>
-              <small className={reminder.computed_status === 'overdue' || (reminder.days_remaining !== null && reminder.days_remaining <= 7) ? 'warning-text' : ''}>{reminder.computed_status || reminder.status || 'open'}</small>
+              <div className="ov-chips">
+                <span className="ov-chip">{active?.plan?.name ?? 'No active plan'}</span>
+                <span className="ov-chip plain">{roleLabel} · {active?.role?.name ?? 'No role'}</span>
+              </div>
             </div>
-          )) : <p className="super-admin-empty">No open reminders for this vehicle.</p>}
-          {access?.can('maintenance.view') && (
-            <button className="diagnostic-button" type="button" onClick={() => setActiveTab('services')}>
-              <Icon size={16}><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 5V3h8v2M8 12h3M14 12h3M8 15h3" /></Icon> OPEN MAINTENANCE
-            </button>
-          )}
-        </section>
+
+            {(summaryError || vehiclesError) && <p className="dashboard-notice" role="alert">{summaryError ?? vehiclesError} <button type="button" className="dashboard-retry" onClick={() => refreshOverview()}>Try again</button></p>}
+
+            <section className="ov-kpis" aria-label="This month">
+              <article className="ov-kpi"><header><span><Icon size={16}><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6" /></Icon></span>ODOMETER</header><strong>{selectedVehicle ? formatNumber(distanceValue(Number(selectedVehicle.odometer))) : '\u2014'}</strong><p>{summaryLoading ? 'Loading\u2026' : `${distanceUnit()} current reading`}</p></article>
+              <article className="ov-kpi"><header><span><Icon size={16}><rect x="3" y="6" width="17" height="12" rx="2" /><path d="M7 10h6v4H7zM20 9l2 2v5" /></Icon></span>FUEL COST</header><strong>{summary ? formatUgxShort(summary.fuel.this_month_cost) : summaryLoading ? '\u2026' : '\u2014'}</strong><p>UGX this month{summary ? ` \u00b7 ${summary.fuel.record_count} fill-ups` : ''}</p></article>
+              <article className="ov-kpi"><header><span><Icon size={16}><path d="M6 4v16M18 4v16M6 7c5 0 7 3 12 3M6 17c5 0 7-3 12-3" /></Icon></span>DISTANCE</header><strong>{summary ? formatNumber(distanceValue(Number(summary.trips.month_distance_km))) : summaryLoading ? '\u2026' : '\u2014'}</strong><p>{summary ? `${distanceUnit()} this month \u00b7 ${summary.trips.month_count} trips` : 'No trips yet'}</p></article>
+              <article className="ov-kpi"><header><span><Icon size={16}><path d="M12 3a9 9 0 1 1-9 9" /><path d="M12 7v5l3 2" /></Icon></span>EFFICIENCY</header><strong>{efficiency}</strong><p>Trip fuel per distance \u00b7 {consumptionUnit()}</p></article>
+              <article className="ov-kpi"><header><span><Icon size={16}><path d="m14 6 4 4M13 7l4-4 4 4-4 4M4 20l6-6M3 16l5 5 3-3-5-5z" /></Icon></span>SERVICE SPEND</header><strong>{summary ? formatUgxShort(summary.maintenance.this_month_cost) : summaryLoading ? '\u2026' : '\u2014'}</strong><p>{summary ? `UGX this month \u00b7 ${summary.maintenance.record_count} records` : 'No records yet'}</p></article>
+            </section>
+
+            <div className="ov-grid">
+              <section className="ov-card ov-chart" aria-label="Trip consumption">
+                <header><h2>FUEL CONSUMPTION</h2><span className="ov-sub">{consumptionAvg !== null ? `Average ${fmtConsumption(consumptionAvg)}` : 'No data yet'}</span></header>
+                {consumption ? (
+                  <div className="chart">
+                    <div className="chart-grid" />
+                    <svg viewBox="0 0 600 230" preserveAspectRatio="none" role="img" aria-label="Trip consumption curve">
+                      <defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#3bd4f2" stopOpacity=".3" /><stop offset="1" stopColor="#3bd4f2" stopOpacity="0" /></linearGradient></defs>
+                      <path className="chart-area" d={`${consumption.d} L600,230 L0,230Z`} />
+                      <path className="chart-line" d={consumption.d} />
+                      <circle className="point end-point" cx={consumption.lastX} cy={consumption.lastY} r="5" />
+                    </svg>
+                    <span className="chart-label peak">{consumption.max.toFixed(1)}L (Peak)</span>
+                    <span className="chart-label low">{consumption.min.toFixed(1)}L (Min)</span>
+                  </div>
+                ) : (
+                  <p className="ov-empty">Log at least two trips with distance and fuel to see your consumption curve.</p>
+                )}
+                <div className="ov-chart-foot">{monthTrips.length ? `${monthTrips.length} recent trip${monthTrips.length === 1 ? '' : 's'} \u00b7 oldest \u2192 newest` : 'No trip data yet'}</div>
+              </section>
+
+              <aside className="ov-side">
+                <section className="ov-card ov-service" aria-label="Next service">
+                  <header><h2>NEXT SERVICE</h2>{reminders.length > 0 && <span className="ov-badge">{reminders.length} OPEN</span>}</header>
+                  {nextReminder ? (
+                    <div className="ov-due">
+                      <strong>{nextReminder.service_type || 'Service due'}</strong>
+                      <div className="ov-meterline"><span>Due</span><b>{nextReminder.km_remaining !== null && nextReminder.km_remaining !== undefined ? `${fmtDistance(nextReminder.km_remaining)} remaining` : nextReminder.due_date ? `By ${nextReminder.due_date}` : 'Soon'}</b></div>
+                      <div className="ov-meter"><i /></div>
+                      <span className="ov-sub">{nextReminder.due_odometer_km ? `Target ${fmtDistance(nextReminder.due_odometer_km)}` : 'No odometer target'}{nextReminder.due_date ? ` \u00b7 ${nextReminder.due_date}` : ''}</span>
+                    </div>
+                  ) : <p className="ov-empty">Nothing due right now.</p>}
+                  {access?.can('maintenance.view') && <button type="button" className="ov-link" onClick={() => setActiveTab('services')}>Open maintenance</button>}
+                </section>
+
+                <section className="ov-card" aria-label="Alerts and reminders">
+                  <header><h2>REMINDERS</h2></header>
+                  {reminders.length ? (
+                    <ul className="ov-list">
+                      {reminders.map((reminder) => {
+                        const late = reminder.computed_status === 'overdue' || (reminder.days_remaining !== null && reminder.days_remaining !== undefined && reminder.days_remaining <= 7)
+                        return (
+                          <li key={reminder.id}>
+                            <i className={`dot${late ? ' late' : ''}`} />
+                            <div>
+                              <strong>{reminder.service_type || 'Service reminder'}</strong>
+                              <p>{[reminder.km_remaining !== null && reminder.km_remaining !== undefined ? `Due in ${fmtDistance(reminder.km_remaining)}` : null, reminder.due_date ? `By ${reminder.due_date}` : null, reminder.notes].filter(Boolean).join(' \u00b7 ') || 'Scheduled maintenance'}</p>
+                            </div>
+                            <small className={late ? 'late' : ''}>{reminder.computed_status || reminder.status || 'open'}</small>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : <p className="ov-empty">No open reminders for this vehicle.</p>}
+                </section>
+              </aside>
+
+              {!access?.can('predictions.use') && <UpgradeNotice title="Route and fuel predictions are part of a paid package" />}
+              {access?.can('predictions.use') && (
+                <section className="ov-card ov-route" aria-label="Frequent route">
+                  <header><h2>FREQUENT ROUTE</h2><span className="ov-sub">Most repeated this month</span></header>
+                  {frequentTrip ? (
+                    <>
+                      <div className="path">{frequentTrip.start} → {frequentTrip.destination}</div>
+                      <div className="stats">
+                        <div><small>ESTIMATED BURN</small><strong>{frequentTrip.avgLiters !== null ? `${frequentTrip.avgLiters.toFixed(1)} L` : '\u2014'}</strong></div>
+                        <div><small>PROJECTED COST</small><strong>{frequentTrip.avgCost !== null ? `UGX ${formatUgxShort(frequentTrip.avgCost)}` : '\u2014'}</strong></div>
+                        <div><small>BASED ON</small><strong>{frequentTrip.count} trips</strong></div>
+                      </div>
+                      <button type="button" className="ov-link" onClick={() => setActiveTab('trips')}>Start a trip</button>
+                    </>
+                  ) : <p className="ov-empty">Log the same route twice and the estimate appears here.</p>}
+                </section>
+              )}
+            </div>
+
+            <section className="ov-actions" aria-label="Quick actions">
+              {access?.tabs?.fuel && <button type="button" className="ov-action primary" onClick={() => setActiveTab('fuel')}>Log fuel</button>}
+              {access?.tabs?.services && <button type="button" className="ov-action" onClick={() => setActiveTab('services')}>Service</button>}
+              {access?.tabs?.trips && <button type="button" className="ov-action" onClick={() => setActiveTab('trips')}>Record trip</button>}
+              {access?.tabs?.analytics && <button type="button" className="ov-action" onClick={() => setActiveTab('analytics')}>Analytics</button>}
+            </section>
           </div>
         )}
       </section>
