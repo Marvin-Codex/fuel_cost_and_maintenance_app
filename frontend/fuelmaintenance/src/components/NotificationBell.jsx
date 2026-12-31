@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { getStoredUser } from '../api/auth'
 import { fetchNotifications, markRead, removeNotification, SCREEN_TAB } from '../api/notifications'
 import './NotificationBell.css'
 
@@ -58,12 +59,18 @@ export default function NotificationBell() {
       setUnread((n) => Math.max(0, n - 1))
       markRead([item.id]).catch(() => {})
     }
-    const tab = SCREEN_TAB[item.data?.screen]
-    if (tab) {
-      try { localStorage.setItem('fuelmaintenance.activeTab', tab) } catch { /* optional */ }
-      window.dispatchEvent(new CustomEvent('fm:goto-tab', { detail: tab }))
-      navigate('/dashboard')
+    goTo(SCREEN_TAB[item.data?.screen] ?? 'inbox')
+  }
+
+  /** Platform (super admin) pages have their own inbox route; everyone else switches dashboard tab. */
+  function goTo(tab) {
+    if (tab === 'inbox' && (window.location.pathname.startsWith('/super-admin') || getStoredUser()?.is_superuser)) {
+      navigate('/super-admin/inbox')
+      return
     }
+    try { localStorage.setItem('fuelmaintenance.activeTab', tab) } catch { /* optional */ }
+    window.dispatchEvent(new CustomEvent('fm:goto-tab', { detail: tab }))
+    navigate('/dashboard')
   }
 
   async function readAll() {
@@ -105,7 +112,7 @@ export default function NotificationBell() {
               </li>
             ))}
           </ul>
-          <button type="button" className="notif-link notif-all" onClick={() => { setOpen(false); try { localStorage.setItem('fuelmaintenance.activeTab', 'inbox') } catch { /* optional */ } window.dispatchEvent(new CustomEvent('fm:goto-tab', { detail: 'inbox' })); navigate('/dashboard') }}>Open inbox</button>
+          <button type="button" className="notif-link notif-all" onClick={() => { setOpen(false); goTo('inbox') }}>Open inbox</button>
         </div>
       ) : null}
     </div>

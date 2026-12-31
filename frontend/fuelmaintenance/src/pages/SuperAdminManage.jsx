@@ -10,6 +10,7 @@ import SuperAdminMl from './SuperAdminMl'
 import Incidents from './Incidents'
 import Payments from './Payments'
 import Announcements from './Announcements'
+import Inbox from './Inbox'
 import DashboardHeader from '../components/DashboardHeader'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import './Dashboard.css'
@@ -667,6 +668,7 @@ export default function SuperAdminManage() {
   if (isPaymentsView) return shell(<Payments />)
   if (resource === 'incidents') return shell(<Incidents />)
   if (resource === 'announcements') return shell(<Announcements />)
+  if (resource === 'inbox') return shell(<section className="dashboard-content super-admin-content"><Inbox /></section>)
   if (isMlView) return shell(<SuperAdminMl />)
 
   if (isMapView) {

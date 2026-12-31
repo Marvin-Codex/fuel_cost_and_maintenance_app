@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchNotifications, markRead, removeNotification, SCREEN_TAB } from '../api/notifications'
+import DetailsDialog from '../components/DetailsDialog'
 import './Contributions.css'
 
 const TAGS = { billing: 'Billing', plan: 'Plan', reminder: 'Reminder', moderation: 'Community', appeal: 'Appeal', welcome: 'Welcome', system: 'Announcement' }
@@ -11,6 +12,7 @@ export default function Inbox() {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [preview, setPreview] = useState(null)
 
   const load = useCallback(async () => {
     try { setItems((await fetchNotifications({ limit: 200 })).results); setError('') } catch (err) { setError(err.message) } finally { setLoading(false) }
@@ -18,6 +20,11 @@ export default function Inbox() {
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t) }, [load])
 
   const shown = items.filter((n) => filter === 'all' || (filter === 'unread' ? !n.read : n.kind === filter))
+
+  function view(n) {
+    setPreview(n)
+    if (!n.read) { setItems((l) => l.map((x) => (x.id === n.id ? { ...x, read: true } : x))); markRead([n.id]).catch(() => {}) }
+  }
 
   function open(n) {
     if (!n.read) { setItems((l) => l.map((x) => (x.id === n.id ? { ...x, read: true } : x))); markRead([n.id]).catch(() => {}) }
@@ -45,6 +52,7 @@ export default function Inbox() {
             <li key={n.id} className={`ib-item${n.read ? '' : ' unread'}`}>
               <div><span className="ib-tag">{TAGS[n.kind] ?? n.kind}</span><br /><strong>{n.title}</strong></div>
               <div className="ib-actions">
+                <button type="button" onClick={() => view(n)}>Preview</button>
                 {SCREEN_TAB[screen] ? <button type="button" onClick={() => open(n)}>{LINK_LABEL[screen] ?? 'Open'}</button> : null}
                 {!n.read ? <button type="button" className="ghost" onClick={() => open({ ...n, data: {} })}>Mark read</button> : null}
                 <button type="button" className="ghost" aria-label="Delete message" onClick={() => { setItems((l) => l.filter((x) => x.id !== n.id)); removeNotification(n.id).catch(() => load()) }}>×</button>
@@ -55,6 +63,18 @@ export default function Inbox() {
           )
         })}
       </ul>
+      {preview && (
+        <DetailsDialog
+          title={preview.title}
+          subtitle={`${TAGS[preview.kind] ?? preview.kind} · ${new Date(preview.created_at).toLocaleString('en-GB')}`}
+          onClose={() => setPreview(null)}
+          rows={[{ label: 'Message', value: preview.body || 'No further details.' }]}
+          actions={[
+            ...(SCREEN_TAB[preview.data?.screen] ? [{ label: LINK_LABEL[preview.data.screen] ?? 'Open', onClick: () => open(preview) }] : []),
+            { label: 'Delete', danger: true, onClick: () => { setItems((l) => l.filter((x) => x.id !== preview.id)); removeNotification(preview.id).catch(() => load()) } },
+          ]}
+        />
+      )}
     </section>
   )
 }
