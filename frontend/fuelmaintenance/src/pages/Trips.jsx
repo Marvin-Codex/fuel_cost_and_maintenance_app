@@ -202,6 +202,9 @@ export default function Trips({ onBack, vehicle, access }) {
   const [tripDestination, setTripDestination] = useState('')
   const [tripStartLocation, setTripStartLocation] = useState('')
   const [tripRecordingError, setTripRecordingError] = useState(null)
+  // Live GPS health, shown while recording so "no fix yet" is visible instead of a silent blank map.
+  const [lastFix, setLastFix] = useState(null) // [lat, lng] of the newest raw fix, even if the noise filter drops it
+  const [gpsStatus, setGpsStatus] = useState({ state: 'idle', accuracy: null })
   const startPlaceResolvedRef = useRef(false)
   const restoredForMountRef = useRef(false)
 
@@ -319,12 +322,62 @@ export default function Trips({ onBack, vehicle, access }) {
     return n.toFixed(0)
   }
 
+  /** Why GPS cannot work here, in plain words, or null when it can. */
+  function gpsBlocker() {
+    if (!navigator.geolocation) return 'This browser has no location support. Try Chrome, Edge or Firefox.'
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      return 'Browsers only share location on secure (https) pages. Open the app over https.'
+    }
+    return null
+  }
+
+  function explainGeoError(err) {
+    if (err?.code === 1) return 'Location permission is blocked. Click the lock icon in the address bar, allow Location, then start again.'
+    if (err?.code === 2) return 'Your device cannot determine its location right now. Check that location services/Wi-Fi are on.'
+    return err?.message || 'Unable to access GPS.'
+  }
+
+  /** Warm the GPS up and show where you are before (and while) the trip starts. */
+  function warmUpLocation() {
+    if (gpsBlocker()) return
+    setGpsStatus((s) => (s.state === 'ok' ? s : { state: 'locating', accuracy: null }))
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLastFix([pos.coords.latitude, pos.coords.longitude])
+        setGpsStatus({ state: 'ok', accuracy: pos.coords.accuracy })
+      },
+      (err) => setGpsStatus({ state: err?.code === 1 ? 'denied' : 'error', accuracy: null, message: explainGeoError(err) }),
+      { enableHighAccuracy: false, maximumAge: 300000, timeout: 8000 },
+    )
+  }
+
+  // Look up the position as soon as the page opens so the map and Start button are ready.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    warmUpLocation()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // While recording with no accepted point yet, tell the person what is going on.
+  useEffect(() => {
+    if (!isRecording || tripPoints.length > 0) return undefined
+    const t = setTimeout(() => {
+      setGpsStatus((s) => (s.state === 'ok' ? s : {
+        ...s, state: 'slow',
+        message: 'Still looking for a GPS signal. Move near a window or outdoors. Desktop browsers can take a minute; the trip starts recording the moment a position arrives.',
+      }))
+    }, 15000)
+    return () => clearTimeout(t)
+  }, [isRecording, tripPoints.length])
+
   function beginWatching() {
-    if (!navigator.geolocation) return
+    if (gpsBlocker()) return
     // Drops wrong first fixes, jumps and drift while parked before they count as movement.
     const noise = createGpsNoiseFilter()
     const onPosition = (pos) => {
         const { latitude, longitude, speed, heading, altitude, accuracy } = pos.coords
+        setLastFix([latitude, longitude])
+        setGpsStatus({ state: 'ok', accuracy })
         const verdict = noise.add({ latitude, longitude, time: pos.timestamp, accuracy, speed })
         if (verdict !== Verdict.ACCEPT) return
         setTripPoints((prev) => [...prev, {
@@ -356,7 +409,13 @@ export default function Trips({ onBack, vehicle, access }) {
       (err) => {
         // A timeout only means "no fix yet": keep waiting rather than abandoning the trip.
         if (err.code === 3) return
-        setTripRecordingError(err.message || 'Unable to access GPS.')
+        if (err.code === 2) {
+          // No signal for now (tunnel, indoors): keep the trip and keep trying.
+          setGpsStatus((st) => ({ ...st, state: 'slow', message: explainGeoError(err) }))
+          return
+        }
+        setTripRecordingError(explainGeoError(err))
+        setGpsStatus({ state: 'denied', accuracy: null, message: explainGeoError(err) })
         setIsRecording(false)
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
@@ -432,10 +491,12 @@ export default function Trips({ onBack, vehicle, access }) {
   }
 
   async function startTrip() {
-    if (!navigator.geolocation) {
-      setTripRecordingError('Geolocation is not available in this browser.')
+    const blocked = gpsBlocker()
+    if (blocked) {
+      setTripRecordingError(blocked)
       return
     }
+    warmUpLocation()
     startReadingRef.current = await confirmReading('start')
     await refillBeforeStart()
     setTripRecordingError(null)
@@ -447,11 +508,13 @@ export default function Trips({ onBack, vehicle, access }) {
   }
 
   async function startTripFromPlan(planData) {
-    if (!navigator.geolocation) {
-      setTripRecordingError('Geolocation is not available in this browser.')
+    const blocked = gpsBlocker()
+    if (blocked) {
+      setTripRecordingError(blocked)
       return
     }
     if (!planData) return
+    warmUpLocation()
     // Store the planned estimate so we can compare after the trip.
     setPlannedEstimate(planData)
     setTripComparison(null)
@@ -879,7 +942,7 @@ export default function Trips({ onBack, vehicle, access }) {
 
           <div className="route-map-live">
             <MapView
-              center={tripPoints.length > 0 ? [tripPoints[tripPoints.length - 1].latitude, tripPoints[tripPoints.length - 1].longitude] : [0, 0]}
+              center={tripPoints.length > 0 ? [tripPoints[tripPoints.length - 1].latitude, tripPoints[tripPoints.length - 1].longitude] : (lastFix || [0.3476, 32.5825])}
               points={tripPoints.map((p, i) => ({ lat: p.latitude, lng: p.longitude, label: `Point ${i + 1}` }))}
               markers={[
                 ...(tripPoints.length > 0
@@ -907,7 +970,12 @@ export default function Trips({ onBack, vehicle, access }) {
             />
             <p className="route-map-hint">
               {tripPoints.length} GPS point{tripPoints.length === 1 ? '' : 's'} captured
+              {gpsStatus.state === 'ok' && Number.isFinite(gpsStatus.accuracy) ? ` · GPS accuracy ±${Math.round(gpsStatus.accuracy)} m` : ''}
+              {tripPoints.length === 0 && gpsStatus.state !== 'slow' && gpsStatus.state !== 'ok' ? ' · locating…' : ''}
             </p>
+            {gpsStatus.state === 'slow' && tripPoints.length === 0 && (
+              <p className="trip-notice" role="status">{gpsStatus.message}</p>
+            )}
             <InsightsSummary insights={liveInsights} asOf={tripPoints.length ? new Date(tripPoints[tripPoints.length - 1].timestamp).getTime() : null} />
           </div>
 
@@ -980,6 +1048,12 @@ export default function Trips({ onBack, vehicle, access }) {
               <h3>Record a live journey</h3>
             </div>
           </div>
+          {tripRecordingError && (
+            <p className="trip-notice" role="alert">{tripRecordingError}</p>
+          )}
+          {!tripRecordingError && (gpsStatus.state === 'denied' || gpsStatus.state === 'error') && (
+            <p className="trip-notice" role="alert">{gpsStatus.message}</p>
+          )}
           <p className="trip-idle-copy">
             Tap <strong>START TRIP</strong> to begin recording your journey in real time using GPS.
             Your route, distance, duration and average speed will be tracked live on the map below.
