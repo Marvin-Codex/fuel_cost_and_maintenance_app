@@ -94,6 +94,8 @@ const fetchSubmissions = (query, signal) => listSubmissions(signal, toParams(que
 const TARGET_TYPES = [['', 'All types'], ['place', 'Places'], ['review', 'Reviews'], ['road_report', 'Road reports']]
 const HIDDEN_TYPES = [...TARGET_TYPES, ['media', 'Pictures and videos']]
 
+const fmtDate = (v) => new Date(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
 const HIDDEN_LABELS = { place: 'Place', review: 'Review', road_report: 'Road report', media: 'Media' }
 
 function HiddenQueue() {
@@ -124,7 +126,10 @@ function HiddenQueue() {
               {item.thumb_url ? <a href={item.url} target="_blank" rel="noreferrer">{item.kind === 'video' ? '▶ ' : ''}<img src={item.thumb_url} alt="" width="120" height="90" style={{ objectFit: 'cover', borderRadius: 8 }} /></a> : null}
               <div>
                 <strong>{item.label}</strong>
-                <small>{HIDDEN_LABELS[item.target_type] ?? item.target_type}{item.detail ? ` · ${item.detail}` : ''}{item.note ? ` · ${item.note}` : ''}{item.expired ? ' · already expired' : ''}</small>
+                <small>{HIDDEN_LABELS[item.target_type] ?? item.target_type}{item.detail ? ` · ${item.detail}` : ''}{item.expired ? ' · already expired' : ''}</small>
+                {item.parent ? <small>On: <strong>{item.parent}</strong> ({item.parent_type === 'place' ? 'place' : 'road report'})</small> : null}
+                {item.uploaded_at ? <small>Uploaded {fmtDate(item.uploaded_at)} · {item.label.split(' ')[0]} {item.decided_at ? fmtDate(item.decided_at) : '(date not recorded)'}</small> : null}
+                {item.note ? <small>Reason: {item.note}</small> : null}
               </div>
               <div className="cm-row">
                 <button type="button" className="ghost" disabled={busy === item.target_id} onClick={() => restore(item)}>Unhide</button>

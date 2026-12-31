@@ -154,3 +154,20 @@ class HiddenMediaPagingTests(APITestCase):
         self.assertEqual(res.status_code, 200)
         made[0].refresh_from_db()
         self.assertEqual(made[0].status, 'approved')
+
+
+class HiddenMediaDetailsTests(APITestCase):
+    def test_hidden_media_shows_parent_and_dates(self):
+        mod = User.objects.create_user('mod4', password='x-pass-1234', is_staff=True)
+        au = User.objects.create_user('au4', password='x-pass-1234')
+        cat = Category.objects.create(name='Garage', slug='garage-d')
+        place = Place.objects.create(category=cat, name='Parent Garage', latitude=0.3, longitude=32.5, created_by=au)
+        m = make_media(au, 'place', place.pk)
+        self.client.force_authenticate(mod)
+        self.client.post('/api/v1/contributions/review/', {'target_type': 'place', 'target_id': str(place.pk),
+            'media': [{'id': str(m.pk), 'action': 'reject', 'reason': 'Blurry'}]}, format='json')
+        item = self.client.get('/api/v1/community-hidden/?type=media').json()['results'][0]
+        self.assertEqual(item['parent'], 'Parent Garage')
+        self.assertEqual(item['parent_type'], 'place')
+        self.assertTrue(item['uploaded_at'] and item['decided_at'])
+        self.assertEqual(self.client.get('/api/v1/community-hidden/?type=media&q=parent garage').json()['count'], 1)

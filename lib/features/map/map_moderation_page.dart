@@ -350,11 +350,16 @@ class _HiddenQueueState extends State<_HiddenQueue> {
                           errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)))
                   : null,
               title: Text('${item['label']}'),
+              isThreeLine: item['parent'] != null,
               subtitle: Text([
                 _labels[item['target_type']] ?? '',
                 if (detail.isNotEmpty) detail,
                 if (item['expired'] == true) 'already expired',
-              ].where((s) => s.isNotEmpty).join(' · ')),
+                if (item['parent'] != null) '\nOn: ${item['parent']}',
+                if (item['uploaded_at'] != null)
+                  '\nUploaded ${_when(item['uploaded_at'])} - ${'${item['label']}'.split(' ').first} ${item['decided_at'] != null ? _when(item['decided_at']) : '(date not recorded)'}',
+                if ('${item['note'] ?? ''}'.isNotEmpty) '\nReason: ${item['note']}',
+              ].where((s) => s.isNotEmpty).join(' · ').replaceAll(' · \n', '\n')),
               trailing: TextButton(onPressed: () => _restore(item), child: const Text('Unhide')),
             ),
           );
@@ -362,6 +367,15 @@ class _HiddenQueueState extends State<_HiddenQueue> {
       ),
     );
   }
+}
+
+String _when(Object? iso) {
+  final t = DateTime.tryParse('$iso')?.toLocal();
+  if (t == null) return '';
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final hh = t.hour.toString().padLeft(2, '0');
+  final mm = t.minute.toString().padLeft(2, '0');
+  return '${t.day} ${m[t.month - 1]} ${t.year}, $hh:$mm';
 }
 
 class _FlagsQueue extends StatefulWidget {

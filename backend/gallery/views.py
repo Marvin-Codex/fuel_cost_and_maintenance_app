@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 from django.http import Http404
+from django.utils import timezone
 from django.views.decorators.cache import cache_control
 from django.views.static import serve
 from rest_framework import status
@@ -44,6 +45,7 @@ def media_json(request, m):
     }
     if out['mine'] or (request.user.is_authenticated and targets.is_staff(request.user)):
         out['review_note'] = m.review_note
+        out['reviewed_at'] = m.reviewed_at
     return out
 
 
@@ -232,7 +234,8 @@ class MediaReviewView(APIView):
             return Response({'detail': 'Give a reason or pick a template.'}, status=400)
         m.status = {'approve': Media.Status.APPROVED, 'hide': Media.Status.HIDDEN, 'reject': Media.Status.REJECTED}[action]
         m.review_note = '' if action == 'approve' else reason
-        m.save(update_fields=['status', 'review_note'])
+        m.reviewed_at = timezone.now()
+        m.save(update_fields=['status', 'review_note', 'reviewed_at'])
         if m.owner_id != request.user.pk:
             from notifications.service import notify
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'

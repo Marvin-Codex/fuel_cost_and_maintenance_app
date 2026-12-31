@@ -5,6 +5,7 @@ a place and still reject some (or all) of its media, each with a reason the auth
 """
 from django.db import transaction
 from django.http import Http404
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -248,7 +249,8 @@ def review(request):
         for m, action, why in rows:
             m.status = Media.Status.APPROVED if action == 'approve' else Media.Status.REJECTED
             m.review_note = '' if action == 'approve' else why
-            m.save(update_fields=['status', 'review_note'])
+            m.reviewed_at = timezone.now()
+            m.save(update_fields=['status', 'review_note', 'reviewed_at'])
             moderation.record(request.user, f'media.{action}', 'media', m.pk, f'{m.kind} on {label}')
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
             notes.setdefault(m.owner, []).append(

@@ -611,16 +611,25 @@ class HiddenContentView(APIView):
         if want in (None, '', 'media'):
             from gallery.models import Media
             from gallery.views import file_url
-            for m in Media.objects.filter(status__in=[Media.Status.HIDDEN, Media.Status.REJECTED],
-                                          purpose__in=[Media.Purpose.PLACE, Media.Purpose.REPORT]) \
-                    .select_related('owner').order_by('-created_at')[:self.LIMIT]:
+            rows = list(Media.objects.filter(status__in=[Media.Status.HIDDEN, Media.Status.REJECTED],
+                                             purpose__in=[Media.Purpose.PLACE, Media.Purpose.REPORT])
+                        .select_related('owner').order_by('-created_at')[:self.LIMIT])
+            parents = {}
+            pl = {str(x.pk): x.name for x in Place.objects.filter(pk__in=[m.target_id for m in rows if m.purpose == 'place'])}
+            rp = {str(x.pk): x.get_kind_display() for x in RoadReport.objects.filter(pk__in=[m.target_id for m in rows if m.purpose == 'report'])}
+            parents.update({('place', k): v for k, v in pl.items()})
+            parents.update({('report', k): f'Road report: {v}' for k, v in rp.items()})
+            for m in rows:
                 noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
+                parent = parents.get((m.purpose, m.target_id), 'Deleted item')
                 items.append({'target_type': 'media', 'target_id': str(m.pk),
-                              'label': f'{m.get_status_display()} {noun}',
-                              'detail': f'{m.purpose} · from {m.owner.get_username()}', 'note': m.review_note,
-                              'at': m.created_at, 'thumb_url': file_url(request, m.thumb),
+                              'label': f'{m.get_status_display()} {noun}', 'parent': parent,
+                              'parent_type': 'place' if m.purpose == 'place' else 'road_report',
+                              'detail': f'from {m.owner.get_username()}', 'note': m.review_note,
+                              'uploaded_at': m.created_at, 'decided_at': m.reviewed_at,
+                              'at': m.reviewed_at or m.created_at, 'thumb_url': file_url(request, m.thumb),
                               'url': file_url(request, m.file), 'kind': m.kind})
-        items = [i for i in items if matches(p.get('q'), i['label'], i['detail'], i['note'])]
+        items = [i for i in items if matches(p.get('q'), i['label'], i['detail'], i['note'], i.get('parent'))]
         sort = p.get('sort')
         if sort == 'label':
             items.sort(key=lambda i: i['label'].lower())

@@ -53,6 +53,7 @@ class Media(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED)
     taken_on_site = models.BooleanField(default=False)
     review_note = models.CharField(max_length=280, blank=True)  # moderator's reason when rejected/hidden
+    reviewed_at = models.DateTimeField(null=True, blank=True)  # when a moderator last rejected/hid/approved it
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
