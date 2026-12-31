@@ -65,11 +65,13 @@ def _media_item(request, m, appeals):
     data = media_json(request, m)
     appeal, can = _appeal_state(appeals, 'media', m.pk, m.status in DECLINED)
     data.update(status_label=m.get_status_display(), appeal=appeal, can_appeal=can,
-                can_delete=m.status == Media.Status.PENDING and m.purpose in MEDIA_PURPOSE.values())
+                can_delete=m.purpose in MEDIA_PURPOSE.values())
     return data
 
 
 def _status_label(kind, obj):
+    if obj.status == 'hidden' and obj.author_deactivated:
+        return 'Deactivated by you'
     if kind == 'place':
         return {'pending': 'Waiting for review', 'approved': 'Live on the map', 'hidden': 'Declined'}[obj.status]
     return {'active': 'Live', 'resolved': 'Cleared by drivers', 'hidden': 'Hidden by a moderator'}[obj.status]
@@ -88,7 +90,7 @@ def mine(request):
 
     def build(kind, obj, label, detail, lat, lng, created):
         purpose = MEDIA_PURPOSE[kind]
-        declined = obj.status == 'hidden'
+        declined = obj.status == 'hidden' and not obj.author_deactivated
         appeal, can = _appeal_state(appeals, kind, obj.pk, declined)
         authored = getattr(obj, 'created_by_id', None) == user.pk
         return {
@@ -281,10 +283,23 @@ def _reacted(kind, obj):
     return AuditLog.objects.filter(target_type=kind, target_id=obj.pk).exclude(action__endswith='_own').exists()
 
 
+def _moderated_since_deactivation(kind, obj):
+    last = AuditLog.objects.filter(target_type=kind, target_id=obj.pk, action__endswith='.deactivate_own').first()
+    if last is None:
+        return False
+    return AuditLog.objects.filter(target_type=kind, target_id=obj.pk, created_at__gt=last.created_at) \
+        .exclude(action__endswith='_own').exists()
+
+
 def _permissions(kind, obj):
     open_ = not _reacted(kind, obj)
+    live = obj.status == (Place.Status.APPROVED if kind == 'place' else RoadReport.Status.ACTIVE)
+    can_reactivate = obj.author_deactivated and obj.status == 'hidden' and not _moderated_since_deactivation(kind, obj)
+    if can_reactivate and kind == 'road_report' and obj.expires_at <= timezone.now():
+        can_reactivate = False
     return {
-        'can_edit': open_, 'can_delete': open_,
+        'can_edit': open_ and not obj.author_deactivated, 'can_delete': True,
+        'can_deactivate': live and not obj.author_deactivated, 'can_reactivate': can_reactivate,
         'can_suggest': kind == 'place' and obj.status == Place.Status.APPROVED,
         'locked': not open_,
     }
@@ -332,7 +347,7 @@ def detail(request, kind, pk):
         })
     if not authored:
         raise Http404
-    if _reacted(kind, obj):
+    if request.method == 'PATCH' and _reacted(kind, obj):
         return Response({'detail': 'A moderator has already reviewed this, so it is locked. '
                                    + ('You can suggest an edit instead.' if kind == 'place' and obj.status == Place.Status.APPROVED else '')},
                         status=403)
@@ -374,3 +389,27 @@ def detail(request, kind, pk):
     if changes:
         moderation.record(request.user, f'{kind}.edit_own', kind, obj.pk, moderation.label_for(obj), changes=changes)
     return Response({'ok': True, 'changed': list(changes)})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def switch(request, kind, pk, action):
+    """The author takes their own place/report down (deactivate) or puts it back (reactivate)."""
+    if action not in ('deactivate', 'reactivate'):
+        raise Http404
+    obj, _staff = _own_or_staff(request, kind, pk)
+    if getattr(obj, 'created_by_id', None) != request.user.pk:
+        raise Http404
+    perms = _permissions(kind, obj)
+    live = Place.Status.APPROVED if kind == 'place' else RoadReport.Status.ACTIVE
+    if action == 'deactivate':
+        if not perms['can_deactivate']:
+            return Response({'detail': 'Only live items can be deactivated.'}, status=400)
+        obj.status, obj.author_deactivated = 'hidden', True
+    else:
+        if not perms['can_reactivate']:
+            return Response({'detail': 'This cannot be reactivated. A moderator has acted on it or it has expired.'}, status=400)
+        obj.status, obj.author_deactivated = live, False
+    obj.save()
+    moderation.record(request.user, f'{kind}.{action}_own', kind, obj.pk, moderation.label_for(obj))
+    return Response({'ok': True, 'status': obj.status})

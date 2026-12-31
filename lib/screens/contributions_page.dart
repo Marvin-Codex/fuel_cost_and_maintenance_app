@@ -115,7 +115,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete "${item['label']}"?'),
-        content: const Text('Its pictures and videos go with it. This cannot be undone.'),
+        content: const Text('Its pictures and videos and its history go with it. This cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
@@ -124,6 +124,26 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
     if (ok != true) return;
     await _send(() => widget.api.request('DELETE', '/api/v1/contributions/${item['target_type']}/${item['target_id']}/'), 'Deleted.');
+  }
+
+  Future<void> _switch(Map item, String action) async {
+    final deactivate = action == 'deactivate';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(deactivate ? 'Deactivate "${item['label']}"?' : 'Reactivate "${item['label']}"?'),
+        content: Text(deactivate
+            ? 'It disappears from the map but stays in your contributions. You can reactivate it later.'
+            : 'It goes back on the map.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(deactivate ? 'Deactivate' : 'Reactivate')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _send(() => widget.api.request('POST', '/api/v1/contributions/${item['target_type']}/${item['target_id']}/$action/'),
+        deactivate ? 'Deactivated.' : 'Reactivated.');
   }
 
   Future<void> _removeMedia(Map m) async {
@@ -308,13 +328,17 @@ class _ContributionsPageState extends State<ContributionsPage> {
                 child: const Text('Details and history')),
             if (item['can_edit'] == true)
               TextButton(onPressed: () => _edit(item, suggest: false), child: const Text('Edit')),
+            if (item['can_deactivate'] == true)
+              TextButton(onPressed: () => _switch(item, 'deactivate'), child: const Text('Deactivate')),
+            if (item['can_reactivate'] == true)
+              TextButton(onPressed: () => _switch(item, 'reactivate'), child: const Text('Reactivate')),
             if (item['can_delete'] == true)
               TextButton(onPressed: () => _delete(item), child: const Text('Delete')),
             if (mine && item['locked'] == true && item['can_suggest'] == true)
               TextButton(onPressed: () => _edit(item, suggest: true), child: const Text('Suggest an edit')),
           ]),
           if (mine && item['locked'] == true && item['can_suggest'] != true && status != 'hidden')
-            Text('Locked: a moderator has reviewed this.', style: Theme.of(context).textTheme.bodySmall),
+            Text('Editing is locked: a moderator has reviewed this.', style: Theme.of(context).textTheme.bodySmall),
           if (mine) _appealBlock(item, '${item['target_type']}', '${item['target_id']}'),
           if (media.isNotEmpty) ...[
             const SizedBox(height: 8),

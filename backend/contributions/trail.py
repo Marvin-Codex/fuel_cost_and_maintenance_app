@@ -12,6 +12,8 @@ TITLES = {
     'place.approve': ('Approved', 'ok'), 'place.hide': ('Rejected / hidden', 'bad'),
     'road_report.hide': ('Hidden by a moderator', 'bad'), 'road_report.autohide': ('Hidden automatically after several reports', 'bad'),
     'place.restore': ('Restored', 'ok'), 'road_report.restore': ('Restored', 'ok'),
+    'place.deactivate_own': ('Deactivated by its author', 'warn'), 'road_report.deactivate_own': ('Deactivated by its author', 'warn'),
+    'place.reactivate_own': ('Reactivated by its author', 'ok'), 'road_report.reactivate_own': ('Reactivated by its author', 'ok'),
     'place.edit_own': ('Edited by its author', 'info'), 'road_report.edit_own': ('Edited by its author', 'info'),
     'place.edit_accept': ('Suggested edit accepted', 'ok'), 'place.edit_reject': ('Suggested edit rejected', 'bad'),
     'flag.actioned': ('Reports reviewed, content hidden', 'bad'), 'flag.dismissed': ('Reports reviewed, nothing hidden', 'info'),
@@ -55,7 +57,9 @@ def build(kind, obj, viewer, staff):
         if a.target_type == 'media' and a.action in ('media.approve', 'media.reject', 'media.hide', 'media.restore'):
             title = title.replace('File', media_label.get(a.target_id, 'File').capitalize())
         detail = str(a.detail.get('reason') or '')
-        if a.action.endswith('edit_own'):
+        if a.action.endswith('_own') and not a.action.endswith('edit_own'):
+            by = a.actor_name
+        elif a.action.endswith('edit_own'):
             changes = a.detail.get('changes') or {}
             detail = ', '.join(f"{k}: {v[0]} → {v[1]}" if isinstance(v, list) and len(v) == 2 else k for k, v in changes.items())
             by = a.actor_name

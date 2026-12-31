@@ -185,9 +185,6 @@ class MediaDetailView(APIView):
         m = Media.objects.filter(pk=pk).first()
         if m is None or not (m.owner_id == request.user.pk or request.user.is_staff):
             raise Http404
-        if (not request.user.is_staff and m.purpose in (Media.Purpose.PLACE, Media.Purpose.REPORT)
-                and m.status != Media.Status.PENDING):
-            return Response({'detail': 'A moderator has already reviewed this, so it can no longer be removed.'}, status=403)
         m.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 

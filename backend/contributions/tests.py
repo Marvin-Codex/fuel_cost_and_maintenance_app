@@ -200,15 +200,39 @@ class EditDeleteTrailTests(APITestCase):
         self.client.post('/api/v1/contributions/review/', {'target_type': 'place', 'target_id': str(self.place.pk), 'decision': 'approve'}, format='json')
         self.client.force_authenticate(self.au)
         self.assertEqual(self.client.patch(self.url(), {'name': 'Again'}, format='json').status_code, 403)
-        self.assertEqual(self.client.delete(self.url()).status_code, 403)
         mine = self.client.get('/api/v1/contributions/').json()['places'][0]
         self.assertTrue(mine['locked'] and mine['can_suggest'] and not mine['can_edit'])
-        self.assertEqual(self.client.delete(f'/api/v1/media/{self.m.pk}/').status_code, 204)  # still pending => author may remove
+        self.assertTrue(mine['can_delete'] and mine['can_deactivate'])
 
-    def test_media_is_locked_for_the_author_once_reviewed(self):
-        self.m.status = 'rejected'; self.m.save()
+    def test_author_can_delete_after_review_and_can_deactivate_and_reactivate(self):
+        self.place.status = 'approved'; self.place.save()
         self.client.force_authenticate(self.au)
-        self.assertEqual(self.client.delete(f'/api/v1/media/{self.m.pk}/').status_code, 403)
+        self.assertEqual(self.client.delete(f'/api/v1/media/{self.m.pk}/').status_code, 204)
+        self.assertEqual(self.client.post(self.url() + 'deactivate/').status_code, 200)
+        self.place.refresh_from_db()
+        self.assertEqual((self.place.status, self.place.author_deactivated), ('hidden', True))
+        mine = self.client.get('/api/v1/contributions/').json()['places'][0]
+        self.assertEqual(mine['status_label'], 'Deactivated by you')
+        self.assertTrue(mine['can_reactivate'] and not mine['can_appeal'])
+        self.client.force_authenticate(self.mod)
+        self.assertEqual(self.client.get('/api/v1/community-hidden/?type=place').json()['count'], 0)  # not a moderation matter
+        self.client.force_authenticate(self.au)
+        self.assertEqual(self.client.post(self.url() + 'reactivate/').status_code, 200)
+        self.place.refresh_from_db()
+        self.assertEqual((self.place.status, self.place.author_deactivated), ('approved', False))
+        titles = [e['title'] for e in self.client.get(self.url()).json()['trail']]
+        self.assertIn('Deactivated by its author', titles)
+        self.assertIn('Reactivated by its author', titles)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.post(self.url() + 'deactivate/').status_code, 404)
+
+    def test_cannot_reactivate_after_a_moderator_hid_it(self):
+        from places import moderation
+        self.place.status = 'approved'; self.place.save()
+        self.client.force_authenticate(self.au)
+        self.client.post(self.url() + 'deactivate/')
+        moderation.record(self.mod, 'place.hide', 'place', self.place.pk, 'x', reason='bad')
+        self.assertEqual(self.client.post(self.url() + 'reactivate/').status_code, 400)
 
     def test_delete_removes_place_and_media(self):
         self.client.force_authenticate(self.au)

@@ -596,7 +596,7 @@ class HiddenContentView(APIView):
         want = p.get('type')
         items = []
         if want in (None, '', 'place'):
-            for pl in Place.objects.filter(status=Place.Status.HIDDEN).select_related('category').order_by('-updated_at')[:self.LIMIT]:
+            for pl in Place.objects.filter(status=Place.Status.HIDDEN, author_deactivated=False).select_related('category').order_by('-updated_at')[:self.LIMIT]:
                 items.append({'target_type': 'place', 'target_id': str(pl.pk), 'label': pl.name,
                               'detail': pl.category.name, 'note': pl.review_note, 'at': pl.updated_at})
         if want in (None, '', 'review'):
@@ -604,7 +604,7 @@ class HiddenContentView(APIView):
                 items.append({'target_type': 'review', 'target_id': str(r.pk), 'label': moderation.label_for(r),
                               'detail': (r.text or '')[:120], 'note': '', 'at': r.updated_at})
         if want in (None, '', 'road_report'):
-            for r in RoadReport.objects.filter(status=RoadReport.Status.HIDDEN).order_by('-created_at')[:self.LIMIT]:
+            for r in RoadReport.objects.filter(status=RoadReport.Status.HIDDEN, author_deactivated=False).order_by('-created_at')[:self.LIMIT]:
                 items.append({'target_type': 'road_report', 'target_id': str(r.pk), 'label': r.get_kind_display(),
                               'detail': (r.note or '')[:120], 'note': r.review_note, 'at': r.created_at,
                               'expired': r.expires_at <= timezone.now()})

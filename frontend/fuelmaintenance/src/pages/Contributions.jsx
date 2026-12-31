@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { deleteOwn, deleteOwnMedia, editOwn, myContributions } from '../api/contributions'
+import { deleteOwn, deleteOwnMedia, editOwn, myContributions, switchOwn } from '../api/contributions'
 import { proposeEdit } from '../api/map'
 import ItemHistory from '../components/ItemHistory'
 import { createAppeal } from '../api/appeals'
@@ -101,8 +101,15 @@ function Card({ item, onSent }) {
   const [history, setHistory] = useState(false)
   const [msg, setMsg] = useState('')
   async function remove() {
-    if (!window.confirm(`Delete "${item.label}" and its pictures? This cannot be undone.`)) return
+    if (!window.confirm(`Permanently delete "${item.label}" and all its pictures and videos? Its history is removed too and this cannot be undone.`)) return
     try { await deleteOwn(item.target_type, item.target_id); onSent() } catch (err) { setMsg(err.message) }
+  }
+  async function toggle(action) {
+    const text = action === 'deactivate'
+      ? `Deactivate "${item.label}"? It disappears from the map but stays in your contributions, and you can reactivate it later.`
+      : `Reactivate "${item.label}" and put it back on the map?`
+    if (!window.confirm(text)) return
+    try { await switchOwn(item.target_type, item.target_id, action); setMsg(action === 'deactivate' ? 'Deactivated.' : 'Reactivated.'); onSent() } catch (err) { setMsg(err.message) }
   }
   const declinedMedia = item.media.filter((m) => m.status === 'rejected' || m.status === 'hidden').length
   return (
@@ -118,9 +125,11 @@ function Card({ item, onSent }) {
       <div className="ct-actions">
         <button type="button" className="ghost" onClick={() => setHistory(true)}>Details and history</button>
         {item.can_edit ? <button type="button" className="ghost" onClick={() => setMode('edit')}>Edit</button> : null}
+        {item.can_deactivate ? <button type="button" className="ghost" onClick={() => toggle('deactivate')}>Deactivate</button> : null}
+        {item.can_reactivate ? <button type="button" className="ghost" onClick={() => toggle('reactivate')}>Reactivate</button> : null}
         {item.can_delete ? <button type="button" className="ghost danger" onClick={remove}>Delete</button> : null}
         {item.mine && item.locked && item.can_suggest ? <button type="button" className="ghost" onClick={() => setMode('suggest')}>Suggest an edit</button> : null}
-        {item.mine && item.locked && !item.can_suggest && item.status !== 'hidden' ? <small>Locked: a moderator has reviewed this.</small> : null}
+        {item.mine && item.locked && !item.can_suggest && item.status !== 'hidden' ? <small>Editing is locked: a moderator has reviewed this.</small> : null}
       </div>
       {msg ? <p role="status">{msg}</p> : null}
       {mode ? <EditForm item={item} suggest={mode === 'suggest'} onCancel={() => setMode(null)} onDone={(m) => { setMode(null); setMsg(m); onSent() }} /> : null}

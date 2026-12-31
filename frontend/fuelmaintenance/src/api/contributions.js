@@ -8,3 +8,4 @@ export const itemDetail = (type, id, signal) => request(`/contributions/${type}/
 export const editOwn = (type, id, body) => request(`/contributions/${type}/${id}/`, { method: 'PATCH', body })
 export const deleteOwn = (type, id) => request(`/contributions/${type}/${id}/`, { method: 'DELETE' })
 export const deleteOwnMedia = (id) => request(`/media/${id}/`, { method: 'DELETE' })
+export const switchOwn = (type, id, action) => request(`/contributions/${type}/${id}/${action}/`, { method: 'POST' })

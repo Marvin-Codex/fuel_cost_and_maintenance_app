@@ -37,7 +37,7 @@ def find(target_type, target_id):
     if obj is None:
         return None
     author = getattr(obj, 'created_by', None) or getattr(obj, 'user', None)
-    return Target(obj, author, moderation.label_for(obj), getattr(obj, 'status', '') == 'hidden',
+    return Target(obj, author, moderation.label_for(obj), getattr(obj, 'status', '') == 'hidden' and not getattr(obj, 'author_deactivated', False),
                   lambda: moderation.unhide_target(obj))
 
 
