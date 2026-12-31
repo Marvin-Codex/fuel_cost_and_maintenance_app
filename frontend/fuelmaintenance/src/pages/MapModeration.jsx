@@ -155,6 +155,7 @@ function FlagQueue() {
   const [actionError, setError] = useState(null)
   const error = actionError ?? loadError
   const [busyId, setBusyId] = useState(null)
+  const [historyFor, setHistoryFor] = useState(null)
 
   async function decide(flag, action) {
     setBusyId(flag.id); setError(null)
@@ -188,6 +189,7 @@ function FlagQueue() {
                 {flag.target.note && <p>{flag.target.note}</p>}
               </div>
               <div className="cm-row">
+                {flag.target.exists && ['place', 'road_report'].includes(flag.target_type) ? <button type="button" className="ghost" onClick={() => setHistoryFor({ type: flag.target_type, id: flag.target_id })}>History</button> : null}
                 <button type="button" className="ghost danger" disabled={busyId === flag.id} onClick={() => decide(flag, 'hide')}>Hide content</button>
                 <button type="button" className="ghost" disabled={busyId === flag.id} onClick={() => decide(flag, 'dismiss')}>Dismiss</button>
               </div>
