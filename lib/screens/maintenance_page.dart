@@ -12,6 +12,7 @@ import '../services/local_maintenance_store.dart';
 import '../features/reminders/reminder_rules.dart';
 import '../widgets/controller_owner.dart';
 import '../widgets/pull_to_refresh.dart';
+import '../widgets/details_sheet.dart';
 import '../widgets/service_type_field.dart';
 
 class MaintenancePage extends StatefulWidget {
@@ -931,6 +932,64 @@ class _MaintenancePageState extends State<MaintenancePage>
                               return AppCard(
                                 padding: EdgeInsets.zero,
                                 child: ListTile(
+                                  onTap: () {
+                                    String? n(String k) =>
+                                        reminder[k] == null ? null : '${reminder[k]}';
+                                    String? km(String k) => reminder[k] == null
+                                        ? null
+                                        : Units.current.distance(
+                                            int.tryParse('${reminder[k]}') ?? 0);
+                                    showDetailsSheet(
+                                      context,
+                                      title: (reminder['service_type'] ??
+                                              'Service reminder')
+                                          .toString(),
+                                      subtitle: (reminder['computed_status'] ??
+                                              reminder['status'] ??
+                                              'open')
+                                          .toString()
+                                          .replaceAll('_', ' '),
+                                      rows: [
+                                        ('Service', n('service_type')),
+                                        (
+                                          'Status',
+                                          (reminder['computed_status'] ??
+                                                  reminder['status'])
+                                              ?.toString()
+                                              .replaceAll('_', ' ')
+                                        ),
+                                        ('Due at odometer', km('due_odometer_km')),
+                                        ('Due date', n('due_date')),
+                                        ('Days remaining', n('days_remaining')),
+                                        ('Repeats every km', km('repeat_every_km')),
+                                        (
+                                          'Repeats every months',
+                                          n('repeat_every_months')
+                                        ),
+                                        ('Remind before', km('remind_before_km')),
+                                        (
+                                          'Remind before days',
+                                          n('remind_before_days')
+                                        ),
+                                        ('Notes', n('notes')),
+                                        ('Completed', n('completed_at')),
+                                      ],
+                                      actions: [
+                                        if (widget.access
+                                            .can(Permission.maintenanceEdit)) ...[
+                                          DetailsAction('Mark done',
+                                              () => _completeReminder(reminder)),
+                                          DetailsAction('Skip',
+                                              () => _dismissReminder(reminder)),
+                                        ],
+                                        if (widget.access
+                                            .can(Permission.maintenanceDelete))
+                                          DetailsAction('Delete',
+                                              () => _deleteReminder(reminder),
+                                              danger: true),
+                                      ],
+                                    );
+                                  },
                                   leading: Container(
                                     width: 42,
                                     height: 42,
@@ -1128,6 +1187,28 @@ class _MaintenancePageState extends State<MaintenancePage>
     return AppCard(
       padding: EdgeInsets.zero,
       child: ListTile(
+        onTap: () => showDetailsSheet(
+          context,
+          title: record.serviceType,
+          subtitle:
+              '${record.serviceDate.toLocal().toString().split(' ').first} • ${record.cost.toStringAsFixed(2)}',
+          rows: [
+            ('Service', record.serviceType),
+            ('Date', record.serviceDate.toLocal().toString().split(' ').first),
+            ('Odometer', Units.current.distance(record.odometerKm)),
+            ('Cost', record.cost.toStringAsFixed(2)),
+            ('Parts replaced', record.partsReplaced.join(', ')),
+            ('Technician', record.technician),
+            ('Service center', record.serviceCenter),
+            ('Notes', record.notes),
+          ],
+          actions: [
+            if (canEdit)
+              DetailsAction('Edit', () => _openForm(editing: record)),
+            if (canDelete)
+              DetailsAction('Delete', () => _delete(record), danger: true),
+          ],
+        ),
         leading: Container(
           width: 42,
           height: 42,

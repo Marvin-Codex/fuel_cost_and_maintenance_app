@@ -50,6 +50,7 @@ import 'screens/contributions_page.dart';
 import 'services/notification_inbox.dart';
 import 'widgets/cost_dashboard.dart';
 import 'widgets/pull_to_refresh.dart';
+import 'widgets/details_sheet.dart';
 import 'widgets/upgrade_prompt.dart';
 import 'screens/billing_page.dart';
 
@@ -3898,6 +3899,47 @@ class _FuelContentState extends State<_FuelContent> {
                 return AppCard(
                   padding: EdgeInsets.zero,
                   child: ListTile(
+                    onTap: () => showDetailsSheet(
+                      context,
+                      title: 'Fill-up',
+                      subtitle:
+                          '${widget.currency} ${record.cost.toStringAsFixed(2)}',
+                      rows: [
+                        (
+                          'Date',
+                          record.filledAt?.toLocal().toString().split('.').first
+                        ),
+                        (
+                          'Vehicle',
+                          widget.vehicles
+                              .where((v) => v.id == record.vehicleId)
+                              .firstOrNull
+                              ?.name
+                        ),
+                        ('Quantity', Units.current.volume(record.litres)),
+                        (
+                          'Price per litre',
+                          '${widget.currency} ${Units.current.pricePerVolume(record.costPerLitre)}'
+                        ),
+                        (
+                          'Total cost',
+                          '${widget.currency} ${record.cost.toStringAsFixed(2)}'
+                        ),
+                        (
+                          'Odometer',
+                          record.hasOdometer
+                              ? Units.current.distance(record.odometer)
+                              : null
+                        ),
+                      ],
+                      actions: [
+                        if (widget.onEdit != null)
+                          DetailsAction('Edit', () => widget.onEdit!(record)),
+                        if (widget.onDelete != null)
+                          DetailsAction('Delete', () => widget.onDelete!(record),
+                              danger: true),
+                      ],
+                    ),
                     leading: Container(
                       width: 42,
                       height: 42,
