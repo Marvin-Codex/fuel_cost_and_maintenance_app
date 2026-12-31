@@ -98,6 +98,44 @@ class _TripsPageState extends State<TripsPage>
   double _speedKmh = 0;
   final MapController _mapController = MapController();
   bool _mapReady = false;
+  LatLng? _lastFix; // phone position before/between trips, so the map opens where you are
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_locateIdle());
+  }
+
+  /// Finds the phone's position so the live-trip map opens on it (not a default city).
+  Future<void> _locateIdle() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) return;
+      final cached = await Geolocator.getLastKnownPosition();
+      if (cached != null) _setFix(LatLng(cached.latitude, cached.longitude));
+      final fresh = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
+      );
+      _setFix(LatLng(fresh.latitude, fresh.longitude));
+    } catch (_) {
+      // Keep whatever we have; the live stream corrects it once a trip starts.
+    }
+  }
+
+  void _setFix(LatLng fix) {
+    if (!mounted) return;
+    setState(() => _lastFix = fix);
+    if (_mapReady && _currentPosition == null) {
+      try {
+        _mapController.move(fix, 16);
+      } catch (_) {/* map not attached (tab switched); onMapReady recentres */}
+    }
+  }
   bool _followMe = true; // camera follows the vehicle until the person pans the map
   String _historyRange = 'all';
 
@@ -368,7 +406,11 @@ class _TripsPageState extends State<TripsPage>
           );
       if (!mounted || !_tracking) return;
       if (_currentPosition == null) setState(() => _currentPosition = first);
-      if (_mapReady) _mapController.move(LatLng(first.latitude, first.longitude), 16);
+      if (_mapReady) {
+        try {
+          _mapController.move(LatLng(first.latitude, first.longitude), 16);
+        } catch (_) {}
+      }
       // A cached position can be hours old and far away. Only a fresh one may start the trail;
       // otherwise it just centres the map and the stream supplies the real start.
       if (DateTime.now().difference(first.timestamp).inSeconds.abs() <= 10) _handlePosition(first);
@@ -740,9 +782,9 @@ class _TripsPageState extends State<TripsPage>
         ? 0
         : DateTime.now().difference(_startedAt!).inSeconds;
     final currentPoint = _currentPosition;
-    final mapCenter = currentPoint == null
-        ? const LatLng(0.3476, 32.5825)
-        : LatLng(currentPoint.latitude, currentPoint.longitude);
+    final mapCenter = currentPoint != null
+        ? LatLng(currentPoint.latitude, currentPoint.longitude)
+        : (_lastFix ?? const LatLng(0.3476, 32.5825));
 
     // Build the trip history list
     Widget buildHistoryList() {
@@ -851,7 +893,7 @@ class _TripsPageState extends State<TripsPage>
                     initialZoom: 15,
                     onMapReady: () {
                       _mapReady = true;
-                      if (currentPoint != null) {
+                      if (currentPoint != null || _lastFix != null) {
                         _mapController.move(mapCenter, 16);
                       }
                     },
