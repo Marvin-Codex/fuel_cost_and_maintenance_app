@@ -323,8 +323,7 @@ export default function Trips({ onBack, vehicle, access }) {
     if (!navigator.geolocation) return
     // Drops wrong first fixes, jumps and drift while parked before they count as movement.
     const noise = createGpsNoiseFilter()
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
+    const onPosition = (pos) => {
         const { latitude, longitude, speed, heading, altitude, accuracy } = pos.coords
         const verdict = noise.add({ latitude, longitude, time: pos.timestamp, accuracy, speed })
         if (verdict !== Verdict.ACCEPT) return
@@ -346,12 +345,21 @@ export default function Trips({ onBack, vehicle, access }) {
             setTripStartLocation((current) => current || label)
           })
         }
-      },
+    }
+    // Quick coarse fix first (network/Wi-Fi/cached): the trip gets a start point in about a second
+    // while the high-accuracy GPS is still warming up.
+    navigator.geolocation.getCurrentPosition(onPosition, () => {}, {
+      enableHighAccuracy: false, maximumAge: 120000, timeout: 5000,
+    })
+    const watchId = navigator.geolocation.watchPosition(
+      onPosition,
       (err) => {
+        // A timeout only means "no fix yet": keep waiting rather than abandoning the trip.
+        if (err.code === 3) return
         setTripRecordingError(err.message || 'Unable to access GPS.')
         setIsRecording(false)
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
     )
     setTripWatchId(watchId)
   }
