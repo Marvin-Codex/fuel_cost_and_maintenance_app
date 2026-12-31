@@ -449,9 +449,9 @@ class _TelemetryPageState extends State<TelemetryPage> {
                 ),
               ),
     ];
-    final historyChildren = <Widget>[
-          const SizedBox(height: 8),
-          Row(
+    final historyFilter = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Row(
             children: [
               const Expanded(
                 child: SectionHeader('Reading history'),
@@ -481,6 +481,8 @@ class _TelemetryPageState extends State<TelemetryPage> {
               ),
             ],
           ),
+    );
+    final historyChildren = <Widget>[
           const SizedBox(height: 8),
           if (_history.isEmpty)
             AppCard(
@@ -596,7 +598,10 @@ class _TelemetryPageState extends State<TelemetryPage> {
             child: TabBarView(
               children: [
                 tabList(liveChildren),
-                tabList(historyChildren),
+                Column(children: [
+                  historyFilter,
+                  Expanded(child: tabList(historyChildren)),
+                ]),
                 tabList(deviceChildren),
               ],
             ),

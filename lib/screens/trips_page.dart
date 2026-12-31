@@ -1040,13 +1040,13 @@ class _TripsPageState extends State<TripsPage>
                     ],
                   ),
                 ),
-              PullToRefresh(
-                  onRefresh: () async => widget.onChanged(),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-          const SectionHeader('History'),
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
           Row(
             children: [
               Expanded(
@@ -1095,11 +1095,21 @@ class _TripsPageState extends State<TripsPage>
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          buildHistoryList(),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: PullToRefresh(
+                      onRefresh: () async => widget.onChanged(),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [buildHistoryList()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

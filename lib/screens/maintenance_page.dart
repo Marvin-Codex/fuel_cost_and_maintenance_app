@@ -871,13 +871,11 @@ class _MaintenancePageState extends State<MaintenancePage>
                     ],
                   ),
                 ),
-                PullToRefresh(
-                  onRefresh: _refresh,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 88),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-            Row(
+                Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                      child: Row(
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
@@ -925,8 +923,14 @@ class _MaintenancePageState extends State<MaintenancePage>
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-
+                    ),
+                    Expanded(
+                      child: PullToRefresh(
+                        onRefresh: _refresh,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 88),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
             // Service history list with empty state
             records.isEmpty
                 ? EmptyListState(
@@ -949,8 +953,11 @@ class _MaintenancePageState extends State<MaintenancePage>
                       return _buildRecordCard(context, record);
                     },
                   ),
-                    ],
-                  ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

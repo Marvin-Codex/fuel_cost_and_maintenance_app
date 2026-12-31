@@ -3786,28 +3786,13 @@ class _FuelContentState extends State<_FuelContent> {
 
     final scheme = Theme.of(context).colorScheme;
 
-    return PullToRefresh(
-      onRefresh: widget.onRefresh ?? () async {},
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          FuelAlertsCard(
-            anomalies: detectAllFuelAnomalies(
-              widget.vehicles.where((v) => _vehicleFilter == _allVehicles || v.id == _vehicleFilter),
-              widget.records,
-              widget.trips,
-              days: 90,
-            ),
-            currency: widget.currency,
-          ),
-          Text(
-            records.isEmpty
-                ? 'No fuel purchases match these filters.'
-                : '${records.length} purchase${records.length == 1 ? '' : 's'} shown.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 16),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Row(
             children: [
               Expanded(
@@ -3852,6 +3837,32 @@ class _FuelContentState extends State<_FuelContent> {
               ),
             ],
           ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: PullToRefresh(
+            onRefresh: widget.onRefresh ?? () async {},
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+          FuelAlertsCard(
+            anomalies: detectAllFuelAnomalies(
+              widget.vehicles.where((v) => _vehicleFilter == _allVehicles || v.id == _vehicleFilter),
+              widget.records,
+              widget.trips,
+              days: 90,
+            ),
+            currency: widget.currency,
+          ),
+          Text(
+            records.isEmpty
+                ? 'No fuel purchases match these filters.'
+                : '${records.length} purchase${records.length == 1 ? '' : 's'} shown.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
           const SizedBox(height: 16),
           if (records.isEmpty)
             EmptyListState(
@@ -3925,8 +3936,11 @@ class _FuelContentState extends State<_FuelContent> {
             const _ReadOnlyMessage(
               message: 'Your role can view fuel records but not log new ones.',
             ),
-        ],
-      ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
