@@ -6,7 +6,7 @@ import './Contributions.css'
 
 const STATUS_CLASS = { pending: 'wait', approved: 'ok', active: 'ok', resolved: 'ok', hidden: 'bad', rejected: 'bad' }
 
-function Appeal({ item, targetType, onSent }) {
+function Appeal({ item, targetType, targetId, onSent }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
@@ -15,7 +15,7 @@ function Appeal({ item, targetType, onSent }) {
   async function send() {
     setBusy(true); setError('')
     try {
-      await createAppeal(targetType, item.target_id ?? item.id, text.trim())
+      await createAppeal(targetType, targetId, text.trim())
       setOpen(false); setText('')
       onSent()
     } catch (err) { setError(err.message) } finally { setBusy(false) }
@@ -50,7 +50,7 @@ function MediaTile({ m, onSent }) {
         <span className={`ct-chip ${STATUS_CLASS[m.status] ?? ''}`}>{m.status_label}</span>
       </div>
       {m.review_note && m.status !== 'approved' ? <figcaption>Reason: {m.review_note}</figcaption> : null}
-      <Appeal item={m} targetType="media" onSent={onSent} />
+      <Appeal item={m} targetType="media" targetId={m.id} onSent={onSent} />
     </figure>
   )
 }
@@ -67,7 +67,7 @@ function Card({ item, onSent }) {
         {item.mine ? <span className={`ct-chip ${STATUS_CLASS[item.status] ?? ''}`}>{item.status_label}</span> : null}
       </header>
       {item.review_note ? <p className="ct-reason">Reason: {item.review_note}</p> : null}
-      {item.mine ? <Appeal item={item} targetType={item.target_type} onSent={onSent} /> : null}
+      {item.mine ? <Appeal item={item} targetType={item.target_type} targetId={item.target_id} onSent={onSent} /> : null}
       {item.media.length ? (
         <>
           <h4>Pictures and videos{declinedMedia ? ` · ${declinedMedia} not accepted` : ''}</h4>
