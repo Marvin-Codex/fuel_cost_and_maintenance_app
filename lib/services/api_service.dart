@@ -363,9 +363,13 @@ class ApiService {
   Future<List<Map<String, dynamic>>> listVehiclePresets({
     String? category,
     String? search,
+    String? bodyType,
+    String? make,
     int page = 1,
   }) {
     final query = <String, String>{'page': '$page'};
+    if (bodyType != null && bodyType.isNotEmpty) query['body_type'] = bodyType;
+    if (make != null && make.isNotEmpty) query['make'] = make;
     if (category != null && category.isNotEmpty) query['category'] = category;
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();

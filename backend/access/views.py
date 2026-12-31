@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
+from rest_framework.pagination import PageNumberPagination
 from django.core.management import call_command
 from io import StringIO
 
@@ -303,27 +304,64 @@ class VehiclePresetSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
 
+class PresetPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 50
+
+
 class VehiclePresetViewSet(SuperadminViewSet):
     queryset = VehiclePreset.objects.all()
     serializer_class = VehiclePresetSerializer
     filter_backends = [SearchFilter]
     search_fields = ['name', 'make', 'model', 'year', 'engine', 'fuel_type', 'transmission', 'drive_type', 'body_type', 'category', 'stroke', 'cooling_system', 'drive_system']
 
+    pagination_class = PresetPagination
+
     def check_permissions(self, request):
         # Any signed-in user may browse presets to pick from when adding a vehicle.
-        if request.method in ('GET', 'HEAD', 'OPTIONS') and getattr(self, 'action', None) in ('list', 'retrieve'):
+        if request.method in ('GET', 'HEAD', 'OPTIONS') and getattr(self, 'action', None) in ('list', 'retrieve', 'facets'):
             super(SuperadminViewSet, self).check_permissions(request)
             return
         super().check_permissions(request)
 
-    def get_queryset(self):
+    def _filtered(self, include_category=True):
+        """?category=bike,scooter  ?body_type=suv  ?make=toyota  ?fuel_type=diesel  ?year=2019  (plus ?search=)"""
+        p = self.request.query_params
         qs = VehiclePreset.objects.all()
-        category = self.request.query_params.get('category')
-        if category:
-            qs = qs.filter(category=category)
-        if self.request.user.is_superuser:
-            return qs
-        return qs.filter(is_active=True)
+        if not self.request.user.is_superuser:
+            qs = qs.filter(is_active=True)
+        cats = [c for c in (p.get('category') or '').split(',') if c]
+        if cats and include_category:
+            qs = qs.filter(category__in=cats)
+        if p.get('body_type'):
+            qs = qs.filter(body_type__icontains=p['body_type'])
+        if p.get('make'):
+            qs = qs.filter(make__iexact=p['make'])
+        if p.get('fuel_type'):
+            qs = qs.filter(fuel_type=p['fuel_type'])
+        if p.get('year', '').isdigit():
+            qs = qs.filter(year=int(p['year']))
+        return qs
+
+    def get_queryset(self):
+        return self._filtered()
+
+    @action(detail=False, methods=['get'])
+    def facets(self, request):
+        """Options for the picker's filters, so people choose instead of guessing: categories (with
+        counts), makes (narrowed by the chosen category) and fuel types."""
+        from django.db.models import Count
+        base = self._filtered(include_category=False)
+        cats = dict(VehiclePreset.VEHICLE_CATEGORIES)
+        categories = [{'value': r['category'], 'label': cats.get(r['category'], r['category']), 'count': r['n']}
+                      for r in base.values('category').annotate(n=Count('id')).order_by('category')]
+        scoped = self._filtered()
+        makes = list(scoped.exclude(make='').values_list('make', flat=True).distinct().order_by('make')[:300])
+        fuels = dict(VehiclePreset.FUEL_TYPES)
+        fuel_types = [{'value': f, 'label': fuels.get(f, f)} for f in
+                      scoped.values_list('fuel_type', flat=True).distinct().order_by('fuel_type') if f]
+        return Response({'categories': categories, 'makes': makes, 'fuel_types': fuel_types})
 
     @action(detail=False, methods=['post'])
     def bulk_import(self, request):

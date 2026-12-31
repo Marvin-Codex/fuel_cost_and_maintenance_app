@@ -1529,7 +1529,7 @@ class _DashboardPageState extends State<DashboardPage> {
     String? categoryForSelectedType() => switch (selectedType) {
           'car' || 'suv' || 'van' => 'car',
           'truck' || 'pickup' => 'truck',
-          'motorcycle' => 'bike',
+          'motorcycle' => 'bike,scooter,atv,tricycle',
           'bus' => 'bus',
           'utility' => 'other',
           _ => null,
@@ -1552,6 +1552,12 @@ class _DashboardPageState extends State<DashboardPage> {
       try {
         final rows = await _api.listVehiclePresets(
           category: categoryForSelectedType(),
+          bodyType: switch (selectedType) {
+            'suv' => 'suv',
+            'van' => 'van',
+            'pickup' => 'pickup',
+            _ => null,
+          },
           search: searchQuery,
           page: requestedPage,
         );

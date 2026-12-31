@@ -8,7 +8,6 @@ import * as auth from '../api/auth'
 import {
   fetchSuperadminOverview,
   forgetAccessCache,
-  listVehiclePresets,
 } from '../api/access'
 import {
   createVehicle,
@@ -28,6 +27,7 @@ import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
 import Contributions from './Contributions'
+import VehiclePresetPicker from '../components/VehiclePresetPicker'
 import Inbox from './Inbox'
 import Billing from './Billing'
 import Incidents from './Incidents'
@@ -183,7 +183,6 @@ function DashboardContent() {
     try { return localStorage.getItem('fuelmaintenance.selectedVehicleId') } catch { return null }
   })
   const [isVehiclePickerOpen, setIsVehiclePickerOpen] = useState(false)
-  const [presetVehicles, setPresetVehicles] = useState([])
   const [summary, setSummary] = useState(null)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [summaryError, setSummaryError] = useState(null)
@@ -262,68 +261,6 @@ function DashboardContent() {
       avgCost: average('fuel_cost'),
     }
   })()
-
-  // Vehicle presets are platform-managed definitions people pick from when adding a vehicle.
-  useEffect(() => {
-    if (!isVehiclePickerOpen || presetVehicles.length) return undefined
-    let mounted = true
-    listVehiclePresets()
-      .then((presets) => {
-        if (!mounted) return
-        setPresetVehicles(presets.map((preset) => ({
-          id: `preset-${preset.id}`,
-          isPreset: true,
-          make: preset.make,
-          model: preset.model,
-          year: preset.year ?? '—',
-          registration: preset.name,
-          engine: preset.engine || preset.engine_type || '—',
-          transmission: preset.transmission || '—',
-          odometer: '0',
-          tankReserve: 0,
-          obdHealth: 100,
-          efficiency: '—',
-          fuelCost: '0',
-          distance: '0',
-          fuel_type: preset.fuel_type,
-          category: preset.category,
-          body_type: preset.body_type,
-          doors: preset.doors,
-          seats: preset.seats,
-          color: preset.color,
-          engine_capacity_cc: preset.engine_capacity_cc,
-          displacement_cc: preset.displacement_cc,
-          cylinders: preset.cylinders,
-          stroke: preset.stroke,
-          cooling_system: preset.cooling_system,
-          drive_type: preset.drive_type,
-          drive_system: preset.drive_system,
-          power_hp: preset.power_hp,
-          power_kw: preset.power_kw,
-          power_rpm: preset.power_rpm,
-          torque_nm: preset.torque_nm,
-          torque_rpm: preset.torque_rpm,
-          top_speed_kmh: preset.top_speed_kmh,
-          wheelbase_mm: preset.wheelbase_mm,
-          seat_height_mm: preset.seat_height_mm,
-          ground_clearance_mm: preset.ground_clearance_mm,
-          curb_weight_kg: preset.curb_weight_kg,
-          dry_weight_kg: preset.dry_weight_kg,
-          wet_weight_kg: preset.wet_weight_kg,
-          gross_weight_kg: preset.gross_weight_kg,
-          tank_capacity_l: preset.tank_capacity_l,
-          tank_capacity_liters: preset.tank_capacity_liters,
-          fuel_capacity_liters: preset.fuel_capacity_liters,
-          combined_fuel_consumption_l_100km: preset.combined_fuel_consumption_l_100km,
-          city_fuel_consumption_l_100km: preset.city_fuel_consumption_l_100km,
-          highway_fuel_consumption_l_100km: preset.highway_fuel_consumption_l_100km,
-          battery_capacity_kwh: preset.battery_capacity_kwh,
-          electric_range_km: preset.electric_range_km,
-        })))
-      })
-      .catch(() => { /* presets are optional; the picker still works with owned vehicles */ })
-    return () => { mounted = false }
-  }, [isVehiclePickerOpen, presetVehicles.length])
 
   /* Real vehicles for the active workspace. Reselect when the list or the
      workspace changes so the picker never points at a vanished vehicle. */
@@ -838,7 +775,7 @@ function DashboardContent() {
           <>
             <div className="vehicle-summary"><span className="car-badge"><Icon size={27}><path d="M3 16v-3l2-5h14l2 5v3M5 16v2M19 16v2M6 13h12" /><circle cx="6" cy="16" r="1.5" /><circle cx="18" cy="16" r="1.5" /></Icon></span><div className="vehicle-card-copy"><h2>{selectedVehicle.name ?? (`${selectedVehicle.make ?? ''} ${selectedVehicle.model ?? ''}`.trim() || 'Vehicle')} <em>{selectedVehicle.registration}</em></h2><p>{[selectedVehicle.engine, selectedVehicle.year].filter((part) => part && part !== '—').join(' • ') || '—'}</p></div>
               <div className="vehicle-switcher"><button className="switch-label" type="button" aria-expanded={isVehiclePickerOpen} aria-haspopup="listbox" onClick={() => setIsVehiclePickerOpen((open) => !open)}>⇄ SWITCH</button>{access?.can('vehicles.add') && <button className="switch-label" type="button" onClick={() => setShowAddVehicle(true)}>+ ADD</button>}{isVehiclePickerOpen && (
-                <div className="vehicle-picker" role="listbox" aria-label="Select a vehicle">{ownedVehicles.map((vehicle) => <button className={String(vehicle.id) === String(selectedVehicleId) ? 'current' : ''} type="button" role="option" aria-selected={String(vehicle.id) === String(selectedVehicleId)} key={vehicle.id} onClick={() => selectVehicle(vehicle)}><strong>{vehicle.name ?? `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim()}</strong><span>{vehicle.registration} · {vehicle.year}</span></button>)}{presetVehicles.length > 0 && <><small className="vehicle-picker-heading">ADD FROM A PRESET</small>{presetVehicles.map((vehicle) => <button type="button" key={vehicle.id} onClick={() => { const isBike = ['bike','scooter','atv','tricycle'].includes(vehicle.category); setVehicleForm({ name: vehicle.name || (vehicle.registration && vehicle.registration !== vehicle.make ? vehicle.registration : `${vehicle.make} ${vehicle.model}`), make: vehicle.make === '—' ? '' : vehicle.make || '', model: vehicle.model === '—' ? '' : vehicle.model || '', year: vehicle.year === '—' ? '' : vehicle.year || '', license_plate: '', fuel_type: vehicle.fuel_type || 'petrol', transmission: vehicle.transmission || (isBike ? 'manual' : 'automatic'), drive_type: vehicle.drive_type || '', body_type: vehicle.body_type || '', color: vehicle.color || '', doors: vehicle.doors || '', seats: vehicle.seats || '', engine: vehicle.engine || vehicle.engine_type || '', engine_capacity_cc: vehicle.engine_capacity_cc || vehicle.displacement_cc || '', cylinders: vehicle.cylinders || '', power_hp: vehicle.power_hp || '', power_kw: vehicle.power_kw || '', torque_nm: vehicle.torque_nm || '', top_speed_kmh: vehicle.top_speed_kmh || '', curb_weight_kg: vehicle.curb_weight_kg || vehicle.dry_weight_kg || '', tank_capacity_liters: vehicle.tank_capacity_liters || vehicle.tank_capacity_l || vehicle.fuel_capacity_liters || '', combined_fuel_consumption_l_100km: vehicle.combined_fuel_consumption_l_100km || '', city_fuel_consumption_l_100km: vehicle.city_fuel_consumption_l_100km || '', highway_fuel_consumption_l_100km: vehicle.highway_fuel_consumption_l_100km || '', battery_capacity_kwh: vehicle.battery_capacity_kwh || '', electric_range_km: vehicle.electric_range_km || '', odometer_km: '' }); setShowAddVehicle(true); setIsVehiclePickerOpen(false) }}><strong>{vehicle.make} {vehicle.model}</strong><span>{[vehicle.category, vehicle.year, vehicle.engine_capacity_cc ? `${vehicle.engine_capacity_cc}cc` : vehicle.displacement_cc ? `${vehicle.displacement_cc}cc` : vehicle.engine].filter(Boolean).join(' · ')}</span></button>)}</>}</div>
+                <div className="vehicle-picker" role="listbox" aria-label="Select a vehicle">{ownedVehicles.map((vehicle) => <button className={String(vehicle.id) === String(selectedVehicleId) ? 'current' : ''} type="button" role="option" aria-selected={String(vehicle.id) === String(selectedVehicleId)} key={vehicle.id} onClick={() => selectVehicle(vehicle)}><strong>{vehicle.name ?? `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim()}</strong><span>{vehicle.registration} · {vehicle.year}</span></button>)}</div>
                 )}</div>
             </div>
             <div className="health-bars masonry"><div><span>ODOMETER <b>{formatNumber(distanceValue(Number(selectedVehicle.odometer)))} {distanceUnit().toUpperCase()}</b></span><div className="bar"><i style={{ width: '100%' }} /></div><small>Current reading</small></div><div><span>MONTH FUEL <b>{summary ? `${formatNumber(summary.fuel.this_month_liters)} L` : '—'}</b></span><div className="bar green"><i style={{ width: summary && Number(summary.fuel.this_month_liters) > 0 ? '100%' : '0%' }} /></div><small>{summary ? `${summary.fuel.record_count} fill-ups logged` : 'No summary yet'}</small></div></div>
@@ -852,6 +789,7 @@ function DashboardContent() {
           <section className="panel" aria-labelledby="add-vehicle-title">
             <div className="panel-title"><h2 id="add-vehicle-title">Add vehicle</h2><b>NEW</b></div>
             {access?.atLimit('vehicles') && <UpgradeNotice title={`Your ${active?.plan?.name ?? 'package'} allows ${access.limit('vehicles')} vehicle(s) and they are all in use`}>Upgrade for more vehicles, or deactivate one you no longer use.</UpgradeNotice>}
+            <VehiclePresetPicker onPick={(values) => setVehicleForm((current) => ({ ...current, ...values }))} />
             <form className="super-admin-form" onSubmit={submitVehicle}>
               <input required placeholder="Name (e.g. My Premio)" value={vehicleForm.name} onChange={(event) => setVehicleForm({ ...vehicleForm, name: event.target.value })} />
               <input placeholder="Make (e.g. Toyota)" value={vehicleForm.make} onChange={(event) => setVehicleForm({ ...vehicleForm, make: event.target.value })} />

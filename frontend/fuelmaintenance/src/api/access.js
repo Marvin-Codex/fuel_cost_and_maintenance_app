@@ -222,9 +222,16 @@ export function deactivateAdmin(resource, id) {
 }
 
 /** Active vehicle presets any signed-in user can pick from when adding a vehicle. */
-export async function listVehiclePresets() {
-  const data = await adminRequest('/api/v1/access/vehicle-presets/')
-  return Array.isArray(data) ? data : data.results ?? []
+export async function listVehiclePresets(params = {}, signal) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()
+  const data = await adminRequest(`/api/v1/access/vehicle-presets/${query ? `?${query}` : ''}`, { signal })
+  return Array.isArray(data) ? { count: data.length, results: data } : data
+}
+
+/** Filter options for the preset picker: categories (with counts), makes and fuel types. */
+export async function vehiclePresetFacets(params = {}, signal) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()
+  return adminRequest(`/api/v1/access/vehicle-presets/facets/${query ? `?${query}` : ''}`, { signal })
 }
 
 export async function bulkImportVehiclePresets() {

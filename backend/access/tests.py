@@ -413,6 +413,24 @@ class VehiclePresets(TestCase):
         self.assertIn(str(self.active.pk), ids)
         self.assertIn(str(self.retired.pk), ids)
 
+    def test_filters_facets_and_page_size(self):
+        VehiclePreset.objects.create(name='Honda CB', make='Honda', model='CB125', year=2020, category='bike')
+        VehiclePreset.objects.create(name='Yamaha Vino', make='Yamaha', model='Vino', year=2021, category='scooter')
+        c = client(self.person)
+        both = self.ids(c.get(PRESETS_URL + '?category=bike,scooter').json())
+        self.assertEqual(len(both), 2)
+        self.assertEqual(len(self.ids(c.get(PRESETS_URL + '?make=honda').json())), 1)
+        self.assertEqual(len(self.ids(c.get(PRESETS_URL + '?search=vino').json())), 1)
+        body = c.get(PRESETS_URL + '?page_size=1').json()
+        self.assertEqual(len(body['results']), 1)
+        self.assertGreater(body['count'], 1)
+        facets = c.get(PRESETS_URL + 'facets/').json()
+        self.assertEqual({x['value'] for x in facets['categories']}, {'car', 'bike', 'scooter'})
+        self.assertIn('Honda', facets['makes'])
+        self.assertNotIn('Ford', facets['makes'])  # retired presets are hidden from regular users
+        narrowed = c.get(PRESETS_URL + 'facets/?category=bike').json()
+        self.assertEqual(narrowed['makes'], ['Honda'])
+
     def test_regular_user_cannot_create_a_preset(self):
         response = client(self.person).post(PRESETS_URL, {'name': 'X', 'make': 'Y', 'model': 'Z'}, format='json')
         self.assertEqual(response.status_code, 403)
