@@ -1505,6 +1505,8 @@ class _DashboardPageState extends State<DashboardPage> {
     Timer? searchDebounce;
     var selectedType = 'all';
     var searchQuery = '';
+    String? selectedMake;
+    var makes = <String>[];
     VehiclePreset? selectedPreset = vehiclePresets.first;
     var presets = List<VehiclePreset>.from(vehiclePresets);
     var page = 1;
@@ -1535,6 +1537,16 @@ class _DashboardPageState extends State<DashboardPage> {
           _ => null,
         };
 
+    Future<void> loadMakes(StateSetter setDialogState) async {
+      final list =
+          await _api.listPresetMakes(category: categoryForSelectedType());
+      if (!dialogOpen) return;
+      setDialogState(() {
+        makes = list;
+        if (!makes.contains(selectedMake)) selectedMake = null;
+      });
+    }
+
     Future<void> loadPresets(
       StateSetter setDialogState, {
       bool reset = true,
@@ -1559,6 +1571,7 @@ class _DashboardPageState extends State<DashboardPage> {
             _ => null,
           },
           search: searchQuery,
+          make: selectedMake,
           page: requestedPage,
         );
         if (!dialogOpen || generation != requestGeneration) return;
@@ -1611,7 +1624,10 @@ class _DashboardPageState extends State<DashboardPage> {
           if (!requestStarted) {
             requestStarted = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (dialogOpen) loadPresets(setDialogState);
+              if (dialogOpen) {
+                loadPresets(setDialogState);
+                loadMakes(setDialogState);
+              }
             });
           }
           return AlertDialog(
@@ -1641,12 +1657,41 @@ class _DashboardPageState extends State<DashboardPage> {
                       ],
                       onChanged: (type) {
                         if (type != null) {
-                          setDialogState(() => selectedType = type);
+                          setDialogState(() {
+                            selectedType = type;
+                            selectedMake = null;
+                          });
                           loadPresets(setDialogState);
+                          loadMakes(setDialogState);
                         }
                       },
                     ),
                     const SizedBox(height: 12),
+                    if (makes.isNotEmpty) ...[
+                      DropdownButtonFormField<String?>(
+                        isExpanded: true,
+                        value: selectedMake,
+                        decoration: const InputDecoration(
+                          labelText: 'Make',
+                          prefixIcon: Icon(Icons.factory_outlined),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All makes'),
+                          ),
+                          ...makes.map((m) => DropdownMenuItem<String?>(
+                                value: m,
+                                child: Text(m, overflow: TextOverflow.ellipsis),
+                              )),
+                        ],
+                        onChanged: (m) {
+                          setDialogState(() => selectedMake = m);
+                          loadPresets(setDialogState);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     TextField(
                       decoration: const InputDecoration(
                         labelText: 'Search presets',

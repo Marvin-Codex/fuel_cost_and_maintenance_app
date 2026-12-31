@@ -377,6 +377,15 @@ class ApiService {
     return _list('/api/v1/access/vehicle-presets/', query);
   }
 
+  /// Makes available for the chosen preset category (for the make filter).
+  Future<List<String>> listPresetMakes({String? category}) async {
+    final data = await _getObject('/api/v1/access/vehicle-presets/facets/', {
+      if (category != null && category.isNotEmpty) 'category': category,
+    });
+    final makes = data?['makes'];
+    return makes is List ? makes.map((m) => '$m').toList() : <String>[];
+  }
+
   Future<Map<String, dynamic>?> fetchDashboardSummary(String vehicleId) async {
     return _getObject('/api/v1/dashboard/summary/', {'vehicle': vehicleId});
   }
