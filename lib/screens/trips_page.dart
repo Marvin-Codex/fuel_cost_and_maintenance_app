@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../services/gps_noise_filter.dart';
+import '../services/place_namer.dart';
 import '../services/gps_service.dart';
 import '../core/app_theme.dart';
 import '../features/map/danger_zones.dart';
@@ -497,8 +498,14 @@ class _TripsPageState extends State<TripsPage>
         if (_points.isEmpty || _points.last != position) {
           _points.add(position);
           if (_originController.text.isEmpty) {
-            _originController.text =
-                '${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+            final plain = PlaceNamer.coords(point.latitude, point.longitude);
+            _originController.text = plain;
+            // Upgrade to a place name when online; never overwrite something the person typed.
+            PlaceNamer.label(point.latitude, point.longitude).then((named) {
+              if (mounted && _originController.text == plain) {
+                _originController.text = named;
+              }
+            });
           }
         }
 
@@ -572,15 +579,24 @@ class _TripsPageState extends State<TripsPage>
       return;
     }
 
+    // Name the start (if it is still bare coordinates, e.g. offline at the start) and the end.
+    final firstPt = _gpsPoints.first;
+    final lastPt = _gpsPoints.last;
+    final startPlain = PlaceNamer.coords(firstPt.latitude, firstPt.longitude);
+    final startText = _originController.text.trim();
+    final startName = (startText.isEmpty || startText == startPlain)
+        ? await PlaceNamer.label(firstPt.latitude, firstPt.longitude)
+        : startText;
+    final destText = _destinationController.text.trim();
+    final destName = destText.isEmpty
+        ? await PlaceNamer.label(lastPt.latitude, lastPt.longitude)
+        : destText;
+
     final trip = Trip(
       id: 'trip-${DateTime.now().millisecondsSinceEpoch}',
       vehicleId: _activeVehicleId ?? unknownVehicleId,
-      startLocation: _originController.text.trim().isEmpty
-          ? '${_gpsPoints.first.latitude.toStringAsFixed(6)}, ${_gpsPoints.first.longitude.toStringAsFixed(6)}'
-          : _originController.text.trim(),
-      destination: _destinationController.text.trim().isEmpty
-          ? '${_gpsPoints.last.latitude.toStringAsFixed(6)}, ${_gpsPoints.last.longitude.toStringAsFixed(6)}'
-          : _destinationController.text.trim(),
+      startLocation: startName,
+      destination: destName,
       startedAt: _startedAt!,
       endedAt: DateTime.now(),
       distanceKm: _distanceMeters / 1000.0,
