@@ -992,7 +992,7 @@ class _AppealsQueueState extends State<_AppealsQueue> {
                 final a = _items[i];
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${a['label']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text('${a['target_type']}'.replaceAll('_', ' ') + ' · from ${a['user']}',
+                  Text("${'${a['target_type']}'.replaceAll('_', ' ')} · from ${a['user']}",
                       style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 4),
                   Text('“${a['message']}”'),
@@ -1217,7 +1217,7 @@ class _SubmissionCardState extends State<_SubmissionCard> {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${g['label']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('${g['target_type']}'.replaceAll('_', ' ') + ' - by ${g['author']}',
+          Text("${'${g['target_type']}'.replaceAll('_', ' ')} - by ${g['author']}",
               style: Theme.of(context).textTheme.bodySmall),
           if ('${g['detail']}'.isNotEmpty) Text('${g['detail']}'),
           Align(
