@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
 import 'incident_stats_page.dart';
+import '../../screens/item_history_sheet.dart';
 import 'map_api.dart';
 import 'map_models.dart';
 
@@ -1219,6 +1220,12 @@ class _SubmissionCardState extends State<_SubmissionCard> {
           Text('${g['target_type']}'.replaceAll('_', ' ') + ' - by ${g['author']}',
               style: Theme.of(context).textTheme.bodySmall),
           if ('${g['detail']}'.isNotEmpty) Text('${g['detail']}'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+                onPressed: () => showItemHistory(context, widget.api, '${g['target_type']}', '${g['target_id']}'),
+                child: const Text('History')),
+          ),
           if (isPlace && g['needs_decision'] == true) ...[
             const SizedBox(height: 8),
             SegmentedButton<String>(

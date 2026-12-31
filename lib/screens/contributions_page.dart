@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import 'item_history_sheet.dart';
 import '../widgets/offline_notice.dart';
 
 /// Everything the person added to the community map: places and road reports, each with the
@@ -89,6 +90,100 @@ class _ContributionsPageState extends State<ContributionsPage> {
     if (problem == null) _load();
   }
 
+  Future<void> _send(Future<dynamic> Function() call, String done) async {
+    String? problem;
+    try {
+      final res = await call();
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        try {
+          final body = jsonDecode(res.body) as Map;
+          problem = '${body['detail'] ?? body.values.first}';
+        } catch (_) {
+          problem = 'That did not work.';
+        }
+      }
+    } catch (e) {
+      problem = looksOffline(e) ? offlineMessage('My contributions') : 'That did not work.';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem ?? done)));
+    if (problem == null) _load();
+  }
+
+  Future<void> _delete(Map item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete "${item['label']}"?'),
+        content: const Text('Its pictures and videos go with it. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _send(() => widget.api.request('DELETE', '/api/v1/contributions/${item['target_type']}/${item['target_id']}/'), 'Deleted.');
+  }
+
+  Future<void> _removeMedia(Map m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove this file?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _send(() => widget.api.request('DELETE', '/api/v1/media/${m['id']}/'), 'Removed.');
+  }
+
+  /// Edit directly (still waiting for review) or, once reviewed, send an edit suggestion.
+  Future<void> _edit(Map item, {required bool suggest}) async {
+    final isPlace = item['target_type'] == 'place';
+    final fields = isPlace
+        ? {'name': 'Name', 'description': 'Description', 'address_text': 'Address', 'phone': 'Phone'}
+        : {'note': 'Note'};
+    final controllers = {
+      for (final k in fields.keys)
+        k: TextEditingController(text: suggest ? '' : (k == 'name' ? '${item['label']}' : k == 'note' ? '${item['detail'] ?? ''}' : ''))
+    };
+    final why = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(suggest ? 'Suggest an edit' : 'Edit'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (suggest) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Leave a field blank to keep it as is.')),
+            for (final e in fields.entries)
+              TextField(controller: controllers[e.key], decoration: InputDecoration(labelText: e.value), maxLines: e.key == 'description' ? 3 : 1),
+            if (suggest) TextField(controller: why, maxLength: 280, decoration: const InputDecoration(labelText: 'Why? (optional)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(suggest ? 'Send suggestion' : 'Save')),
+        ],
+      ),
+    );
+    if (go != true) return;
+    final body = <String, dynamic>{
+      for (final e in controllers.entries)
+        if (!suggest || e.value.text.trim().isNotEmpty) e.key: e.value.text.trim()
+    };
+    if (suggest) {
+      body['note'] = why.text.trim();
+      await _send(() => widget.api.request('POST', '/api/v1/places/${item['target_id']}/edits/', body: body),
+          'Suggestion sent. A moderator will review it.');
+    } else {
+      await _send(() => widget.api.request('PATCH', '/api/v1/contributions/${item['target_type']}/${item['target_id']}/', body: body), 'Saved.');
+    }
+  }
+
   Color _statusColor(String status) => switch (status) {
         'approved' || 'active' || 'resolved' => Colors.green.shade700,
         'hidden' || 'rejected' => Colors.red.shade700,
@@ -167,6 +262,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
         ),
         if (note.isNotEmpty && status != 'approved')
           Text('Reason: $note', style: Theme.of(context).textTheme.bodySmall),
+        if (m['can_delete'] == true)
+          TextButton(onPressed: () => _removeMedia(m), child: const Text('Remove')),
         _appealBlock(m, 'media', '${m['id']}'),
       ]),
     );
@@ -205,6 +302,19 @@ class _ContributionsPageState extends State<ContributionsPage> {
               ),
           ]),
           if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Reason: $note')),
+          Wrap(spacing: 4, children: [
+            TextButton(
+                onPressed: () => showItemHistory(context, widget.api, '${item['target_type']}', '${item['target_id']}'),
+                child: const Text('Details and history')),
+            if (item['can_edit'] == true)
+              TextButton(onPressed: () => _edit(item, suggest: false), child: const Text('Edit')),
+            if (item['can_delete'] == true)
+              TextButton(onPressed: () => _delete(item), child: const Text('Delete')),
+            if (mine && item['locked'] == true && item['can_suggest'] == true)
+              TextButton(onPressed: () => _edit(item, suggest: true), child: const Text('Suggest an edit')),
+          ]),
+          if (mine && item['locked'] == true && item['can_suggest'] != true && status != 'hidden')
+            Text('Locked: a moderator has reviewed this.', style: Theme.of(context).textTheme.bodySmall),
           if (mine) _appealBlock(item, '${item['target_type']}', '${item['target_id']}'),
           if (media.isNotEmpty) ...[
             const SizedBox(height: 8),
