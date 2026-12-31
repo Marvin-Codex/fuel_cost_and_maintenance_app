@@ -1092,9 +1092,22 @@ class _DashboardPageState extends State<DashboardPage> {
                       width: double.infinity,
                       child: SegmentedButton<MapIconSize>(
                         showSelectedIcon: false,
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                          padding: MaterialStatePropertyAll(
+                              EdgeInsets.symmetric(horizontal: 4)),
+                          textStyle:
+                              MaterialStatePropertyAll(TextStyle(fontSize: 12)),
+                        ),
                         segments: [
                           for (final size in MapIconSize.values)
-                            ButtonSegment(value: size, label: Text(size.label)),
+                            ButtonSegment(
+                              value: size,
+                              label: Text(size.label,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
                         ],
                         selected: {mapIcons},
                         onSelectionChanged: (selection) {
