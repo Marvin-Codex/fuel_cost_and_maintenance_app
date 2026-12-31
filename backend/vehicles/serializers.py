@@ -77,7 +77,7 @@ class VehicleSerializer(serializers.ModelSerializer):
         model = Vehicle
         fields = [
             'id', 'owner', 'workspace', 'organization', 'assigned_drivers', 'name', 'make',
-            'model', 'year', 'license_plate', 'vin', 'color', 'body_type', 'doors', 'seats',
+            'model', 'year', 'license_plate', 'vin', 'color', 'vehicle_type', 'body_type', 'doors', 'seats',
             'fuel_type', 'engine_capacity_cc', 'cylinders', 'transmission', 'drive_type',
             'power_hp', 'power_kw', 'torque_nm', 'top_speed_kmh', 'curb_weight_kg',
             'gross_weight_kg', 'tank_capacity_liters', 'combined_fuel_consumption_l_100km',

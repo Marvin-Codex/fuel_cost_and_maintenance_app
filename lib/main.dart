@@ -1526,7 +1526,6 @@ class _DashboardPageState extends State<DashboardPage> {
   void _showAddVehicleDialog() {
     if (_vehicleLimitBlocks()) return;
     Timer? searchDebounce;
-    var selectedType = 'all';
     var searchQuery = '';
     String? selectedMake;
     var makes = <String>[];
@@ -1542,23 +1541,15 @@ class _DashboardPageState extends State<DashboardPage> {
     List<VehiclePreset> filterLocalPresets() {
       final query = searchQuery.trim().toLowerCase();
       return vehiclePresets.where((preset) {
-        final matchesType =
-            selectedType == 'all' || preset.type.name == selectedType;
         final text =
             '${preset.manufacturer} ${preset.model} ${preset.year} ${preset.engine}'
                 .toLowerCase();
-        return matchesType && (query.isEmpty || text.contains(query));
+        return query.isEmpty || text.contains(query);
       }).toList();
     }
 
-    String? categoryForSelectedType() => switch (selectedType) {
-          'car' || 'suv' || 'van' => 'car',
-          'truck' || 'pickup' => 'truck',
-          'motorcycle' => 'bike,scooter,atv,tricycle',
-          'bus' => 'bus',
-          'utility' => 'other',
-          _ => null,
-        };
+    // No type filter: every preset is offered, whatever its kind.
+    String? categoryForSelectedType() => null;
 
     Future<void> loadMakes(StateSetter setDialogState) async {
       final list =
@@ -1587,12 +1578,6 @@ class _DashboardPageState extends State<DashboardPage> {
       try {
         final rows = await _api.listVehiclePresets(
           category: categoryForSelectedType(),
-          bodyType: switch (selectedType) {
-            'suv' => 'suv',
-            'van' => 'van',
-            'pickup' => 'pickup',
-            _ => null,
-          },
           search: searchQuery,
           make: selectedMake,
           page: requestedPage,
@@ -1600,8 +1585,6 @@ class _DashboardPageState extends State<DashboardPage> {
         if (!dialogOpen || generation != requestGeneration) return;
         final remotePresets = rows
             .map(VehiclePreset.fromJson)
-            .where((preset) =>
-                selectedType == 'all' || preset.type.name == selectedType)
             .toList();
         final pagePresets =
             remotePresets.isEmpty && reset ? localPresets : remotePresets;
@@ -1661,35 +1644,6 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      value: selectedType,
-                      decoration: const InputDecoration(
-                        labelText: 'Vehicle type',
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: 'all',
-                          child: Text('All types'),
-                        ),
-                        ...VehicleType.values.map((type) => DropdownMenuItem(
-                              value: type.name,
-                              child: Text(type.label),
-                            )),
-                      ],
-                      onChanged: (type) {
-                        if (type != null) {
-                          setDialogState(() {
-                            selectedType = type;
-                            selectedMake = null;
-                          });
-                          loadPresets(setDialogState);
-                          loadMakes(setDialogState);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
                     if (makes.isNotEmpty) ...[
                       DropdownButtonFormField<String?>(
                         isExpanded: true,

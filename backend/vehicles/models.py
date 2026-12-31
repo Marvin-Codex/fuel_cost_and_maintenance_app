@@ -101,6 +101,12 @@ class Vehicle(models.Model):
     license_plate = models.CharField(max_length=20)
     vin = models.CharField(max_length=50, blank=True)
     color = models.CharField(max_length=30, blank=True)
+    # The kind of vehicle as the apps see it (carries motorcycles, trucks etc. that body type cannot).
+    VEHICLE_TYPES = [
+        ('car', 'Car'), ('suv', 'SUV'), ('van', 'Van'), ('pickup', 'Pickup'), ('truck', 'Truck'),
+        ('bus', 'Bus'), ('motorcycle', 'Motorcycle'), ('utility', 'Utility vehicle'),
+    ]
+    vehicle_type = models.CharField(max_length=12, choices=VEHICLE_TYPES, blank=True, default='')
     body_type = models.CharField(max_length=20, choices=BODY_TYPES, blank=True)
     doors = models.PositiveSmallIntegerField(null=True, blank=True)
     seats = models.PositiveSmallIntegerField(null=True, blank=True)

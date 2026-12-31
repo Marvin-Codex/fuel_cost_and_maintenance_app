@@ -98,6 +98,9 @@ class SyncService {
               fuelType: row['fuel_type']?.toString(),
               tankCapacityLitres: tank,
               seatingCapacity: seats,
+              type: (row['vehicle_type'] ?? '').toString().isEmpty
+                  ? null
+                  : _typeFromServer(row['vehicle_type']?.toString(), null).name,
             );
             if (existing.isActive != isActive) {
               await vehicleStore.setVehicleActive(id, isActive, queue: false);
@@ -111,7 +114,7 @@ class SyncService {
         final v = model.Vehicle(
           id: id,
           name: (row['name'] ?? '').toString(),
-          type: _typeFromBody(row['body_type']?.toString()),
+          type: _typeFromServer(row['vehicle_type']?.toString(), row['body_type']?.toString()),
           manufacturer: (row['make'] ?? '').toString(),
           model: (row['model'] ?? '').toString(),
           year: year ?? 2024,
@@ -283,6 +286,7 @@ class SyncService {
         if (p['license_plate'] != null && '${p['license_plate']}'.isNotEmpty)
           'license_plate': p['license_plate'],
         if (p['seating_capacity'] != null) 'seats': p['seating_capacity'],
+        if (p['type'] != null) 'vehicle_type': p['type'],
         if (_bodyTypeFor('${p['type']}') != null) 'body_type': _bodyTypeFor('${p['type']}'),
         if (create && p['tank_capacity_litres'] != null)
           'tank_capacity_liters': p['tank_capacity_litres'],
@@ -299,6 +303,14 @@ class SyncService {
         'car' || 'null' => null,
         _ => 'other',
       };
+
+  /// The phone vehicle type: the explicit type when the server has one, else from the body type.
+  static model.VehicleType _typeFromServer(String? type, String? body) {
+    for (final t in model.VehicleType.values) {
+      if (t.name == type) return t;
+    }
+    return _typeFromBody(body);
+  }
 
   /// The phone vehicle type for a server body type.
   static model.VehicleType _typeFromBody(String? body) => switch (body) {

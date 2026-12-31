@@ -420,6 +420,7 @@ class LocalVehicleStore {
     String? fuelType,
     double? tankCapacityLitres,
     int? seatingCapacity,
+    String? type,
   }) async {
     await _initialized;
     await (_db.update(_db.vehicles)..where((r) => r.id.equals(id))).write(
@@ -432,6 +433,7 @@ class LocalVehicleStore {
         tankCapacityLitres:
             tankCapacityLitres == null ? const Value.absent() : Value(tankCapacityLitres),
         seatingCapacity: seatingCapacity == null ? const Value.absent() : Value(seatingCapacity),
+        type: (type == null || type.isEmpty) ? const Value.absent() : Value(type),
       ),
     );
     await _loadCache();

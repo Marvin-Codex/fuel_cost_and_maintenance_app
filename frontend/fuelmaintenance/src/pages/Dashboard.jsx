@@ -391,7 +391,7 @@ function DashboardContent() {
     setVehicleSaving(true)
     try {
       const payload = { name: vehicleForm.name.trim() }
-      for (const key of ['make', 'model', 'license_plate', 'fuel_type', 'transmission', 'drive_type', 'body_type', 'color', 'engine']) {
+      for (const key of ['make', 'model', 'license_plate', 'fuel_type', 'transmission', 'drive_type', 'vehicle_type', 'body_type', 'color', 'engine']) {
         const val = vehicleForm[key]
         if (val === undefined || val === null) continue
         if (typeof val === 'string' && val.trim() === '') continue
@@ -782,6 +782,10 @@ function DashboardContent() {
               <input placeholder="VIN" value={vehicleForm.vin || ''} onChange={(event) => setVehicleForm({ ...vehicleForm, vin: event.target.value })} />
               <input type="number" min="1900" max="2100" placeholder="Year" value={vehicleForm.year} onChange={(event) => setVehicleForm({ ...vehicleForm, year: event.target.value })} />
               <input placeholder="Color" value={vehicleForm.color || ''} onChange={(event) => setVehicleForm({ ...vehicleForm, color: event.target.value })} />
+              <select aria-label="Vehicle type" value={vehicleForm.vehicle_type || ''} onChange={(event) => setVehicleForm({ ...vehicleForm, vehicle_type: event.target.value })}>
+                <option value="">Vehicle type</option>
+                {[['car', 'Car'], ['suv', 'SUV'], ['van', 'Van'], ['pickup', 'Pickup'], ['truck', 'Truck'], ['bus', 'Bus'], ['motorcycle', 'Motorcycle'], ['utility', 'Utility vehicle']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
               <select value={vehicleForm.body_type || ''} onChange={(event) => setVehicleForm({ ...vehicleForm, body_type: event.target.value })}>
                 <option value="">Body type</option>
                 {['sedan', 'hatchback', 'suv', 'crossover', 'wagon', 'pickup', 'van', 'coupe', 'convertible', 'bus', 'other'].map((value) => (

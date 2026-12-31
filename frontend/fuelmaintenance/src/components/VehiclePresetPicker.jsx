@@ -5,6 +5,22 @@ import './VehiclePresetPicker.css'
 const PAGE_SIZE = 8
 const BIKE_LIKE = ['bike', 'scooter', 'atv', 'tricycle']
 
+/** The app-wide vehicle type for a preset (same rules as the phone app). */
+export function presetVehicleType(p) {
+  const body = String(p.body_type || '').toLowerCase()
+  switch (String(p.category || '').toLowerCase()) {
+    case 'bus': return 'bus'
+    case 'truck': return body.includes('pickup') ? 'pickup' : 'truck'
+    case 'bike': case 'scooter': case 'atv': case 'tricycle': return 'motorcycle'
+    case 'car':
+      if (body.includes('suv') || body.includes('crossover')) return 'suv'
+      if (body.includes('van')) return 'van'
+      if (body.includes('pickup')) return 'pickup'
+      return 'car'
+    default: return 'utility'
+  }
+}
+
 /** Turns a platform preset into the add-vehicle form's values. */
 export function presetToForm(p) {
   const isBike = BIKE_LIKE.includes(p.category)
@@ -12,6 +28,7 @@ export function presetToForm(p) {
     name: p.name || `${p.make} ${p.model}`.trim(),
     make: p.make || '', model: p.model || '', year: p.year || '', license_plate: '',
     fuel_type: p.fuel_type || 'petrol', transmission: p.transmission || (isBike ? 'manual' : 'automatic'),
+    vehicle_type: presetVehicleType(p),
     drive_type: p.drive_type || '', body_type: p.body_type || '', color: p.color || '', doors: p.doors || '', seats: p.seats || '',
     engine: p.engine || p.engine_type || '', engine_capacity_cc: p.engine_capacity_cc || p.displacement_cc || '', cylinders: p.cylinders || '',
     power_hp: p.power_hp || '', power_kw: p.power_kw || '', torque_nm: p.torque_nm || '', top_speed_kmh: p.top_speed_kmh || '',
