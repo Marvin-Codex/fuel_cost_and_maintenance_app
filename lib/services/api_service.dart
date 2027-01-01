@@ -157,11 +157,25 @@ class ApiService {
     lastFailure = response.statusCode >= 400 ? _describeFailure(response) : null;
     final why = _suspension(response);
     if (why != null) suspended.value = why;
+    if (_needsPasswordChange(response)) passwordChangeRequired.value = true;
     return response;
   }
 
   /// Set when the server says this account is suspended (any call); the app signs out and shows it.
   final ValueNotifier<String?> suspended = ValueNotifier<String?>(null);
+
+  /// True when an admin issued a temporary password that has not been replaced yet.
+  final ValueNotifier<bool> passwordChangeRequired = ValueNotifier<bool>(false);
+
+  static bool _needsPasswordChange(http.Response r) {
+    if (r.statusCode != 403) return false;
+    try {
+      final d = jsonDecode(r.body);
+      return d is Map && d['code'] == 'password_change_required';
+    } catch (_) {
+      return false;
+    }
+  }
 
   static String? _suspension(http.Response r) {
     if (r.statusCode != 403) return null;

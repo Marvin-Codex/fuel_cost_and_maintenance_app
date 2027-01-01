@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .staff import ClientDetailView, ClientListView, ClientSuspendView
+from .staff import ClientDetailView, ClientListView, ClientPasswordView, ClientSuspendView
 from .refresh import SessionTokenRefreshView
 from .views import (
     PasswordChangeView,
@@ -27,6 +27,7 @@ urlpatterns = [
     path('me/', MeView.as_view(), name='me'),
     path('staff/clients/', ClientListView.as_view(), name='staff-clients'),
     path('staff/clients/<uuid:pk>/', ClientDetailView.as_view(), name='staff-client'),
+    path('staff/clients/<uuid:pk>/password/', ClientPasswordView.as_view(), name='staff-client-password'),
     path('staff/clients/<uuid:pk>/suspension/', ClientSuspendView.as_view(), name='staff-client-suspension'),
     path('plans/public/', PublicPlanListView.as_view(), name='plan-list-public'),
     path(

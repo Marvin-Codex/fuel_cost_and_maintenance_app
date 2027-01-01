@@ -95,7 +95,8 @@ class PasswordChangeView(APIView):
         user = request.user
         user.set_password(serializer.validated_data['new_password'])
         user.tokens_valid_after = timezone.now()
-        user.save(update_fields=['password', 'tokens_valid_after'])
+        user.must_change_password = False
+        user.save(update_fields=['password', 'tokens_valid_after', 'must_change_password'])
         # Sign out every other device; this one continues on a fresh token pair.
         current = current_session(request) or start_session(user, request)
         user.sessions.filter(revoked_at__isnull=True).exclude(pk=current.pk).update(

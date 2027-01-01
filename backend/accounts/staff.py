@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from places.paging import page_of, paged_response
 from places.permissions import IsModerator
 
+from .passwords import reset_password
 from .suspension import apply_suspension, lift_suspension
 
 User = get_user_model()
@@ -69,6 +70,13 @@ class ClientDetailView(APIView):
 
     def get(self, request, pk):
         return Response(_row(self._user(pk)))
+
+
+class ClientPasswordView(ClientDetailView):
+    def post(self, request, pk):
+        user = self._user(pk)
+        temp = reset_password(request.user, user, clients_only=True)
+        return Response({'username': user.get_username(), 'temporary_password': temp})
 
 
 class ClientSuspendView(ClientDetailView):

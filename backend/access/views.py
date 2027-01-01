@@ -287,6 +287,14 @@ class UserViewSet(SuperadminViewSet):
         user = apply_suspension(request.user, self.get_object(), request.data)
         return Response(UserAdminSerializer(user, context={'request': request}).data)
 
+    @action(detail=True, methods=['post'], url_path='reset-password')
+    def reset_password(self, request, pk=None):
+        """Returns a random temporary password ONCE; the person must replace it at next sign-in."""
+        from accounts.passwords import reset_password
+        user = self.get_object()
+        temp = reset_password(request.user, user)
+        return Response({'username': user.get_username(), 'temporary_password': temp})
+
     @action(detail=True, methods=['post'])
     def unsuspend(self, request, pk=None):
         from accounts.suspension import lift_suspension

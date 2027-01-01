@@ -104,6 +104,11 @@ async function signOutIfSuspended(response) {
   if (response.status !== 403) return
   let body = null
   try { body = await response.clone().json() } catch { return }
+  if (body?.code === 'password_change_required') {
+    // A temporary password is in use: nothing works until the person picks their own.
+    if (typeof window !== 'undefined' && window.location.pathname !== '/change-password') window.location.assign('/change-password')
+    throw new Error(body.detail || 'Choose a new password to continue.')
+  }
   if (body?.code !== 'account_suspended') return
   try { sessionStorage.setItem(NOTICE_KEY, body.detail || 'Your account is suspended.') } catch { /* optional */ }
   expireSession()

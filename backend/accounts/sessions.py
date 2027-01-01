@@ -76,6 +76,14 @@ def _assert_not_void(user, claims):
 
 
 class SessionJWTAuthentication(JWTAuthentication):
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None and result[0].must_change_password:
+            from .passwords import ALLOWED_PATHS, PasswordChangeRequired
+            if not request.path.startswith(ALLOWED_PATHS):
+                raise PasswordChangeRequired()
+        return result
+
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
         sid = _assert_not_void(user, validated_token)

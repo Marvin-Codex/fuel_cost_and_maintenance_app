@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { getClient, liftClient, listClients, suspendClient } from '../api/clients'
+import { getClient, liftClient, listClients, resetClientPassword, suspendClient } from '../api/clients'
 import UserSuspension from '../components/UserSuspension'
+import PasswordReset from '../components/PasswordReset'
 import { Pager, QueueBar, useQueryState, useServerList } from '../components/QueueTools'
 import './CommunityMap.css'
 import './Clients.css'
@@ -38,6 +39,7 @@ function ClientDialog({ id, onClose, onChanged }) {
             {client.is_suspended && client.suspended_by ? <div><dt>Suspended by</dt><dd>{client.suspended_by}</dd></div> : null}
           </dl>
         ) : null}
+        {client ? <PasswordReset userId={id} username={client.username} reset={resetClientPassword} /> : null}
         <UserSuspension userId={id} load={getClient} suspend={suspendClient} lift={liftClient} onChange={onChanged} />
       </div>
     </dialog>

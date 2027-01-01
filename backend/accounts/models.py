@@ -14,6 +14,10 @@ class User(AbstractUser):
 
     # Suspension: blocked from signing in and from the API until `suspended_until`, or with no end
     # when `suspended_indefinitely`. It lifts itself when the date passes (nothing to schedule).
+    # Set when an admin/staff member issues a temporary password: the person must choose their own
+    # before anything else works.
+    must_change_password = models.BooleanField(default=False)
+
     suspended_until = models.DateTimeField(null=True, blank=True)
     suspended_indefinitely = models.BooleanField(default=False)
     suspension_reason = models.CharField(max_length=280, blank=True)

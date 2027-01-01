@@ -344,3 +344,42 @@ class StaffClientTests(APITestCase):
     def test_plain_users_refused(self):
         self.client.force_authenticate(self.plain)
         self.assertEqual(self.client.get(self.base).status_code, 403)
+
+
+class PasswordResetTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        self.staff = U.objects.create_user(username='mod', password='pw-12345678', is_staff=True)
+        self.root = U.objects.create_user(username='root', password='pw-12345678', is_staff=True, is_superuser=True)
+        self.cl = U.objects.create_user(username='carol', password='old-pass-123')
+
+    def test_staff_reset_forces_change_before_anything_else(self):
+        self.client.force_authenticate(self.staff)
+        r = self.client.post(f'/api/v1/auth/staff/clients/{self.cl.pk}/password/')
+        self.assertEqual(r.status_code, 200)
+        temp = r.data['temporary_password']
+        self.assertRegex(temp, r'^\w{4}-\w{4}-\w{4}$')
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.post('/api/v1/auth/login/', {'username': 'carol', 'password': 'old-pass-123'}, format='json').status_code, 401)
+        login = self.client.post('/api/v1/auth/login/', {'username': 'carol', 'password': temp}, format='json')
+        self.assertEqual(login.status_code, 200)
+        self.assertTrue(login.data['user']['must_change_password'])
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
+        blocked = self.client.get('/api/v1/vehicles/')
+        self.assertEqual(blocked.status_code, 403)
+        self.assertEqual(blocked.data['code'], 'password_change_required')
+        self.assertEqual(self.client.get('/api/v1/auth/me/').status_code, 200)
+        done = self.client.post('/api/v1/auth/password/', {'current_password': temp, 'new_password': 'Brand-new-pw-77'}, format='json')
+        self.assertEqual(done.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {done.data['access']}")
+        self.assertNotEqual(self.client.get('/api/v1/vehicles/').status_code, 403)
+
+    def test_limits(self):
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.post(f'/api/v1/auth/staff/clients/{self.root.pk}/password/').status_code, 404)
+        self.client.force_authenticate(self.root)
+        self.assertEqual(self.client.post(f'/api/v1/access/users/{self.root.pk}/reset-password/').status_code, 403)
+        ok = self.client.post(f'/api/v1/access/users/{self.cl.pk}/reset-password/')
+        self.assertEqual(ok.status_code, 200)
+        self.assertIn('temporary_password', ok.data)

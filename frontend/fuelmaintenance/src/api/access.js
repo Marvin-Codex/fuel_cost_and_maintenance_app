@@ -223,6 +223,9 @@ export function suspendUser(id, body) {
 export function unsuspendUser(id) {
   return adminRequest(`/api/v1/access/users/${id}/unsuspend/`, { method: 'POST', body: '{}' })
 }
+export function resetUserPassword(id) {
+  return adminRequest(`/api/v1/access/users/${id}/reset-password/`, { method: 'POST', body: '{}' })
+}
 export function getAdminUser(id) {
   return adminRequest(`/api/v1/access/users/${id}/`)
 }

@@ -47,6 +47,7 @@ import 'services/reminder_notifications.dart';
 import 'services/sync_service.dart';
 import 'screens/notifications_page.dart';
 import 'widgets/sync_status_button.dart';
+import 'widgets/force_password_dialog.dart';
 import 'screens/contributions_page.dart';
 import 'services/notification_inbox.dart';
 import 'widgets/cost_dashboard.dart';
@@ -213,6 +214,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _api.suspended.addListener(_onSuspended);
+    _api.passwordChangeRequired.addListener(_onPasswordChangeRequired);
     PushService.onForeground = () {
       if (_hasSession && _isOnline) unawaited(NotificationInbox.instance.refresh(_api));
     };
@@ -374,6 +376,7 @@ class _DashboardPageState extends State<DashboardPage> {
     _connectivitySubscription?.cancel();
     _pendingSyncTimer?.cancel();
     _api.suspended.removeListener(_onSuspended);
+    _api.passwordChangeRequired.removeListener(_onPasswordChangeRequired);
     PushService.onForeground = null;
     _push.dispose();
     _appDatabase.close();
@@ -930,6 +933,22 @@ class _DashboardPageState extends State<DashboardPage> {
     ));
   }
 
+  bool _passwordPromptOpen = false;
+
+  /// A temporary password is in use: make the person choose their own before anything else.
+  Future<void> _onPasswordChangeRequired() async {
+    if (!_api.passwordChangeRequired.value || _passwordPromptOpen || !mounted) return;
+    _passwordPromptOpen = true;
+    final changed = await showForcePasswordDialog(context, _api);
+    _passwordPromptOpen = false;
+    _api.passwordChangeRequired.value = false;
+    if (!changed) {
+      await _signOut();
+    } else if (mounted) {
+      unawaited(_syncNow());
+    }
+  }
+
   bool _suspendedShown = false;
 
   /// The server suspended this account: sign out and say why (shown once).
@@ -980,6 +999,7 @@ class _DashboardPageState extends State<DashboardPage> {
         api: _api,
         onAuthenticated: (profile, registered) async {
           await _api.cacheUserProfile(profile);
+          if (profile['must_change_password'] == true) _api.passwordChangeRequired.value = true;
           unawaited(_push.register(_api));
           if (mounted) {
             setState(() {

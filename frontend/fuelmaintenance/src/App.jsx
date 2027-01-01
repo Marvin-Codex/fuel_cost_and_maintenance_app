@@ -10,6 +10,7 @@ const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Profile = lazy(() => import('./pages/Profile'))
+const ChangePassword = lazy(() => import('./pages/ChangePassword'))
 const SharedTrip = lazy(() => import('./pages/SharedTrip'))
 const SuperAdminManage = lazy(() => import('./pages/SuperAdminManage'))
 
@@ -105,6 +106,7 @@ export default function App() {
         {/* Protected dashboard route - redirects to login if no session */}
         <Route path="/dashboard" element={<PrivateRoute element={<Dashboard />} />} />
 
+        <Route path="/change-password" element={<PrivateRoute element={<ChangePassword />} />} />
         <Route path="/profile" element={<PrivateRoute element={<Profile />} />} />
 
         {/* Super admin route - only for platform superusers */}

@@ -13,6 +13,8 @@ import Announcements from './Announcements'
 import Inbox from './Inbox'
 import DashboardHeader from '../components/DashboardHeader'
 import UserSuspension from '../components/UserSuspension'
+import PasswordReset from '../components/PasswordReset'
+import { resetUserPassword } from '../api/access'
 import { useSyncStatus } from '../hooks/useSyncStatus'
 import './Dashboard.css'
 
@@ -206,6 +208,7 @@ function fields(resource, form, editingId, setField, refs) {
     <Field label={editingId ? 'New password (blank keeps current)' : 'Password'} hint="Min 8 characters. Blank on edit keeps the current credential.">
       <input placeholder={editingId ? 'New password (optional)' : 'Password'} type="password" required={!editingId} minLength={8} value={form.password ?? ''} onChange={(e) => setField('password', e.target.value)} />
     </Field>
+    {editingId ? <PasswordReset userId={editingId} username={form.username || 'this user'} reset={resetUserPassword} /> : null}
     {editingId ? <UserSuspension userId={editingId} /> : null}
     <CheckRow label="Staff (Django admin access)" checked={form.is_staff ?? false} onChange={(value) => setField('is_staff', value)} />
     <CheckRow label="Superuser (platform admin)" hint="Grants the whole superadmin console. Handle with care." checked={form.is_superuser ?? false} onChange={(value) => setField('is_superuser', value)} />
