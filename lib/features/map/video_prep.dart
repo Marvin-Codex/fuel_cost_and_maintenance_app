@@ -10,22 +10,43 @@ class VideoPrep {
   /// Compresses [source]; throws [VideoPrepException] with a readable message when the clip
   /// is too long or still too big after compression.
   static Future<({List<int> bytes, String name})> prepare(XFile source) async {
-    final info = await VideoCompress.getMediaInfo(source.path);
-    final seconds = (info.duration ?? 0) / 1000;
-    if (seconds > maxSeconds + 0.5) {
-      throw const VideoPrepException('Videos can be 20 seconds at most. Trim it and try again.');
-    }
-    final out = await VideoCompress.compressVideo(
-      source.path,
-      quality: VideoQuality.MediumQuality,
-      includeAudio: true,
-      frameRate: 24,
-      deleteOrigin: false,
-    );
-    final file = out?.file;
-    if (file == null) throw const VideoPrepException('Could not prepare that video.');
-    final bytes = await file.readAsBytes();
-    if (bytes.length > maxBytes) {
+    // Length check: skipped (not fatal) when the plugin cannot read the file; the camera already
+    // stops at maxSeconds and the server checks again.
+    try {
+      final info = await VideoCompress.getMediaInfo(source.path);
+      final seconds = (info.duration ?? 0) / 1000;
+      if (seconds > maxSeconds + 0.5) {
+        throw const VideoPrepException('Videos can be 20 seconds at most. Trim it and try again.');
+      }
+    } on VideoPrepException {
+      rethrow;
+    } catch (_) {}
+
+    // Compression is a nicety. The plugin returns null or throws on some phones/files (or when
+    // another compression is still running), so fall back to the original if it fits.
+    List<int>? bytes;
+    try {
+      await VideoCompress.cancelCompression();
+    } catch (_) {}
+    try {
+      final out = await VideoCompress.compressVideo(
+        source.path,
+        quality: VideoQuality.MediumQuality,
+        includeAudio: true,
+        frameRate: 24,
+        deleteOrigin: false,
+      );
+      final file = out?.file;
+      if (file != null) bytes = await file.readAsBytes();
+    } catch (_) {}
+
+    if (bytes == null || bytes.isEmpty) {
+      bytes = await source.readAsBytes();
+      if (bytes.length > maxBytes) {
+        throw const VideoPrepException(
+            'That video is too large and could not be compressed. Record a shorter clip (20 seconds at most).');
+      }
+    } else if (bytes.length > maxBytes) {
       throw const VideoPrepException('That video is still too large. Try a shorter clip.');
     }
     try {
