@@ -466,6 +466,25 @@ export async function changePassword(currentPassword, newPassword) {
   return data
 }
 
+/** Step 1 of deleting the account: a random text to retype, plus anything that blocks deletion. */
+export function startAccountDeletion() {
+  return sendJson('POST', '/api/v1/auth/delete-account/challenge/', {}, 'Unable to start account deletion.')
+}
+
+/** Step 2: permanently delete the account. Needs the password and the retyped text. */
+export async function deleteAccount({ token, typed, password }) {
+  const response = await authenticatedFetch('/api/v1/auth/delete-account/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, typed, password }),
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(firstError(data, 'Unable to delete your account.'))
+  }
+  logout()
+}
+
 /** Devices currently signed in to this account. */
 export function fetchSessions() {
   return sendJson('GET', '/api/v1/auth/sessions/', undefined, 'Unable to load your sessions.')

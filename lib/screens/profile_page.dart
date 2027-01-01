@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../services/access.dart';
+import '../widgets/delete_account_dialog.dart';
 import '../services/api_service.dart';
 
 /// The signed-in user's account: details, password, devices, package, and sign out.
@@ -15,12 +16,16 @@ class ProfilePage extends StatefulWidget {
     required this.access,
     required this.onSignOut,
     required this.onOpenBilling,
+    required this.onAccountDeleted,
   });
 
   final ApiService api;
   final Access access;
   final Future<void> Function() onSignOut;
   final VoidCallback onOpenBilling;
+
+  /// Called after the server deleted the account: wipe this phone and sign out.
+  final Future<void> Function() onAccountDeleted;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -455,9 +460,23 @@ class _ProfilePageState extends State<ProfilePage> {
             label: const Text('Sign out'),
             style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
           ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _deleteAccount,
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Delete account'),
+            style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+          ),
           const SizedBox(height: 24),
         ],
       ),
     );
+  }
+
+  Future<void> _deleteAccount() async {
+    final deleted = await showDeleteAccountDialog(context, widget.api);
+    if (!deleted) return;
+    await widget.onAccountDeleted();
+    if (mounted) Navigator.of(context).pop();
   }
 }

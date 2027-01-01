@@ -131,6 +131,39 @@ class PasswordChangeView(APIView):
         return Response({'detail': 'Password updated.', **token_pair(user, current)})
 
 
+class DeleteAccountChallengeView(APIView):
+    """POST /api/v1/auth/delete-account/challenge/ -> a random text to retype, and anything in the way."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_change'
+
+    def post(self, request):
+        from .deletion import blockers, new_challenge
+        return Response({**new_challenge(request.user), 'blockers': blockers(request.user)})
+
+
+class DeleteAccountView(APIView):
+    """POST /api/v1/auth/delete-account/ {token, typed, password} -> permanently deletes the account."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_change'
+
+    def post(self, request):
+        from rest_framework.exceptions import ValidationError
+        from .deletion import blockers, check_challenge, delete_account
+        user = request.user
+        if not user.check_password(str(request.data.get('password') or '')):
+            raise ValidationError({'detail': 'Your password is incorrect.'})
+        check_challenge(user, request.data.get('token'), request.data.get('typed'))
+        reasons = blockers(user)
+        if reasons:
+            raise ValidationError({'detail': reasons[0], 'blockers': reasons})
+        delete_account(user)
+        return Response(status=204)
+
+
 def current_session(request):
     sid = getattr(request.auth, 'get', lambda *_: None)('sid')
     if not sid:

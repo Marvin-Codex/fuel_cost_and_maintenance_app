@@ -49,6 +49,7 @@ import 'screens/notifications_page.dart';
 import 'widgets/sync_status_button.dart';
 import 'widgets/force_password_dialog.dart';
 import 'screens/legal_page.dart';
+import 'services/local_wipe.dart';
 import 'screens/contributions_page.dart';
 import 'services/notification_inbox.dart';
 import 'widgets/cost_dashboard.dart';
@@ -930,8 +931,27 @@ class _DashboardPageState extends State<DashboardPage> {
         access: _access,
         onSignOut: _signOut,
         onOpenBilling: _openBilling,
+        onAccountDeleted: _onAccountDeleted,
       ),
     ));
+  }
+
+  /// The server deleted this account: erase what is stored on this phone, then sign out.
+  Future<void> _onAccountDeleted() async {
+    await _signOut();
+    try {
+      await MediaOutbox.instance.clear();
+      await wipeLocalData(_appDatabase);
+      await _vehicleStore.load();
+      await _fuelStore.load();
+      await _tripStore.load();
+      await _maintenanceStore.load();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _selectedIndex = 0);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Your account and its data were deleted.')),
+    );
   }
 
   bool _passwordPromptOpen = false;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { changePassword, fetchProfile, removeAvatar, uploadAvatar, fetchSessions, revokeOtherSessions, revokeSession, updateProfile } from '../api/auth'
 import { useAccess } from '../hooks/useAccess'
+import DeleteAccount from '../components/DeleteAccount'
 import './Billing.css'
 import './Profile.css'
 
@@ -197,6 +198,8 @@ export default function Profile() {
             </div>
           ))}
         </section>
+
+        <DeleteAccount />
       </div>
     </main>
   )

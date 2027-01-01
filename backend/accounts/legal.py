@@ -5,8 +5,8 @@ agree to again; registration stores the version each person accepted.
 Lines starting with "- " are bullet points. Everything else is a paragraph."""
 from django.conf import settings
 
-LEGAL_VERSION = '2027-01-01'
-LEGAL_UPDATED = '1 January 2027'
+LEGAL_VERSION = '2027-01-02'
+LEGAL_UPDATED = '2 January 2027'
 
 
 def _contact():
@@ -48,7 +48,7 @@ def documents():
                     'The app is designed to work offline and synchronise when you are online. We work to keep the Service available but do not promise it will be uninterrupted or error-free. We may change or stop parts of the Service, with notice where we reasonably can.']},
                 {'heading': '8. Suspension and ending your account', 'body': [
                     'We may suspend (for a set period or until further notice) or close an account that breaks these Terms or the Community Guidelines, that is used to harm others, or where we are required to by law. We will tell you why where we can. Suspended people cannot sign in until the suspension ends.',
-                    'You may stop using the Service at any time. To have your account and data deleted, contact ' + c + '. Some records may be kept where the law requires or for legitimate purposes described in the Privacy Policy, such as payment records and moderation history.']},
+                    'You may stop using the Service at any time. You can permanently delete your account and data yourself from your Profile. What is deleted and what is kept is explained in the Privacy Policy.']},
                 {'heading': '9. Our responsibility', 'body': [
                     'The Service is provided "as is". To the extent the law allows, we are not liable for indirect or consequential loss, for loss of data or profit, or for decisions you make based on information in the Service. Nothing in these Terms limits liability that cannot be limited by law.']},
                 {'heading': '10. Changes to these terms', 'body': [
@@ -103,8 +103,9 @@ def documents():
                 {'heading': '7. How long we keep it', 'body': [
                     '- Your records stay while your account is open. You can delete individual records in the app.',
                     '- Short videos on road reports are deleted automatically after about 30 days.',
-                    '- Payment records and moderation history (including audit records) are kept for as long as needed for accounting, disputes and safety, and as the law requires.',
-                    '- When you ask us to delete your account we delete or anonymise your personal data, except what we must or may keep for the reasons above. Backups are overwritten within a short period.']},
+                    '- You can delete your account yourself from your Profile at any time. This permanently deletes your profile, vehicles, fuel, trips and share links, service records, trackers you registered, your places, road reports, reviews, votes, pictures and videos, payment requests and proofs, notifications and devices. It cannot be undone.',
+                    '- What remains: the moderation activity log (who did what, for safety and accountability), which is no longer linked to an account, and backups, which are overwritten within a short period.',
+                    '- If you are the only owner of an organization that has other members, you must hand over ownership before you can delete your account.']},
                 {'heading': '8. Security', 'body': [
                     'We protect data with encryption in transit, hashed passwords, role-based access, session controls and audit logs. No system is perfectly secure; please use a strong, unique password and tell us if you suspect a problem.']},
                 {'heading': '9. Your rights', 'body': [

@@ -76,7 +76,7 @@ class RegistrationFlowTests(APITestCase):
     def _register(self, **payload):
         base = {
             'username': 'newuser', 'email': 'new@example.com',
-            'password': self.password,
+            'password': self.password, 'accept_terms': True,
         }
         base.update(payload)
         return self.client.post(reverse('accounts:register'), base, format='json')
