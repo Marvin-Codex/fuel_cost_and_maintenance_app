@@ -104,6 +104,8 @@ def submit_request(user, workspace, plan, months, phone, reference, images, note
 
 
 def _notify(user, title, body, data):
+    if user is None:  # the account was deleted
+        return
     try:
         from notifications.service import notify
 

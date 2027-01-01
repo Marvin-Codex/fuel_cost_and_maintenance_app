@@ -36,9 +36,11 @@ def _request_dict(req, staff=False):
     }
     if staff:
         data.update({
-            "workspace": req.workspace.name, "workspace_id": str(req.workspace_id),
-            "current_plan": req.workspace.plan.name, "user": req.user.get_username(),
-            "user_email": req.user.email,
+            "workspace": req.workspace.name if req.workspace else "Deleted workspace",
+            "workspace_id": str(req.workspace_id) if req.workspace_id else None,
+            "current_plan": req.workspace.plan.name if req.workspace else "-",
+            "user": req.user.get_username() if req.user else "Deleted account",
+            "user_email": req.user.email if req.user else "",
             "reviewed_by": req.reviewed_by.get_username() if req.reviewed_by else None,
         })
     return data

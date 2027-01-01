@@ -2,7 +2,7 @@
 
 What goes: the profile and sign-ins, vehicles, fuel, trips (and any share links), service records,
 reminders, trackers, your places, road reports, reviews, votes, flags, pictures and videos (files
-included), payment requests and proofs, notifications, devices and appeals.
+included), payment screenshots, notifications, devices and appeals.
 What stays: moderation history written by staff (the log of who did what), with no link to an account,
 and short-lived backups until they are overwritten. Both are in the Privacy Policy."""
 from django.core import signing
@@ -108,6 +108,14 @@ def delete_account(user):
     RoadReport.objects.filter(pk__in=report_ids).delete()
     PlaceFuelPrice.objects.filter(reported_by=user).delete()
     TripShare.objects.filter(created_by=user).delete()  # shared links stop working immediately
+
+    # Payments are kept for accounting, unlinked (the foreign keys are SET_NULL). Nothing is left to review on
+    # open requests, and the screenshots are personal, so those go; the amounts, references and dates stay.
+    from billing.models import PaymentProof, PaymentRequest
+    mine = PaymentRequest.objects.filter(user=user)
+    mine.filter(status='pending').delete()
+    for proof in PaymentProof.objects.filter(request__in=mine):
+        proof.delete()
 
     # 4. Now the workspaces and then the account itself; everything that points at the user cascades.
     Workspace.objects.filter(pk__in=alone).delete()

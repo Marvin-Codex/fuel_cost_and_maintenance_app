@@ -49,7 +49,7 @@ export default function DeleteAccount() {
             <li>You are signed out everywhere and can never sign in to this account again.</li>
             <li>Deleted for good: your profile and picture, vehicles, fuel records, trips and their share links (shared links stop working), service records and reminders, trackers you added, and notifications.</li>
             <li>Deleted for good: the places, road reports, reviews, votes, pictures and videos you contributed to the community map. Reviews other people left on your places go with them.</li>
-            <li>Deleted for good: your payment requests and proofs. Any paid package ends with no refund.</li>
+            <li>Deleted for good: your payment screenshots. Payment records (amount, reference, dates) are kept without your name. Any paid package ends with no refund.</li>
             <li>Not deleted: the moderation activity log (no longer linked to you) and backups, which are overwritten after a short time.</li>
             <li>Organizations you belong to keep running. If you are an organization's only owner, hand over ownership first.</li>
           </ul>

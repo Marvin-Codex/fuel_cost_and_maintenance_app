@@ -5,8 +5,8 @@ agree to again; registration stores the version each person accepted.
 Lines starting with "- " are bullet points. Everything else is a paragraph."""
 from django.conf import settings
 
-LEGAL_VERSION = '2027-01-02'
-LEGAL_UPDATED = '2 January 2027'
+LEGAL_VERSION = '2027-01-03'
+LEGAL_UPDATED = '3 January 2027'
 
 
 def _contact():
@@ -103,7 +103,7 @@ def documents():
                 {'heading': '7. How long we keep it', 'body': [
                     '- Your records stay while your account is open. You can delete individual records in the app.',
                     '- Short videos on road reports are deleted automatically after about 30 days.',
-                    '- You can delete your account yourself from your Profile at any time. This permanently deletes your profile, vehicles, fuel, trips and share links, service records, trackers you registered, your places, road reports, reviews, votes, pictures and videos, payment requests and proofs, notifications and devices. It cannot be undone.',
+                    '- You can delete your account yourself from your Profile at any time. This permanently deletes your profile, vehicles, fuel, trips and share links, service records, trackers you registered, your places, road reports, reviews, votes, pictures and videos, payment screenshots, notifications and devices. It cannot be undone. Records of payments you made (amount, reference, status and dates) are kept for our accounting and legal duties, with no link to you.',
                     '- What remains: the moderation activity log (who did what, for safety and accountability), which is no longer linked to an account, and backups, which are overwritten within a short period.',
                     '- If you are the only owner of an organization that has other members, you must hand over ownership before you can delete your account.']},
                 {'heading': '8. Security', 'body': [

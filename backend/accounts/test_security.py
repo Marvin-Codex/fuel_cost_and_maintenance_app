@@ -452,6 +452,21 @@ class DeleteAccountTests(APITestCase):
         self.assertFalse(Place.objects.filter(pk=self.place.pk).exists())
         self.assertTrue(type(self.other).objects.filter(pk=self.other.pk).exists())
 
+    def test_payment_records_kept_unlinked(self):
+        from access.models import Plan, Workspace
+        from billing.models import PaymentRequest
+        plan = Plan.objects.first()
+        ws = Workspace.objects.create(name='Gone', plan=plan)
+        from access.models import Membership
+        pr = PaymentRequest.objects.create(workspace=ws, user=self.user, plan=plan, amount=1000,
+                                           payer_phone='0700', reference='R1', status='approved')
+        ch = self.challenge()
+        r = self.client.post('/api/v1/auth/delete-account/', {'token': ch['token'], 'typed': ch['code'], 'password': 'pw-12345678'}, format='json')
+        self.assertEqual(r.status_code, 204, r.content)
+        pr.refresh_from_db()
+        self.assertIsNone(pr.user)
+        self.assertEqual(pr.reference, 'R1')
+
     def test_sole_owner_with_members_is_blocked_and_admins_cannot(self):
         from access.models import Membership, Plan, Role, Workspace
         ws = Workspace.objects.create(name='Fleet Co', kind='organization', plan=Plan.objects.first())

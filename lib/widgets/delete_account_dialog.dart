@@ -129,7 +129,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
               bullet('You are signed out everywhere and can never sign in to this account again.'),
               bullet('Deleted for good: your profile and picture, vehicles, fuel records, trips and their share links, service records and reminders, trackers you added, and notifications. Data stored on this phone is erased too.'),
               bullet('Deleted for good: the places, road reports, reviews, votes, pictures and videos you added to the community map. Reviews other people left on your places go with them.'),
-              bullet('Deleted for good: your payment requests and proofs. A paid package ends with no refund.'),
+              bullet('Deleted for good: your payment screenshots. Payment records (amount, reference, dates) are kept without your name. A paid package ends with no refund.'),
               bullet('Not deleted: the moderation activity log (no longer linked to you) and backups, which are overwritten after a short time.'),
               bullet('If you are an organization\'s only owner, hand over ownership first.'),
               const SizedBox(height: 8),

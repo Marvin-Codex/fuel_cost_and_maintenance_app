@@ -16,8 +16,10 @@ class PaymentRequest(models.Model):
         REJECTED = "rejected", "Rejected"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    workspace = models.ForeignKey("access.Workspace", on_delete=models.CASCADE, related_name="payment_requests")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payment_requests")
+    # Both links are cleared (not cascaded) when the account or workspace is deleted: the payment record is
+    # kept for accounting, with nothing tying it to a person.
+    workspace = models.ForeignKey("access.Workspace", null=True, blank=True, on_delete=models.SET_NULL, related_name="payment_requests")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="payment_requests")
     plan = models.ForeignKey("access.Plan", on_delete=models.PROTECT, related_name="+")
     months = models.PositiveSmallIntegerField(default=1)
     amount = models.DecimalField(max_digits=12, decimal_places=2)  # what the price list says it should be
