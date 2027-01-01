@@ -2,6 +2,7 @@ from rest_framework.routers import DefaultRouter
 
 from django.urls import path
 
+from .live import LiveContentView
 from .incidents import IncidentStatsView
 from .search import PlaceSearchView
 from .views import (
@@ -22,6 +23,7 @@ router.register('places', PlaceViewSet, basename='place')
 
 urlpatterns = [
     path('place-search/', PlaceSearchView.as_view(), name='place-search'),
+    path('community-live/', LiveContentView.as_view(), name='community-live'),
     path('community-hidden/', HiddenContentView.as_view(), name='community-hidden'),
     path('incident-stats/', IncidentStatsView.as_view(), name='incident-stats'),
 ] + router.urls

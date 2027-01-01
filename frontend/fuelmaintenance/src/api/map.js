@@ -152,3 +152,9 @@ export const proposeEdit = (id, payload) => request(`/places/${id}/edits/`, { me
 export const listPlaceEdits = (signal, params) => request('/place-edits/', { signal, params })
 export const acceptPlaceEdit = (id) => request(`/place-edits/${id}/accept/`, { method: 'POST' })
 export const rejectPlaceEdit = (id) => request(`/place-edits/${id}/reject/`, { method: 'POST' })
+
+// Live (approved / active) community items, for staff.
+export const listLiveContent = (signal, params) => request('/community-live/', { signal, params })
+export const editLiveContent = (target_type, target_id, fields) => request('/community-live/', { method: 'PATCH', body: { target_type, target_id, fields } })
+export const deleteLiveContent = (target_type, target_id) => request('/community-live/', { method: 'DELETE', params: { target_type, target_id } })
+export const deactivateContent = (target_type, target_id, reason) => request(`/${target_type === 'place' ? 'places' : 'road-reports'}/${target_id}/hide/`, { method: 'POST', body: { reason } })

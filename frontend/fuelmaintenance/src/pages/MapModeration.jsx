@@ -4,6 +4,7 @@ import { FLAG_REASONS, acceptPlaceEdit, listAuditLog, listFlags, listHiddenConte
 import { decideAppeal, listAppealQueue } from '../api/appeals'
 import { listSubmissions, reviewSubmission } from '../api/contributions'
 import ItemHistory from '../components/ItemHistory'
+import LiveContent from '../components/LiveContent'
 import { Pager, QueueBar, useQueryState, useServerList } from '../components/QueueTools'
 import './CommunityMap.css'
 
@@ -80,6 +81,10 @@ const ACTION_LABELS = {
   'place.hide': 'Hid place',
   'review.hide': 'Hid review',
   'road_report.hide': 'Hid road report',
+  'place.edit': 'Edited place',
+  'place.delete': 'Deleted place',
+  'road_report.edit': 'Edited road report',
+  'road_report.delete': 'Deleted road report',
   'road_report.autohide': 'Road report auto-hidden',
   'flag.actioned': 'Closed flags (content hidden)',
   'flag.dismissed': 'Dismissed flags',
@@ -414,12 +419,12 @@ export default function MapModeration({ isModerator, onBack }) {
         {onBack && <button type="button" className="cm-back" onClick={onBack} aria-label="Back to dashboard">←</button>}
         <div>
           <p className="cm-eyebrow">MODERATION</p>
-          <h2 id="mod-title">{{ submissions: 'Submissions', edits: 'Suggested edits', flags: 'Flagged content', hidden: 'Hidden content', appeals: 'Appeals', activity: 'Activity' }[tab]}</h2>
+          <h2 id="mod-title">{{ submissions: 'Submissions', edits: 'Suggested edits', flags: 'Flagged content', hidden: 'Hidden content', live: 'Live places and reports', appeals: 'Appeals', activity: 'Activity' }[tab]}</h2>
         </div>
       </header>
 
       <div className="cm-chips" role="tablist" aria-label="Moderation sections">
-        {[['submissions', 'Submissions'], ['edits', 'Edits'], ['flags', 'Flags'], ['hidden', 'Hidden'], ['appeals', 'Appeals'], ['activity', 'Activity']].map(([key, label]) => (
+        {[['submissions', 'Submissions'], ['edits', 'Edits'], ['flags', 'Flags'], ['hidden', 'Hidden'], ['live', 'Live'], ['appeals', 'Appeals'], ['activity', 'Activity']].map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
@@ -428,6 +433,7 @@ export default function MapModeration({ isModerator, onBack }) {
       {tab === 'edits' && <EditQueue />}
       {tab === 'flags' && <FlagQueue />}
       {tab === 'hidden' && <HiddenQueue />}
+      {tab === 'live' && <LiveContent />}
       {tab === 'appeals' && <AppealQueue />}
       {tab === 'activity' && <ActivityLog />}
     </section>

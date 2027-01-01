@@ -1,0 +1,8 @@
+.lc-main{cursor:pointer}
+.lc-main:hover strong{text-decoration:underline}
+.lc-danger{color:var(--fm-danger)}
+.lc-modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.45);padding:16px}
+.lc-card{display:grid;gap:12px;width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--fm-surface);color:var(--fm-ink);border:1px solid var(--fm-line);border-radius:14px;padding:20px}
+.lc-card h3{margin:0}
+.lc-card label{display:grid;gap:5px;font-size:.85rem;color:var(--fm-ink-soft)}
+.lc-card input,.lc-card textarea,.lc-card select{font:inherit;color:var(--fm-ink);background:var(--fm-surface);border:1px solid var(--fm-line-strong);border-radius:9px;padding:8px 10px}

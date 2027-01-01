@@ -828,3 +828,42 @@ class ClientReportIdTests(APITestCase):
         other = self.client.post('/api/v1/road-reports/', {**body, 'latitude': 0.8}, format='json')
         self.assertEqual(other.status_code, 201)
         self.assertNotEqual(other.json()['id'], wanted)
+
+
+class LiveContentTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        self.staff = U.objects.create_user(username='st', password='x', is_staff=True)
+        self.user = U.objects.create_user(username='u', password='x')
+        self.cat = Category.objects.create(slug='mech', name='Mechanic')
+        self.place = Place.objects.create(category=self.cat, name='Joe Garage', latitude=0.3, longitude=32.5,
+                                          status=Place.Status.APPROVED, created_by=self.user)
+        Place.objects.create(category=self.cat, name='Pending One', latitude=0.3, longitude=32.5)
+        self.report = RoadReport.objects.create(kind='pothole', latitude=0.3, longitude=32.5, created_by=self.user,
+                                                expires_at=timezone.now() + timedelta(hours=5))
+
+    def test_users_are_refused(self):
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get('/api/v1/community-live/').status_code, 403)
+        self.assertEqual(self.client.delete(f'/api/v1/community-live/?target_type=place&target_id={self.place.pk}').status_code, 403)
+
+    def test_lists_only_live_items_and_filters(self):
+        self.client.force_authenticate(self.staff)
+        r = self.client.get('/api/v1/community-live/')
+        self.assertEqual(r.data['count'], 2)
+        self.assertEqual(self.client.get('/api/v1/community-live/?type=place&q=joe').data['count'], 1)
+        self.assertEqual(self.client.get('/api/v1/community-live/?type=road_report&filter=flood').data['count'], 0)
+
+    def test_edit_delete_are_audited(self):
+        self.client.force_authenticate(self.staff)
+        r = self.client.patch('/api/v1/community-live/', {'target_type': 'place', 'target_id': str(self.place.pk),
+                                                          'fields': {'name': 'Joe Motors'}}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.place.refresh_from_db(); self.assertEqual(self.place.name, 'Joe Motors')
+        self.client.patch('/api/v1/community-live/', {'target_type': 'road_report', 'target_id': str(self.report.pk),
+                                                      'fields': {'note': 'deep'}}, format='json')
+        d = self.client.delete(f'/api/v1/community-live/?target_type=road_report&target_id={self.report.pk}')
+        self.assertEqual(d.status_code, 204)
+        actions = set(AuditLog.objects.values_list('action', flat=True))
+        self.assertTrue({'place.edit', 'road_report.edit', 'road_report.delete'} <= actions)
