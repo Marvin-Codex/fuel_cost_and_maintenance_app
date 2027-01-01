@@ -326,6 +326,9 @@ BILLING_PAY_NUMBER = os.environ.get('BILLING_PAY_NUMBER', '')
 BILLING_PAY_NAME = os.environ.get('BILLING_PAY_NAME', '')
 BILLING_CURRENCY = os.environ.get('BILLING_CURRENCY', 'UGX')
 
+# Contact address printed in the Terms, Privacy Policy and Community Guidelines.
+LEGAL_CONTACT_EMAIL = os.environ.get('LEGAL_CONTACT_EMAIL', 'hello@fuelmaintenance.app')
+
 # Where customers reach sales. Shown on the contact page and in the apps; new enquiries are also emailed to SALES_EMAIL.
 SALES_EMAIL = os.environ.get('SALES_EMAIL', '')
 SALES_PHONE = os.environ.get('SALES_PHONE', '')
