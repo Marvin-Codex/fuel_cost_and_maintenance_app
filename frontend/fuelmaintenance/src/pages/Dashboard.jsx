@@ -26,6 +26,7 @@ import Analytics from './Analytics'
 import CommunityMap from './CommunityMap'
 import Fuel from './Fuel'
 import MapModeration from './MapModeration'
+import Clients from './Clients'
 import Contributions from './Contributions'
 import VehiclePresetPicker from '../components/VehiclePresetPicker'
 import './Overview.css'
@@ -469,6 +470,9 @@ function DashboardContent() {
       : []),
     // Payment review: platform staff / superusers only (the API enforces it as well).
     ...(isModerator
+      ? [{ id: 'clients', label: 'CLIENTS', allowed: true, icon: <Icon><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.3c1.8.8 3 2.6 3 4.7" /></Icon> }]
+      : []),
+    ...(isModerator
       ? [{ id: 'incidents', label: 'INCIDENTS', allowed: true, icon: <Icon><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" /></Icon> }]
       : []),
     ...(isModerator
@@ -485,7 +489,7 @@ function DashboardContent() {
   // Tabs outside TAB_PERMISSIONS: the map is open to all; moderation needs the staff flag.
   // A remembered 'map-moderation' tab from a previous (staff) session falls back here.
   const visibleTab =
-    activeTab === 'overview' || activeTab === 'map' || activeTab === 'contributions' || activeTab === 'inbox' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'payments' && isModerator) || (activeTab === 'incidents' && isModerator)
+    activeTab === 'overview' || activeTab === 'map' || activeTab === 'contributions' || activeTab === 'inbox' || access.tabs[activeTab] || (activeTab === 'map-moderation' && isModerator) || (activeTab === 'clients' && isModerator) || (activeTab === 'payments' && isModerator) || (activeTab === 'incidents' && isModerator)
       ? activeTab
       : permittedTab
 
@@ -650,7 +654,7 @@ function DashboardContent() {
   // map and its moderation tools. Without this they would land on "Access restricted" with no
   // sidebar at all. Only the two community pages are offered; every workspace tab stays hidden.
   if (isModerator && accessState === 'ready' && !access.canAny(Object.values(TAB_PERMISSIONS).flat())) {
-    const modTab = ['map-moderation', 'payments', 'incidents', 'contributions', 'inbox'].includes(activeTab) ? activeTab : 'map'
+    const modTab = ['map-moderation', 'clients', 'payments', 'incidents', 'contributions', 'inbox'].includes(activeTab) ? activeTab : 'map'
     return (
       <main className={`dashboard-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <UpgradeDialog />
@@ -663,7 +667,7 @@ function DashboardContent() {
           onSignOut={signOut}
         />
         <Sidebar
-          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'contributions' || item.id === 'inbox' || item.id === 'map-moderation' || item.id === 'payments' || item.id === 'incidents')}
+          items={dashboardNavItems.filter((item) => item.id === 'map' || item.id === 'contributions' || item.id === 'inbox' || item.id === 'map-moderation' || item.id === 'clients' || item.id === 'payments' || item.id === 'incidents')}
           activeTab={modTab}
           onTabChange={setActiveTab}
           collapsed={sidebarCollapsed}
@@ -679,6 +683,8 @@ function DashboardContent() {
               ? <Inbox />
             : modTab === 'map-moderation'
             ? <MapModeration isModerator onBack={() => setActiveTab('map')} />
+            : modTab === 'clients'
+              ? <Clients isModerator />
             : modTab === 'incidents'
               ? <Incidents onBack={() => setActiveTab('map')} />
             : modTab === 'payments'
@@ -841,6 +847,8 @@ function DashboardContent() {
           <Inbox />
         ) : visibleTab === 'map-moderation' && isModerator ? (
           <MapModeration isModerator={isModerator} onBack={() => setActiveTab('overview')} />
+        ) : visibleTab === 'clients' && isModerator ? (
+          <Clients isModerator={isModerator} />
         ) : visibleTab === 'incidents' && isModerator ? (
           <Incidents onBack={() => setActiveTab('overview')} />
         ) : visibleTab === 'payments' && isModerator ? (

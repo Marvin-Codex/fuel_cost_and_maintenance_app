@@ -6,7 +6,7 @@ const PRESETS = [['1', '1 day'], ['3', '3 days'], ['7', '7 days'], ['14', '14 da
 const fmt = (v) => new Date(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /** Platform admins: suspend an account for a set period or indefinitely, or lift a suspension. */
-export default function UserSuspension({ userId }) {
+export default function UserSuspension({ userId, load = getAdminUser, suspend: doSuspend = suspendUser, lift: doLift = unsuspendUser, onChange }) {
   const [user, setUser] = useState(null)
   const [duration, setDuration] = useState('7')
   const [until, setUntil] = useState('')
@@ -16,13 +16,13 @@ export default function UserSuspension({ userId }) {
 
   useEffect(() => {
     let alive = true
-    getAdminUser(userId).then((u) => { if (alive) setUser(u) }).catch((e) => { if (alive) setError(e.message) })
+    load(userId).then((u) => { if (alive) setUser(u) }).catch((e) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [userId])
+  }, [userId, load])
 
   async function run(action) {
     setBusy(true); setError('')
-    try { setUser(await action()) } catch (e) { setError(e.message) } finally { setBusy(false) }
+    try { setUser(await action()); if (onChange) onChange() } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
 
   function suspend() {
@@ -33,7 +33,7 @@ export default function UserSuspension({ userId }) {
       body.until = new Date(until).toISOString()
     } else body.days = Number(duration)
     if (!window.confirm(`Suspend ${user.username}${duration === 'indefinite' ? ' indefinitely' : ''}? They are signed out everywhere and cannot sign in.`)) return
-    run(() => suspendUser(userId, body))
+    run(() => doSuspend(userId, body))
   }
 
   if (!user) return error ? <p className="us-error" role="alert">{error}</p> : null
@@ -47,7 +47,7 @@ export default function UserSuspension({ userId }) {
             {user.suspended_at ? ` · since ${fmt(user.suspended_at)}` : ''}
           </p>
           {user.suspension_reason ? <p className="us-reason">Reason: {user.suspension_reason}</p> : null}
-          <button type="button" className="us-lift" disabled={busy} onClick={() => run(() => unsuspendUser(userId))}>Lift suspension</button>
+          <button type="button" className="us-lift" disabled={busy} onClick={() => run(() => doLift(userId))}>Lift suspension</button>
         </>
       ) : user.is_superuser ? (
         <p className="us-note">Platform admins cannot be suspended.</p>

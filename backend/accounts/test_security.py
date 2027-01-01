@@ -306,3 +306,41 @@ class SuspensionTests(APITestCase):
         self.assertEqual(self.client.post(f'/api/v1/access/users/{self.user.pk}/suspend/', {}, format='json').status_code, 400)
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.post(f'/api/v1/access/users/{self.user.pk}/suspend/', {'days': 1}, format='json').status_code, 403)
+
+
+class StaffClientTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        self.staff = U.objects.create_user(username='mod', password='pw-12345678', is_staff=True)
+        self.other_staff = U.objects.create_user(username='mod2', password='pw-12345678', is_staff=True)
+        self.root = U.objects.create_user(username='root', password='pw-12345678', is_staff=True, is_superuser=True)
+        self.client_user = U.objects.create_user(username='carol', password='pw-12345678', email='c@x.io')
+        self.plain = U.objects.create_user(username='dan', password='pw-12345678')
+        self.base = '/api/v1/auth/staff/clients/'
+
+    def test_clients_only_are_listed(self):
+        self.client.force_authenticate(self.staff)
+        names = [r['username'] for r in self.client.get(self.base).data['results']]
+        self.assertEqual(sorted(names), ['carol', 'dan'])
+        self.assertEqual(self.client.get(self.base + '?q=c@x').data['count'], 1)
+
+    def test_staff_cannot_touch_admins(self):
+        self.client.force_authenticate(self.staff)
+        for target in (self.other_staff, self.root):
+            self.assertEqual(self.client.get(f'{self.base}{target.pk}/').status_code, 404)
+            r = self.client.post(f'{self.base}{target.pk}/suspension/', {'days': 1}, format='json')
+            self.assertEqual(r.status_code, 404)
+
+    def test_staff_suspend_and_lift_client(self):
+        self.client.force_authenticate(self.staff)
+        r = self.client.post(f'{self.base}{self.client_user.pk}/suspension/', {'days': 3, 'reason': 'abuse'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data['is_suspended'])
+        self.assertEqual(self.client.get(self.base + '?filter=suspended').data['count'], 1)
+        self.assertEqual(self.client.delete(f'{self.base}{self.client_user.pk}/suspension/').status_code, 200)
+        self.assertEqual(self.client.get(self.base + '?filter=suspended').data['count'], 0)
+
+    def test_plain_users_refused(self):
+        self.client.force_authenticate(self.plain)
+        self.assertEqual(self.client.get(self.base).status_code, 403)
