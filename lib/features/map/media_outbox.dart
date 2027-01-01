@@ -48,6 +48,18 @@ class MediaOutbox {
     waiting.value = _entries.length;
   }
 
+  /// Forgets every waiting upload and deletes the cached clips (used when an account is deleted).
+  Future<void> clear() async {
+    for (final e in List<Map<String, dynamic>>.from(_entries)) {
+      try {
+        final f = File('${e['path']}');
+        if (f.existsSync()) await f.delete();
+      } catch (_) {}
+    }
+    _entries.clear();
+    await _persist();
+  }
+
   Future<void> _persist() async {
     await _store?.putSetting(_key, jsonEncode(_entries));
     waiting.value = _entries.length;

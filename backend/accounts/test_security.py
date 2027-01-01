@@ -410,3 +410,62 @@ class LegalTests(APITestCase):
         u = User.objects.get(username='yesaccept')
         self.assertEqual(u.terms_version, LEGAL_VERSION)
         self.assertIsNotNone(u.terms_accepted_at)
+
+
+class DeleteAccountTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from places.models import Category, Place
+        U = get_user_model()
+        self.user = U.objects.create_user(username='leaver', password='pw-12345678', email='l@x.io')
+        self.other = U.objects.create_user(username='stayer', password='pw-12345678')
+        cat = Category.objects.create(slug='dc', name='DC')
+        self.place = Place.objects.create(category=cat, name='Mine', latitude=0.3, longitude=32.5,
+                                          status='approved', created_by=self.user)
+        self.client.force_authenticate(self.user)
+
+    def challenge(self):
+        return self.client.post('/api/v1/auth/delete-account/challenge/').data
+
+    def test_needs_password_and_matching_text(self):
+        ch = self.challenge()
+        self.assertEqual(len(ch['code']), 6)
+        bad_pw = self.client.post('/api/v1/auth/delete-account/', {'token': ch['token'], 'typed': ch['code'], 'password': 'nope'}, format='json')
+        self.assertEqual(bad_pw.status_code, 400)
+        bad_txt = self.client.post('/api/v1/auth/delete-account/', {'token': ch['token'], 'typed': 'WRONG1', 'password': 'pw-12345678'}, format='json')
+        self.assertEqual(bad_txt.status_code, 400)
+        self.assertTrue(type(self.user).objects.filter(pk=self.user.pk).exists())
+
+    def test_token_is_for_this_user_only(self):
+        ch = self.challenge()
+        self.client.force_authenticate(self.other)
+        r = self.client.post('/api/v1/auth/delete-account/', {'token': ch['token'], 'typed': ch['code'], 'password': 'pw-12345678'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(type(self.other).objects.filter(pk=self.other.pk).exists())
+
+    def test_deletes_account_and_contributions(self):
+        from places.models import Place
+        ch = self.challenge()
+        r = self.client.post('/api/v1/auth/delete-account/', {'token': ch['token'], 'typed': ch['code'].lower(), 'password': 'pw-12345678'}, format='json')
+        self.assertEqual(r.status_code, 204, r.content)
+        self.assertFalse(type(self.user).objects.filter(pk=self.user.pk).exists())
+        self.assertFalse(Place.objects.filter(pk=self.place.pk).exists())
+        self.assertTrue(type(self.other).objects.filter(pk=self.other.pk).exists())
+
+    def test_sole_owner_with_members_is_blocked_and_admins_cannot(self):
+        from access.models import Membership, Plan, Role, Workspace
+        ws = Workspace.objects.create(name='Fleet Co', kind='organization', plan=Plan.objects.first())
+        owner_role = Role.objects.filter(workspace=None, key='owner').first()
+        viewer_role = Role.objects.filter(workspace=None).exclude(key='owner').first()
+        self.assertTrue(owner_role and viewer_role, 'role templates missing in test DB')
+        if True:
+            Membership.objects.create(user=self.user, workspace=ws, role=owner_role)
+            Membership.objects.create(user=self.other, workspace=ws, role=viewer_role)
+            self.assertTrue(self.challenge()['blockers'])
+            ch = self.challenge()
+            r = self.client.post('/api/v1/auth/delete-account/', {'token': ch['token'], 'typed': ch['code'], 'password': 'pw-12345678'}, format='json')
+            self.assertEqual(r.status_code, 400)
+            self.assertTrue(type(self.user).objects.filter(pk=self.user.pk).exists())
+        root = type(self.user).objects.create_user(username='root9', password='pw-12345678', is_superuser=True, is_staff=True)
+        self.client.force_authenticate(root)
+        self.assertTrue(self.challenge()['blockers'])
