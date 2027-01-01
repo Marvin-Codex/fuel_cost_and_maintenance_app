@@ -156,6 +156,7 @@ class _ContactSalesSheetState extends State<_ContactSalesSheet> {
           selected: {_channel},
           onSelectionChanged: (s) => setState(() => _channel = s.first),
         ),
+        const SizedBox(height: 14),
         TextField(
           controller: _message,
           maxLines: 4,

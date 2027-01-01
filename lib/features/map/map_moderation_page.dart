@@ -1163,6 +1163,7 @@ class _SubmissionCardState extends State<_SubmissionCard> {
         items: [for (final t in templates) DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis))],
         onChanged: (v) => setState(() => c.text = v ?? c.text),
       ),
+      const SizedBox(height: 14),
       TextField(controller: c, maxLength: 280, decoration: InputDecoration(hintText: hint)),
     ]);
   }

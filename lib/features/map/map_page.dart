@@ -1342,6 +1342,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _text,
                   maxLines: 3,

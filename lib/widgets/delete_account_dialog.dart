@@ -158,6 +158,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   enableSuggestions: false,
                   decoration: const InputDecoration(labelText: 'Type the text above'),
                 ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _password,
                   obscureText: true,

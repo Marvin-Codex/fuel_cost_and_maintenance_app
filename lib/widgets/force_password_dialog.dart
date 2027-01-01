@@ -104,11 +104,13 @@ class _ForcePasswordDialogState extends State<_ForcePasswordDialog> {
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'Temporary password'),
               ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _next,
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'New password (8+ characters)'),
               ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _again,
                 obscureText: true,

@@ -285,6 +285,7 @@ class _MaintenancePageState extends State<MaintenancePage>
                         ),
                       ],
                     ),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: repeatKm,
                       keyboardType: TextInputType.number,
