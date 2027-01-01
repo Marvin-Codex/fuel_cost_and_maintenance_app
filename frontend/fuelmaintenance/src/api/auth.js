@@ -511,3 +511,25 @@ function cacheUser(user) {
     /* cached copy is optional */
   }
 }
+
+/** Ways to reach sales directly: { email, phone, whatsapp } (blank ones are not offered). */
+export function getSalesChannels() {
+  return publicGet('/api/v1/billing/contact/', 'Unable to load contact details right now.')
+}
+
+/** Sends a sales enquiry (public). Throws an Error whose message says what to fix. */
+export async function sendSalesInquiry(fields) {
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/billing/contact/`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
+    })
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.')
+  }
+  if (response.ok) return response.json()
+  const data = await response.json().catch(() => ({}))
+  if (response.status === 429) throw new Error('Too many messages from this device. Please try again later.')
+  const first = Object.values(data ?? {}).flat(Infinity).find((v) => typeof v === 'string')
+  throw new Error(first || 'We could not send your message. Please try again.')
+}

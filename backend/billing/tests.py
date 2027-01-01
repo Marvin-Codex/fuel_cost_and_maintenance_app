@@ -181,3 +181,62 @@ class BillingFlowTests(APITestCase):
         self.assertEqual(res.json()['code'], 'plan_required')
         self.assertEqual(res.json()['permission'], 'costs.view')
         self.assertEqual(res.json()['required_plan'], 'personal-pro')
+
+
+class SalesInquiryTests(APITestCase):
+    URL = '/api/v1/billing/contact/'
+
+    def setUp(self):
+        self.staff = User.objects.create_user(username='sales', password='pw-12345678', is_staff=True)
+        self.user = User.objects.create_user(username='cust', password='pw-12345678')
+        self.plan = Plan.objects.first()
+
+    def send(self, **over):
+        body = {'name': 'Amina', 'email': 'a@x.io', 'message': 'We run 40 trucks.', 'preferred_channel': 'email'}
+        body.update(over)
+        return self.client.post(self.URL, body, format='json')
+
+    def test_public_form_saves_and_alerts_staff(self):
+        from django.core import mail
+        from notifications.models import Notification
+        r = self.send(plan=self.plan.key, fleet_size=40)
+        self.assertEqual(r.status_code, 201, r.content)
+        from .models import SalesInquiry
+        i = SalesInquiry.objects.get()
+        self.assertEqual(i.plan, self.plan)
+        self.assertTrue(Notification.objects.filter(user=self.staff, data__inquiry_id=str(i.id)).exists())
+        self.assertTrue(any('received your enquiry' in m.subject for m in mail.outbox))
+
+    def test_needs_a_way_to_reach_them_and_the_chosen_channel(self):
+        self.assertEqual(self.send(email='').status_code, 400)
+        self.assertEqual(self.send(preferred_channel='whatsapp').status_code, 400)
+        self.assertEqual(self.send(email='nope').status_code, 400)
+        self.assertEqual(self.send(email='', phone='0700123456', preferred_channel='whatsapp').status_code, 201)
+
+    def test_honeypot_saves_nothing(self):
+        from .models import SalesInquiry
+        self.assertEqual(self.send(website='http://spam').status_code, 201)
+        self.assertFalse(SalesInquiry.objects.exists())
+
+    def test_queue_is_staff_only(self):
+        self.send()
+        self.assertEqual(self.client.get('/api/v1/billing/admin/inquiries/').status_code, 401)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get('/api/v1/billing/admin/inquiries/').status_code, 403)
+        self.client.force_authenticate(self.staff)
+        rows = self.client.get('/api/v1/billing/admin/inquiries/').data
+        self.assertEqual(rows['counts']['new'], 1)
+
+    def test_staff_reply_emails_and_marks_contacted(self):
+        from django.core import mail
+        self.send()
+        self.client.force_authenticate(self.staff)
+        pk = self.client.get('/api/v1/billing/admin/inquiries/').data['results'][0]['id']
+        self.assertEqual(self.client.post(f'/api/v1/billing/admin/inquiries/{pk}/reply/', {'message': ''}, format='json').status_code, 400)
+        mail.outbox.clear()
+        r = self.client.post(f'/api/v1/billing/admin/inquiries/{pk}/reply/', {'message': 'Call you tomorrow.'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data['status'], 'contacted')
+        self.assertEqual(mail.outbox[0].to, ['a@x.io'])
+        r = self.client.patch(f'/api/v1/billing/admin/inquiries/{pk}/', {'status': 'closed', 'note': 'won'}, format='json')
+        self.assertEqual(r.data['status'], 'closed')

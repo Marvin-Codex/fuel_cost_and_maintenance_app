@@ -18,7 +18,7 @@ from vehicles.test_helpers import make_vehicle
 # itself, device keys, share links). Everything else must answer 401/403 to an anonymous caller.
 PUBLIC_PREFIXES = (
     'api/v1/auth/login', 'api/v1/auth/refresh', 'api/v1/auth/register',
-    'api/v1/auth/organizations/public', 'api/v1/auth/plans/public', 'api/v1/auth/legal',
+    'api/v1/auth/organizations/public', 'api/v1/auth/plans/public', 'api/v1/auth/legal', 'api/v1/billing/contact',
     'api/v1/place-categories', 'api/v1/place-specializations', 'api/v1/place-search',
     'api/v1/shared-trips', 'api/v1/trackers/osmand', 'api/v1/trackers/ingest',
     'api/v1/places', 'api/v1/road-reports',  # public reads; writes are checked separately

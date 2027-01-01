@@ -472,7 +472,9 @@ export default function Landing() {
                         <li>{formatLimit(plan.limits?.vehicles)} {Number(plan.limits?.vehicles) === 1 ? 'vehicle' : 'vehicles'} · {formatLimit(plan.limits?.members)} {Number(plan.limits?.members) === 1 ? 'member' : 'members'}</li>
                         {highlightFeatures(plan).map((item) => <li key={item}>{item}</li>)}
                       </ul>
-                      <Link className={`fm-btn ${popular ? 'fm-btn--primary' : 'fm-btn--ghost'}`} to={`/register?account=${accountType}&plan=${encodeURIComponent(plan.id)}`}>Start with {plan.name}</Link>
+                      {plan.contact_sales
+                        ? <Link className="fm-btn fm-btn--primary" to={`/contact?plan=${encodeURIComponent(plan.key)}`}>Contact sales</Link>
+                        : <Link className={`fm-btn ${popular ? 'fm-btn--primary' : 'fm-btn--ghost'}`} to={`/register?account=${accountType}&plan=${encodeURIComponent(plan.id)}`}>Start with {plan.name}</Link>}
                     </Reveal>
                   )
                 })}
@@ -523,7 +525,7 @@ export default function Landing() {
             <Link to="#top" className="fm-brand"><span className="fm-brand-name">{APP_NAME}</span></Link>
             <p className="fm-muted">{APP_DESCRIPTION}</p>
           </div>
-          <nav aria-label="Product"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#offline">Offline</a></li><li><a href="#packages">Packages</a></li></ul></nav>
+          <nav aria-label="Product"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#offline">Offline</a></li><li><a href="#packages">Packages</a></li><li><Link to="/contact">Contact sales</Link></li></ul></nav>
           <nav aria-label="Account"><h3>Account</h3><ul><li><Link to="/register">Create account</Link></li><li><Link to="/login">Sign in</Link></li><li><Link to="/dashboard">Open dashboard</Link></li></ul></nav>
           <nav aria-label="Legal"><h3>Legal</h3><ul><li><Link to="/legal/terms">Terms of Service</Link></li><li><Link to="/legal/privacy">Privacy Policy</Link></li><li><Link to="/legal/community">Community Guidelines</Link></li></ul></nav>
         </div>

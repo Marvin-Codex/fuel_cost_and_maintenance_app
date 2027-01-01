@@ -73,11 +73,15 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 class AccessPlanSerializer(serializers.ModelSerializer):
     features = serializers.SerializerMethodField()
+    contact_sales = serializers.SerializerMethodField()
 
     class Meta:
         model = AccessPlan
-        fields = ['id', 'key', 'name', 'kind', 'description', 'limits', 'features']
+        fields = ['id', 'key', 'name', 'kind', 'description', 'limits', 'features', 'contact_sales']
         read_only_fields = fields
+
+    def get_contact_sales(self, plan):
+        return bool((plan.price_config or {}).get('contact_sales'))
 
     def get_features(self, plan):
         return list(plan.entitlements.values_list('code', flat=True))

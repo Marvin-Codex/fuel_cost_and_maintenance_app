@@ -22,7 +22,7 @@ export async function removeNotification(id) {
 }
 
 // Where a notification's `data.screen` should open in the dashboard.
-export const SCREEN_TAB = { billing: 'billing', maintenance: 'services', map: 'map', appeals: 'map-moderation', contributions: 'contributions', inbox: 'inbox', moderation: 'map-moderation' }
+export const SCREEN_TAB = { billing: 'billing', maintenance: 'services', map: 'map', appeals: 'map-moderation', contributions: 'contributions', inbox: 'inbox', moderation: 'map-moderation', inquiries: 'inquiries' }
 
 export const announce = async (fields) => json(await authenticatedFetch('/api/v1/notifications/announcements/', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields),

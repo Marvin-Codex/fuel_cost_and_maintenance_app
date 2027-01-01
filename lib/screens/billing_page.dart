@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/api_service.dart';
+import '../widgets/contact_sales_sheet.dart';
 
 /// Package, usage, payments and history for the active workspace. Payments are manual:
 /// the customer pays a mobile-money number, then sends the reference and up to five
@@ -404,6 +405,18 @@ class _BillingPageState extends State<BillingPage> {
                 _tick('${e.value ?? 'Unlimited'} ${(_limitLabels[e.key] ?? e.key).toLowerCase()}'),
               for (final f in (p['features'] as List).cast<String>())
                 if (_featureLabels.containsKey(f)) _tick(_featureLabels[f]!),
+              if (p['contact_sales'] == true) ...[
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.support_agent),
+                    onPressed: () => showContactSales(context, widget.api,
+                        planKey: '${p['key']}', planName: '${p['name']}'),
+                    label: const Text('Contact sales'),
+                  ),
+                ),
+              ],
               if (p['purchasable'] == true) ...[
                 const SizedBox(height: 14),
                 SizedBox(

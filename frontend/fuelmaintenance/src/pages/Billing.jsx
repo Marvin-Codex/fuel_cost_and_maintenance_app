@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { cancelDowngrade, fetchBilling, fetchProofUrl, scheduleDowngrade, submitPayment } from '../api/billing'
 import './Billing.css'
@@ -230,6 +231,7 @@ export default function Billing({ onBack }) {
               </ul>
               {p.purchasable
                 ? <button className="upgrade-btn" disabled={Boolean(pending)} onClick={() => setChoice(p)}>{p.is_current ? 'Renew' : 'Choose'}</button>
+                : p.contact_sales ? <Link className="upgrade-btn" to={`/contact?plan=${encodeURIComponent(p.key)}`}>Contact sales</Link>
                 : p.is_current ? <span className="bill-tag">Current</span> : null}
             </article>
           ))}

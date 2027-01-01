@@ -9,6 +9,7 @@ import MapModeration from './MapModeration'
 import SuperAdminMl from './SuperAdminMl'
 import Incidents from './Incidents'
 import Payments from './Payments'
+import Inquiries from './Inquiries'
 import Announcements from './Announcements'
 import Inbox from './Inbox'
 import DashboardHeader from '../components/DashboardHeader'
@@ -579,7 +580,7 @@ export default function SuperAdminManage() {
   const { resource = 'workspaces' } = useParams()
   const navigate = useNavigate()
   const isMapView = resource === 'map' || resource === 'map-review'
-  const isMlView = resource === 'ml' || resource === 'announcements' || resource === 'payments' || resource === 'incidents' || resource === 'inbox'
+  const isMlView = resource === 'ml' || resource === 'announcements' || resource === 'payments' || resource === 'incidents' || resource === 'inquiries' || resource === 'inbox'
   const isPaymentsView = resource === 'payments'
   const section = SECTIONS[resource] ?? SECTIONS.workspaces
   const { state: syncState, pending } = useSyncStatus()
@@ -672,6 +673,7 @@ export default function SuperAdminManage() {
 
   if (isPaymentsView) return shell(<Payments />)
   if (resource === 'incidents') return shell(<Incidents />)
+  if (resource === 'inquiries') return shell(<section className="dashboard-content super-admin-content"><Inquiries /></section>)
   if (resource === 'announcements') return shell(<Announcements />)
   if (resource === 'inbox') return shell(<section className="dashboard-content super-admin-content"><Inbox /></section>)
   if (isMlView) return shell(<SuperAdminMl />)

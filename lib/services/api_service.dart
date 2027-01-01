@@ -326,6 +326,38 @@ class ApiService {
     return null;
   }
 
+  /// Ways to reach sales ({email, phone, whatsapp}); empty when the server can't be reached.
+  Future<Map<String, String>> salesChannels() async {
+    try {
+      final res = await http.get(_uri('/api/v1/billing/contact/'), headers: await _headers(json: false));
+      if (res.statusCode == 200) {
+        final d = jsonDecode(res.body) as Map<String, dynamic>;
+        return {for (final k in ['email', 'phone', 'whatsapp']) k: '${d[k] ?? ''}'};
+      }
+    } catch (_) {}
+    return {'email': '', 'phone': '', 'whatsapp': ''};
+  }
+
+  /// Sends a sales enquiry. Returns null on success, otherwise a message to show the person.
+  Future<String?> sendSalesInquiry(Map<String, dynamic> fields) async {
+    try {
+      final res = await http.post(_uri('/api/v1/billing/contact/'),
+          headers: await _headers(), body: jsonEncode({...fields, 'source': 'app'}));
+      if (res.statusCode >= 200 && res.statusCode < 300) return null;
+      if (res.statusCode == 429) return 'Too many messages from this device. Please try again later.';
+      final d = jsonDecode(res.body);
+      if (d is Map) {
+        for (final v in d.values) {
+          final s = v is List && v.isNotEmpty ? '${v.first}' : (v is String ? v : '');
+          if (s.isNotEmpty) return s;
+        }
+      }
+    } catch (_) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+    return 'We could not send your message. Please try again.';
+  }
+
   Future<bool> register(String username, String email, String password) async {
     final res = await http.post(
       _uri('/api/v1/auth/register/'),

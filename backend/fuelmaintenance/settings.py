@@ -196,6 +196,7 @@ REST_FRAMEWORK = {
         'telemetry_ingest': os.environ.get('TELEMETRY_INGEST_RATE', '120/minute'),
         # One gateway sends for many trackers, so this is high; direct devices share it per IP.
         # Public shared-trip links, per IP.
+        'sales_contact': os.environ.get('SALES_CONTACT_RATE', '100000/min' if _TESTING else '6/hour'),
         'shared_trip': os.environ.get('SHARED_TRIP_RATE', '60/minute'),
         'tracker_ingest': os.environ.get('TRACKER_INGEST_RATE', '1200/minute'),
     },
@@ -324,3 +325,18 @@ TRACKER_GATEWAY_KEY = os.environ.get('TRACKER_GATEWAY_KEY', '')
 BILLING_PAY_NUMBER = os.environ.get('BILLING_PAY_NUMBER', '')
 BILLING_PAY_NAME = os.environ.get('BILLING_PAY_NAME', '')
 BILLING_CURRENCY = os.environ.get('BILLING_CURRENCY', 'UGX')
+
+# Where customers reach sales. Shown on the contact page and in the apps; new enquiries are also emailed to SALES_EMAIL.
+SALES_EMAIL = os.environ.get('SALES_EMAIL', '')
+SALES_PHONE = os.environ.get('SALES_PHONE', '')
+SALES_WHATSAPP = os.environ.get('SALES_WHATSAPP', '')  # digits with country code, e.g. 256700000000
+
+# Outgoing mail (replies to enquiries). Set EMAIL_HOST to send for real; otherwise messages are printed to the log.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_BACKEND = ('django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
+                 else 'django.core.mail.backends.console.EmailBackend')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', '1') == '1'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', SALES_EMAIL or 'no-reply@fuelmaintenance.app')

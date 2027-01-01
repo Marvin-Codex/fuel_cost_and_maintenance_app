@@ -5,8 +5,8 @@ agree to again; registration stores the version each person accepted.
 Lines starting with "- " are bullet points. Everything else is a paragraph."""
 from django.conf import settings
 
-LEGAL_VERSION = '2027-01-03'
-LEGAL_UPDATED = '3 January 2027'
+LEGAL_VERSION = '2027-01-04'
+LEGAL_UPDATED = '4 January 2027'
 
 
 def _contact():
@@ -71,6 +71,7 @@ def documents():
                     '- Tracker data, if you connect a GPS tracker or telematics device to your account.',
                     '- Community contributions: places, reviews, road reports, flags, suggested edits, and pictures and short videos you add, shown with your username where they are public.',
                     '- Billing information: the package you choose, payment reference details and the payment proof you upload (for example a screenshot of a mobile money confirmation).',
+                    '- Enquiries: if you contact sales, the name, email, phone, organization and message you send, so we can reply. We keep them while we are handling your enquiry and for our business records after.',
                     '- Device and security information: device type and name, IP address, sign-in times, push notification token, and records of sessions, so you can see and sign out your devices and so we can protect accounts.',
                     '- Moderation records: reports made about content, our review decisions, appeals, and suspensions.',
                     '- Messages from us to you (notifications, announcements) and messages you send us.']},

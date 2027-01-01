@@ -65,7 +65,7 @@ export default function NotificationBell() {
   /** Platform (super admin) pages have their own inbox route; everyone else switches dashboard tab. */
   function goTo(tab) {
     const platform = window.location.pathname.startsWith('/super-admin') || getStoredUser()?.is_superuser
-    const PLATFORM_PAGE = { inbox: 'inbox', 'map-moderation': 'map-review', billing: 'payments', map: 'map' }
+    const PLATFORM_PAGE = { inbox: 'inbox', 'map-moderation': 'map-review', billing: 'payments', map: 'map', inquiries: 'inquiries' }
     if (platform && PLATFORM_PAGE[tab]) {
       navigate(`/super-admin/${PLATFORM_PAGE[tab]}`)
       return

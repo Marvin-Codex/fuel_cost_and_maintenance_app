@@ -68,3 +68,39 @@ class PaymentProof(models.Model):
 def _delete_proof_file(sender, instance, **kwargs):
     if instance.image:
         instance.image.delete(save=False)
+
+
+class SalesInquiry(models.Model):
+    """Someone asking about a package that is sold by talking to us (or asking us anything sales-related)."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        CONTACTED = "contacted", "Contacted"
+        CLOSED = "closed", "Closed"
+
+    class Channel(models.TextChoices):
+        EMAIL = "email", "Email"
+        PHONE = "phone", "Phone call"
+        WHATSAPP = "whatsapp", "WhatsApp"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=32, blank=True)
+    organization = models.CharField(max_length=160, blank=True)
+    plan = models.ForeignKey("access.Plan", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    fleet_size = models.PositiveIntegerField(null=True, blank=True)
+    preferred_channel = models.CharField(max_length=10, choices=Channel.choices, default=Channel.EMAIL)
+    message = models.TextField(max_length=2000)
+    source = models.CharField(max_length=20, blank=True)  # web, app, landing...
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW, db_index=True)
+    note = models.TextField(max_length=2000, blank=True)  # internal, never shown to the customer
+    last_reply = models.TextField(max_length=4000, blank=True)
+    replied_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    replied_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]

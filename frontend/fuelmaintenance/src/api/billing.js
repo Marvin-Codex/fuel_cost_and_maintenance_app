@@ -50,3 +50,9 @@ export const fetchPayments = (status = 'pending') => call(`/admin/payments/?stat
 export const reviewPayment = (id, decision, message = '') => call(`/admin/payments/${id}/${decision}/`, { method: 'POST', body: { message } })
 export const grantPlan = (workspaceId, plan, months, note = '') =>
   call(`/admin/workspaces/${workspaceId}/grant/`, { method: 'POST', body: { plan, months, note } })
+
+// Sales enquiries (staff)
+export const fetchInquiries = (status = 'new', q = '') =>
+  call(`/admin/inquiries/?status=${encodeURIComponent(status)}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+export const updateInquiry = (id, fields) => call(`/admin/inquiries/${id}/`, { method: 'PATCH', body: fields })
+export const replyInquiry = (id, subject, message) => call(`/admin/inquiries/${id}/reply/`, { method: 'POST', body: { subject, message } })
