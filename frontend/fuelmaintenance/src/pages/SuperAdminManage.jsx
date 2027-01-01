@@ -579,7 +579,7 @@ export default function SuperAdminManage() {
   const { resource = 'workspaces' } = useParams()
   const navigate = useNavigate()
   const isMapView = resource === 'map' || resource === 'map-review'
-  const isMlView = resource === 'ml' || resource === 'announcements' || resource === 'payments' || resource === 'incidents'
+  const isMlView = resource === 'ml' || resource === 'announcements' || resource === 'payments' || resource === 'incidents' || resource === 'inbox'
   const isPaymentsView = resource === 'payments'
   const section = SECTIONS[resource] ?? SECTIONS.workspaces
   const { state: syncState, pending } = useSyncStatus()
