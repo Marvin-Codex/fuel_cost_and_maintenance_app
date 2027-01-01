@@ -160,6 +160,7 @@ class MediaListCreateView(APIView):
             m.file.save('clip.mp4', ContentFile(clip.video), save=False)
             m.thumb.save('poster.jpg', ContentFile(clip.poster), save=False)
             m.save()
+            _tell_owner_of_media(m, request.user)
             return Response(media_json(request, m), status=status.HTTP_201_CREATED)
         try:
             done = process_image(upload.read())
@@ -173,7 +174,25 @@ class MediaListCreateView(APIView):
         m.file.save('photo.webp', ContentFile(done.full), save=False)
         m.thumb.save('thumb.webp', ContentFile(done.thumb), save=False)
         m.save()
+        _tell_owner_of_media(m, request.user)
         return Response(media_json(request, m), status=status.HTTP_201_CREATED)
+
+
+def _tell_owner_of_media(m, actor):
+    """The person who added a place or report hears when someone else adds a picture or video to it."""
+    if m.status != Media.Status.APPROVED or m.purpose not in (Media.Purpose.PLACE, Media.Purpose.REPORT):
+        return  # waiting for a moderator, or not a community item
+    try:
+        from places import alerts
+        from places.models import Place, RoadReport
+        model = Place if m.purpose == Media.Purpose.PLACE else RoadReport
+        obj = model.objects.filter(pk=m.target_id).select_related('created_by').first()
+        if obj is not None:
+            noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
+            what = f'"{obj.name}"' if m.purpose == Media.Purpose.PLACE else 'your road report'
+            alerts.tell_owner(obj, actor, f'Someone added a {noun}', f'A community member added a {noun} to {what}.', f'media-{m.pk}')
+    except Exception:  # pragma: no cover - never block an upload
+        pass
 
 
 class MediaDetailView(APIView):

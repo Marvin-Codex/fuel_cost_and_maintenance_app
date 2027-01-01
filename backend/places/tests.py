@@ -867,3 +867,38 @@ class LiveContentTests(APITestCase):
         self.assertEqual(d.status_code, 204)
         actions = set(AuditLog.objects.values_list('action', flat=True))
         self.assertTrue({'place.edit', 'road_report.edit', 'road_report.delete'} <= actions)
+
+
+class OwnerAlertTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username='own', password='x')
+        self.other = User.objects.create_user(username='oth', password='x')
+        cat = Category.objects.create(slug='fuel', name='Fuel')
+        self.place = Place.objects.create(category=cat, name='Shell', latitude=0.3, longitude=32.5,
+                                          status=Place.Status.APPROVED, created_by=self.owner)
+        self.report = RoadReport.objects.create(kind='flood', latitude=0.3, longitude=32.5, created_by=self.owner,
+                                                expires_at=timezone.now() + timedelta(hours=5))
+
+    def inbox(self, user):
+        from notifications.models import Notification
+        return list(Notification.objects.filter(user=user).values_list('title', flat=True))
+
+    def test_owner_hears_about_reviews_edits_and_confirmations(self):
+        self.client.force_authenticate(self.other)
+        self.client.post(f'/api/v1/places/{self.place.pk}/reviews/', {'rating': 5, 'text': 'good'}, format='json')
+        self.client.post(f'/api/v1/places/{self.place.pk}/edits/', {'phone': '0700000000'}, format='json')
+        self.client.post(f'/api/v1/road-reports/{self.report.pk}/vote/', {'value': 'confirm'}, format='json')
+        titles = self.inbox(self.owner)
+        self.assertIn('New review on your place', titles)
+        self.assertIn('Someone suggested an edit to your place', titles)
+        self.assertIn('Someone confirmed your report', titles)
+        self.assertEqual(self.inbox(self.other), [])
+
+    def test_no_alert_for_own_actions_or_review_updates(self):
+        self.client.force_authenticate(self.owner)
+        self.client.post(f'/api/v1/places/{self.place.pk}/reviews/', {'rating': 4}, format='json')
+        self.assertEqual(self.inbox(self.owner), [])
+        self.client.force_authenticate(self.other)
+        for r in (3, 5):
+            self.client.post(f'/api/v1/places/{self.place.pk}/reviews/', {'rating': r}, format='json')
+        self.assertEqual(self.inbox(self.owner).count('New review on your place'), 1)

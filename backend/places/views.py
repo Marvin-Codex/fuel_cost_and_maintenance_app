@@ -11,7 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .geo import bounding_box, haversine_m
-from . import moderation, prices
+from . import alerts, moderation, prices
 from .models import (
     AuditLog, Category, Flag, FuelPrice, Place, PlaceEdit, Review, ReportVote, RoadReport, Specialization,
 )
@@ -269,6 +269,9 @@ class PlaceViewSet(
             place=place, proposed_by=request.user, changes=changes,
             note=str(request.data.get('note', ''))[:280].strip(),
         )
+        alerts.tell_owner(place, request.user, 'Someone suggested an edit to your place',
+                          f'A community member suggested changes to {alerts.place_name(place)}. A moderator will review it.',
+                          f'edit-{edit.pk}')
         return Response({'id': str(edit.pk), 'status': edit.status}, status=status.HTTP_201_CREATED)
 
     # ---- reviews ---------------------------------------------------------
@@ -296,6 +299,10 @@ class PlaceViewSet(
         review, created = Review.objects.update_or_create(
             place=place, user=request.user, defaults=serializer.validated_data,
         )
+        if created:
+            alerts.tell_owner(place, request.user, 'New review on your place',
+                              f'{alerts.place_name(place)} got a {review.rating}★ review.',
+                              f'review-{place.pk}-{request.user.pk}')
         out = ReviewSerializer(review, context=self.get_serializer_context()).data
         return Response(out, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
@@ -408,6 +415,10 @@ class RoadReportViewSet(
         if report.created_by_id == request.user.pk:
             raise ValidationError({'detail': 'You cannot vote on your own report. Use resolve instead.'})
         ReportVote.objects.update_or_create(report=report, user=request.user, defaults={'value': value})
+        if value == 'confirm':
+            alerts.tell_owner(report, request.user, 'Someone confirmed your report',
+                              f'Your {report.get_kind_display().lower()} report was confirmed by another driver.',
+                              f'vote-{report.pk}-{request.user.pk}')
         report.recount_votes()
         report.refresh_from_db()
         return Response(RoadReportSerializer(report, context=self._context([report])).data)
@@ -562,6 +573,17 @@ class PlaceEditViewSet(ScopedThrottleMixin, mixins.ListModelMixin, viewsets.Gene
         edit.reviewed_by = request.user
         edit.reviewed_at = timezone.now()
         edit.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
+        if edit.proposed_by_id:
+            from notifications.service import notify
+            notify(edit.proposed_by, 'moderation',
+                   'Your suggested edit was ' + ('accepted' if accept else 'declined'),
+                   f'Your suggestion for {alerts.place_name(place)} was reviewed by the moderation team.',
+                   {'screen': 'contributions', 'target_type': 'place', 'target_id': str(place.pk)},
+                   dedupe_key=f'edit-decided-{edit.pk}')
+        if accept:
+            alerts.tell_owner(place, request.user, 'Your place was updated',
+                              f'The moderation team applied a community edit to {alerts.place_name(place)}.',
+                              f'edit-applied-{edit.pk}')
         moderation.record(
             request.user, 'place.edit_accept' if accept else 'place.edit_reject',
             'place', place.pk, place.name, fields=sorted(edit.changes.keys()),
