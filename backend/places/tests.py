@@ -902,3 +902,18 @@ class OwnerAlertTests(APITestCase):
         for r in (3, 5):
             self.client.post(f'/api/v1/places/{self.place.pk}/reviews/', {'rating': r}, format='json')
         self.assertEqual(self.inbox(self.owner).count('New review on your place'), 1)
+
+
+class StaffAlertTests(APITestCase):
+    def test_moderators_hear_about_new_reviews(self):
+        from notifications.models import Notification
+        mod = User.objects.create_user(username='mod', password='x', is_staff=True)
+        owner = User.objects.create_user(username='o2', password='x')
+        rev = User.objects.create_user(username='r2', password='x')
+        cat = Category.objects.create(slug='c2', name='C2')
+        place = Place.objects.create(category=cat, name='P', latitude=0.3, longitude=32.5,
+                                     status=Place.Status.APPROVED, created_by=owner)
+        self.client.force_authenticate(rev)
+        self.client.post(f'/api/v1/places/{place.pk}/reviews/', {'rating': 2}, format='json')
+        self.assertTrue(Notification.objects.filter(user=mod, title='New review to look at').exists())
+        self.assertFalse(Notification.objects.filter(user=rev).exists())

@@ -16,3 +16,14 @@ def tell_owner(obj, actor, title, body, key, kind_label=''):
 
 def place_name(place):
     return f'"{place.name}"'
+
+
+def tell_staff(actor, title, body, key, target_type, target_id):
+    """Moderators hear about new reviews and pictures so they can look at them. Not the actor."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+    staff = get_user_model().objects.filter(is_active=True).filter(Q(is_staff=True) | Q(is_superuser=True))
+    for user in staff.exclude(pk=getattr(actor, 'pk', None)).iterator():
+        notify(user, 'moderation', title, body,
+               {'screen': 'moderation', 'target_type': target_type, 'target_id': str(target_id)},
+               dedupe_key=key[:120])

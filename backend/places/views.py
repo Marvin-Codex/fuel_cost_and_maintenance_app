@@ -303,6 +303,9 @@ class PlaceViewSet(
             alerts.tell_owner(place, request.user, 'New review on your place',
                               f'{alerts.place_name(place)} got a {review.rating}★ review.',
                               f'review-{place.pk}-{request.user.pk}')
+            alerts.tell_staff(request.user, 'New review to look at',
+                              f'A {review.rating}★ review was posted on {alerts.place_name(place)}.',
+                              f'staff-review-{review.pk}', 'place', place.pk)
         out = ReviewSerializer(review, context=self.get_serializer_context()).data
         return Response(out, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 

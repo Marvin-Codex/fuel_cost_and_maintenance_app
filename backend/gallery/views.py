@@ -180,8 +180,8 @@ class MediaListCreateView(APIView):
 
 def _tell_owner_of_media(m, actor):
     """The person who added a place or report hears when someone else adds a picture or video to it."""
-    if m.status != Media.Status.APPROVED or m.purpose not in (Media.Purpose.PLACE, Media.Purpose.REPORT):
-        return  # waiting for a moderator, or not a community item
+    if m.purpose not in (Media.Purpose.PLACE, Media.Purpose.REPORT):
+        return  # not a community item
     try:
         from places import alerts
         from places.models import Place, RoadReport
@@ -190,6 +190,11 @@ def _tell_owner_of_media(m, actor):
         if obj is not None:
             noun = 'video' if m.kind == Media.Kind.VIDEO else 'picture'
             what = f'"{obj.name}"' if m.purpose == Media.Purpose.PLACE else 'your road report'
+            alerts.tell_staff(actor, f'New {noun} to look at', f'A {noun} was added to {what.replace("your road report", "a road report")}'
+                              + (' and is waiting for review.' if m.status != Media.Status.APPROVED else '.'),
+                              f'staff-media-{m.pk}', 'place' if m.purpose == Media.Purpose.PLACE else 'road_report', obj.pk)
+            if m.status != Media.Status.APPROVED:
+                return  # the owner hears once a moderator approves it
             alerts.tell_owner(obj, actor, f'Someone added a {noun}', f'A community member added a {noun} to {what}.', f'media-{m.pk}')
     except Exception:  # pragma: no cover - never block an upload
         pass
