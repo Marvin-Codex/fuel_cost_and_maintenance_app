@@ -88,6 +88,29 @@ function expireSession() {
   }
 }
 
+const NOTICE_KEY = 'fm_notice'
+
+/** A message to show once on the sign-in page (for example why the account was signed out). */
+export function takeNotice() {
+  try {
+    const text = sessionStorage.getItem(NOTICE_KEY)
+    sessionStorage.removeItem(NOTICE_KEY)
+    return text || ''
+  } catch { return '' }
+}
+
+/** The server answers 403 + code account_suspended once an account is suspended: sign out and say why. */
+async function signOutIfSuspended(response) {
+  if (response.status !== 403) return
+  let body = null
+  try { body = await response.clone().json() } catch { return }
+  if (body?.code !== 'account_suspended') return
+  try { sessionStorage.setItem(NOTICE_KEY, body.detail || 'Your account is suspended.') } catch { /* optional */ }
+  expireSession()
+  if (typeof window !== 'undefined') window.location.assign('/login')
+  throw new Error(body.detail || 'Your account is suspended.')
+}
+
 /** Fetch an authenticated API resource and refresh an expired access token once. */
 export async function authenticatedFetch(path, options = {}) {
   if (USE_MOCK) {
@@ -105,7 +128,7 @@ export async function authenticatedFetch(path, options = {}) {
     } catch {
       // Workspace selection is optional when browser storage is unavailable.
     }
-    return fetch(`${API_BASE_URL}${path}`, { ...options, headers }).then(announceFromResponse)
+    return fetch(`${API_BASE_URL}${path}`, { ...options, headers }).then(announceFromResponse).then(async (r) => { await signOutIfSuspended(r); return r })
   }
 
   const session = readSession()
@@ -229,6 +252,11 @@ export async function login(username, password, { remember = true } = {}) {
   }
 
   if (response.status === 401) throw new Error('Incorrect username or password.')
+  if (response.status === 403) {
+    let body = null
+    try { body = await response.json() } catch { /* not JSON */ }
+    if (body?.code === 'account_suspended') throw new Error(body.detail)
+  }
   if (!response.ok) throw new Error('Sign in failed. Please try again.')
 
   const data = await response.json()

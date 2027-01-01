@@ -12,6 +12,29 @@ class User(AbstractUser):
     # Sign-in tokens issued before this moment are void (set when the password changes).
     tokens_valid_after = models.DateTimeField(null=True, blank=True)
 
+    # Suspension: blocked from signing in and from the API until `suspended_until`, or with no end
+    # when `suspended_indefinitely`. It lifts itself when the date passes (nothing to schedule).
+    suspended_until = models.DateTimeField(null=True, blank=True)
+    suspended_indefinitely = models.BooleanField(default=False)
+    suspension_reason = models.CharField(max_length=280, blank=True)
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspended_by = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+
+    @property
+    def is_suspended(self):
+        from django.utils import timezone
+        if self.suspended_indefinitely:
+            return True
+        return bool(self.suspended_until and self.suspended_until > timezone.now())
+
+    def suspension_message(self):
+        if not self.is_suspended:
+            return ''
+        when = 'until further notice' if self.suspended_indefinitely else \
+            f"until {self.suspended_until:%d %b %Y, %H:%M} UTC"
+        why = f' Reason: {self.suspension_reason}.' if self.suspension_reason else ''
+        return f'Your account is suspended {when}.{why} Contact support if you think this is a mistake.'
+
 
 class Organization(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

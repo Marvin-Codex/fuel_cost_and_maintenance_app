@@ -217,6 +217,15 @@ export function createAdmin(resource, payload) {
 export function updateAdmin(resource, id, payload) {
   return adminRequest(`/api/v1/access/${resource}/${id}/`, { method: 'PATCH', body: JSON.stringify(payload) })
 }
+export function suspendUser(id, body) {
+  return adminRequest(`/api/v1/access/users/${id}/suspend/`, { method: 'POST', body: JSON.stringify(body) })
+}
+export function unsuspendUser(id) {
+  return adminRequest(`/api/v1/access/users/${id}/unsuspend/`, { method: 'POST', body: '{}' })
+}
+export function getAdminUser(id) {
+  return adminRequest(`/api/v1/access/users/${id}/`)
+}
 export function deactivateAdmin(resource, id) {
   return adminRequest(`/api/v1/access/${resource}/${id}/`, { method: 'DELETE' })
 }

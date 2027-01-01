@@ -253,8 +253,9 @@ class UserAdminSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_active', 'is_staff', 'is_superuser', 'password']
-        read_only_fields = ['id']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_active', 'is_staff', 'is_superuser', 'password',
+                  'is_suspended', 'suspended_until', 'suspended_indefinitely', 'suspension_reason', 'suspended_at']
+        read_only_fields = ['id', 'is_suspended', 'suspended_until', 'suspended_indefinitely', 'suspension_reason', 'suspended_at']
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
@@ -278,6 +279,61 @@ class UserAdminSerializer(serializers.ModelSerializer):
 class UserViewSet(SuperadminViewSet):
     queryset = User.objects.order_by('username')
     serializer_class = UserAdminSerializer
+
+    @action(detail=True, methods=['post'])
+    def suspend(self, request, pk=None):
+        """{"days": 7} | {"until": "2027-02-01T00:00:00Z"} | {"indefinite": true}, plus "reason"."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from django.utils.dateparse import parse_datetime
+        from places import moderation
+        user = self.get_object()
+        if user.pk == request.user.pk:
+            raise PermissionDenied('You cannot suspend your own account.')
+        if user.is_superuser:
+            raise PermissionDenied('Platform admins cannot be suspended. Remove their admin rights first.')
+        now = timezone.now()
+        until, indefinite = None, False
+        if request.data.get('indefinite') is True:
+            indefinite = True
+        elif request.data.get('days') not in (None, ''):
+            try:
+                days = float(request.data['days'])
+            except (TypeError, ValueError):
+                return Response({'detail': 'Days must be a number.'}, status=400)
+            if not 0 < days <= 3650:
+                return Response({'detail': 'Days must be between 0 and 3650.'}, status=400)
+            until = now + timedelta(days=days)
+        elif request.data.get('until'):
+            until = parse_datetime(str(request.data['until']))
+            if until is None:
+                return Response({'detail': 'Give the end date as YYYY-MM-DDTHH:MM.'}, status=400)
+            if timezone.is_naive(until):
+                until = timezone.make_aware(until, timezone.utc)
+            if until <= now:
+                return Response({'detail': 'The end date must be in the future.'}, status=400)
+        else:
+            return Response({'detail': 'Choose how long: days, an end date, or indefinite.'}, status=400)
+        reason = str(request.data.get('reason') or '').strip()[:280]
+        user.suspended_until, user.suspended_indefinitely = until, indefinite
+        user.suspension_reason, user.suspended_at, user.suspended_by = reason, now, request.user
+        # Sign-in tokens stop working at once through the API check; end the phone/browser
+        # sessions too so nothing lingers after the suspension lifts.
+        user.save(update_fields=['suspended_until', 'suspended_indefinitely', 'suspension_reason', 'suspended_at', 'suspended_by'])
+        from accounts.models import UserSession
+        UserSession.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=now)
+        moderation.record(request.user, 'user.suspend', 'user', user.pk, user.get_username(), reason=reason,
+                          until=None if indefinite else until.isoformat(), indefinite=indefinite)
+        return Response(UserAdminSerializer(user, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'])
+    def unsuspend(self, request, pk=None):
+        from places import moderation
+        user = self.get_object()
+        user.suspended_until, user.suspended_indefinitely, user.suspension_reason = None, False, ''
+        user.save(update_fields=['suspended_until', 'suspended_indefinitely', 'suspension_reason'])
+        moderation.record(request.user, 'user.unsuspend', 'user', user.pk, user.get_username())
+        return Response(UserAdminSerializer(user, context={'request': request}).data)
 
     def perform_destroy(self, instance):
         if instance.pk == self.request.user.pk:

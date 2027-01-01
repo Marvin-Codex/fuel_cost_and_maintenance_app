@@ -4,10 +4,12 @@ import LoginForm from '../components/LoginForm'
 import ThemeToggle from '../components/ui/ThemeToggle'
 import { Gauge, RouteAnimation } from '../components/animations'
 import { APP_NAME } from '../config/brand'
+import { takeNotice } from '../api/auth'
 import './Auth.css'
 
 /** Split-layout login: form + animated artwork (art hidden on small screens). */
 export default function Login() {
+  const [notice] = useState(() => takeNotice())
   const [offline, setOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false)
   useEffect(() => {
     const on = () => setOffline(!navigator.onLine)
@@ -24,6 +26,7 @@ export default function Login() {
             <h1>Welcome back</h1>
             <p>Sign in to track fuel, trips and maintenance for your vehicles.</p>
           </header>
+          {notice && <p className="fm-offline-note" role="alert">{notice}</p>}
           <LoginForm />
           {offline && <p className="fm-offline-note" role="status">You appear to be offline. This page renders offline, but sign-in needs the network the first time to reach the server.</p>}
           <p className="auth-switch">New here? <Link className="auth-link" to="/register">Create an account</Link></p>

@@ -212,6 +212,7 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
+    _api.suspended.addListener(_onSuspended);
     PushService.onForeground = () {
       if (_hasSession && _isOnline) unawaited(NotificationInbox.instance.refresh(_api));
     };
@@ -372,6 +373,7 @@ class _DashboardPageState extends State<DashboardPage> {
     MediaOutbox.instance.lastRejected.removeListener(_showRejectedUploads);
     _connectivitySubscription?.cancel();
     _pendingSyncTimer?.cancel();
+    _api.suspended.removeListener(_onSuspended);
     PushService.onForeground = null;
     _push.dispose();
     _appDatabase.close();
@@ -926,6 +928,28 @@ class _DashboardPageState extends State<DashboardPage> {
         onOpenBilling: _openBilling,
       ),
     ));
+  }
+
+  bool _suspendedShown = false;
+
+  /// The server suspended this account: sign out and say why (shown once).
+  Future<void> _onSuspended() async {
+    final message = _api.suspended.value;
+    if (message == null || _suspendedShown) return;
+    _suspendedShown = true;
+    await _signOut();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.block),
+        title: const Text('Account suspended'),
+        content: Text(message),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+      ),
+    );
+    _api.suspended.value = null;
+    _suspendedShown = false;
   }
 
   Future<void> _signOut() async {

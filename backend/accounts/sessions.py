@@ -12,6 +12,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import UserSession
+from .suspension import assert_not_suspended
 
 TOUCH_EVERY = timedelta(minutes=5)
 
@@ -61,6 +62,7 @@ def token_pair(user, session):
 
 def _assert_not_void(user, claims):
     """Raise InvalidToken when the session was revoked, or a legacy token predates the cutoff."""
+    assert_not_suspended(user)
     sid = claims.get('sid')
     if sid:
         alive = UserSession.objects.filter(pk=sid, user=user, revoked_at__isnull=True).exists()

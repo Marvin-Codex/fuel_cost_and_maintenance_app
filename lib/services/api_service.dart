@@ -155,7 +155,23 @@ class ApiService {
       response = await request(await _headers(json: json));
     }
     lastFailure = response.statusCode >= 400 ? _describeFailure(response) : null;
+    final why = _suspension(response);
+    if (why != null) suspended.value = why;
     return response;
+  }
+
+  /// Set when the server says this account is suspended (any call); the app signs out and shows it.
+  final ValueNotifier<String?> suspended = ValueNotifier<String?>(null);
+
+  static String? _suspension(http.Response r) {
+    if (r.statusCode != 403) return null;
+    try {
+      final d = jsonDecode(r.body);
+      if (d is Map && d['code'] == 'account_suspended') {
+        return (d['detail'] ?? 'Your account is suspended.').toString();
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// Why the most recent call was refused ("400: name: This field is required."), or null when it
@@ -291,6 +307,8 @@ class ApiService {
       }
       return data;
     }
+    final why = _suspension(res);
+    if (why != null) throw Exception(why);
     return null;
   }
 

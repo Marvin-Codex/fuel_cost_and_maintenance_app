@@ -256,3 +256,53 @@ class BruteForceTests(SecurityBase):
                                                    'email': f's{i}@x.com'}, format='json').status_code
                  for i in range(15)]
         self.assertIn(429, codes, 'Unlimited account creation is possible on /auth/register/.')
+
+
+class SuspensionTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        self.admin = U.objects.create_user(username='boss', password='pw-12345678', is_superuser=True, is_staff=True)
+        self.user = U.objects.create_user(username='bob', password='pw-12345678')
+
+    def login(self, name='bob'):
+        return self.client.post('/api/v1/auth/login/', {'username': name, 'password': 'pw-12345678'}, format='json')
+
+    def suspend(self, **body):
+        self.client.force_authenticate(self.admin)
+        r = self.client.post(f'/api/v1/access/users/{self.user.pk}/suspend/', body, format='json')
+        self.client.force_authenticate(None)
+        return r
+
+    def test_timed_suspension_blocks_then_lifts(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        token = self.login().data['access']
+        self.assertEqual(self.suspend(days=2, reason='spam').status_code, 200)
+        r = self.login()
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.data['code'], 'account_suspended')
+        self.assertIn('spam', r.data['detail'])
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(self.client.get('/api/v1/auth/me/').status_code, 403)
+        self.client.credentials()
+        self.user.refresh_from_db()
+        self.user.suspended_until = timezone.now() - timedelta(minutes=1)  # the period has passed
+        self.user.save()
+        self.assertEqual(self.login().status_code, 200)
+
+    def test_indefinite_and_lift(self):
+        self.assertEqual(self.suspend(indefinite=True).status_code, 200)
+        self.assertEqual(self.login().status_code, 403)
+        self.client.force_authenticate(self.admin)
+        self.client.post(f'/api/v1/access/users/{self.user.pk}/unsuspend/')
+        self.client.force_authenticate(None)
+        self.assertEqual(self.login().status_code, 200)
+
+    def test_rules(self):
+        self.client.force_authenticate(self.admin)
+        own = self.client.post(f'/api/v1/access/users/{self.admin.pk}/suspend/', {'days': 1}, format='json')
+        self.assertEqual(own.status_code, 403)
+        self.assertEqual(self.client.post(f'/api/v1/access/users/{self.user.pk}/suspend/', {}, format='json').status_code, 400)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(f'/api/v1/access/users/{self.user.pk}/suspend/', {'days': 1}, format='json').status_code, 403)

@@ -271,6 +271,8 @@ class LoginSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
+        from .suspension import assert_not_suspended
+        assert_not_suspended(self.user)
         from .sessions import start_session, token_pair
 
         session = start_session(self.user, self.context.get('request'))

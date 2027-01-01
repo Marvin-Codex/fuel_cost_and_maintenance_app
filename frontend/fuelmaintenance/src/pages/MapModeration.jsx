@@ -81,6 +81,8 @@ const ACTION_LABELS = {
   'place.hide': 'Hid place',
   'review.hide': 'Hid review',
   'road_report.hide': 'Hid road report',
+  'user.suspend': 'Suspended account',
+  'user.unsuspend': 'Lifted account suspension',
   'place.edit': 'Edited place',
   'place.delete': 'Deleted place',
   'road_report.edit': 'Edited road report',
