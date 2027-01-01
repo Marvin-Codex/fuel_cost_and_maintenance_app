@@ -154,7 +154,30 @@ class ApiService {
     if (response.statusCode == 401 && await _refreshAccessToken()) {
       response = await request(await _headers(json: json));
     }
+    lastFailure = response.statusCode >= 400 ? _describeFailure(response) : null;
     return response;
+  }
+
+  /// Why the most recent call was refused ("400: name: This field is required."), or null when it
+  /// worked. Sync reads this right after a failed upload so problems are not silent.
+  String? lastFailure;
+
+  static String _describeFailure(http.Response r) {
+    var detail = '';
+    try {
+      final d = jsonDecode(r.body);
+      if (d is Map) {
+        if (d['detail'] != null) {
+          detail = d['detail'].toString();
+        } else if (d.isNotEmpty) {
+          final e = d.entries.first;
+          final v = e.value is List && (e.value as List).isNotEmpty ? (e.value as List).first : e.value;
+          detail = '${e.key}: $v';
+        }
+      }
+    } catch (_) {}
+    if (detail.length > 140) detail = '${detail.substring(0, 140)}…';
+    return detail.isEmpty ? 'HTTP ${r.statusCode}' : 'HTTP ${r.statusCode} - $detail';
   }
 
   /// Generic authenticated call for features that have their own client (e.g. the

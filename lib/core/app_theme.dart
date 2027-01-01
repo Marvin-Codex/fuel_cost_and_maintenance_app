@@ -892,7 +892,7 @@ class SectionHeader extends StatelessWidget {
       );
 }
 
-enum SyncState { synced, syncing, pending, offline }
+enum SyncState { synced, syncing, pending, offline, problem }
 
 class SyncPill extends StatelessWidget {
   const SyncPill({super.key, required this.state, this.pendingCount = 0});
@@ -905,6 +905,7 @@ class SyncPill extends StatelessWidget {
       SyncState.synced => ('Synced', AppColors.ok),
       SyncState.syncing => ('Syncing', AppColors.warn),
       SyncState.pending => ('$pendingCount pending', AppColors.warn),
+      SyncState.problem => ('Sync problem', const Color(0xFFD64545)),
       SyncState.offline => (
           'Offline',
           Theme.of(context).colorScheme.onSurfaceVariant

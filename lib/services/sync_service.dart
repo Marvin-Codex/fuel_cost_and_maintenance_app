@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
+
+import 'package:http/http.dart' as http;
 import 'package:drift/drift.dart';
 
 import '../services/local_fuel_store.dart';
@@ -27,6 +31,19 @@ class SyncService {
   /// phone and in the queue, and upload by themselves after an upgrade or when a slot frees up.
   int planBlockedVehicles = 0;
 
+  /// What went wrong in the last run, in plain words ("Vehicles (update): HTTP 400 - name: ...").
+  /// Being offline is not a problem and never appears here.
+  final List<String> problems = [];
+
+  static bool _isNetwork(Object e) =>
+      e is SocketException || e is TimeoutException || e is http.ClientException;
+
+  void _note(String what, Object e) {
+    if (_isNetwork(e)) return;
+    final text = e.toString();
+    problems.add('$what: ${text.length > 140 ? '${text.substring(0, 140)}…' : text}');
+  }
+
   Future<void> sync({
     required void Function(Map<String, dynamic>) onAccess,
     required LocalVehicleStore vehicleStore,
@@ -37,6 +54,7 @@ class SyncService {
   }) async {
     final token = await api.getToken();
     if (token == null || token.isEmpty) return;
+    problems.clear();
 
     // Access snapshot.
     try {
@@ -46,13 +64,15 @@ class SyncService {
         if (active != null) api.setActiveWorkspace(active);
         onAccess(snapshot);
       }
-    } catch (_) {
-      // Keep last known rights.
+    } catch (e) {
+      _note('Access', e);
     }
 
     // Pull vehicles.
     try {
+      api.lastFailure = null;
       final rows = await api.listVehicles(includeInactive: true);
+      if (api.lastFailure != null) problems.add('Vehicles (download): ${api.lastFailure}');
       final existingVehicles = vehicleStore.vehicles;
       final existingById = {
         for (final vehicle in existingVehicles) vehicle.id: vehicle
@@ -128,24 +148,29 @@ class SyncService {
         );
         await vehicleStore.upsertVehicle(v, queue: false);
         existingById[id] = v;
-        } catch (_) {
+        } catch (e) {
           // One bad row must not stop the rest from syncing.
+          _note('Vehicles (download)', e);
         }
       }
-    } catch (_) {
-      // Offline: keep local data.
+    } catch (e) {
+      _note('Vehicles (download)', e);
     }
 
     // Pull fuel records (all pages), merging with what is on this phone.
     try {
+      api.lastFailure = null;
       await _pullFuel(fuelStore);
-    } catch (_) {
-      // Offline: keep local data.
+      if (api.lastFailure != null) problems.add('Fuel (download): ${api.lastFailure}');
+    } catch (e) {
+      _note('Fuel (download)', e);
     }
 
     // Pull trips.
     try {
+      api.lastFailure = null;
       final rows = await api.listTrips();
+      if (api.lastFailure != null) problems.add('Trips (download): ${api.lastFailure}');
       final existingTrips = tripStore.trips;
       final existingTripIds = existingTrips.map((t) => t.id).toSet();
       for (final row in rows) {
@@ -154,15 +179,17 @@ class SyncService {
         await tripStore.upsertTrip(model.Trip.fromJson(id, row));
         existingTripIds.add(id);
       }
-    } catch (_) {
-      // Offline: keep local data.
+    } catch (e) {
+      _note('Trips (download)', e);
     }
 
     // Pull maintenance records (all pages).
     try {
+      api.lastFailure = null;
       await _pullMaintenance(maintenanceStore);
-    } catch (_) {
-      // Offline: keep local data.
+      if (api.lastFailure != null) problems.add('Maintenance (download): ${api.lastFailure}');
+    } catch (e) {
+      _note('Maintenance (download)', e);
     }
 
     // Process SyncQueue - push pending changes to server
@@ -199,6 +226,7 @@ class SyncService {
       final payload = jsonDecode(item.payload);
       final recordId = item.recordId;
 
+      api.lastFailure = null;
       try {
         bool success = false;
 
@@ -232,14 +260,27 @@ class SyncService {
         if (success) {
           // Remove from sync queue on success
           await (db.delete(db.syncQueue)..where((row) => row.id.equals(item.id))).go();
+        } else if (api.lastFailure != null) {
+          // The server answered and refused: say why (offline just retries quietly).
+          problems.add('${_label(tableName)} ($operation): ${api.lastFailure}');
         }
       } catch (e) {
-        // Log error but continue with other items
-        // Item stays in queue for retry
+        // The item stays in the queue and is retried; a real error is reported, being offline is not.
+        _note('${_label(tableName)} ($operation)', e);
       }
     }
     await _attachFuelToTrips(vehicleStore);
   }
+
+  static String _label(String table) => switch (table) {
+        'vehicles' => 'Vehicle',
+        'fuel_records' => 'Fuel record',
+        'trips' => 'Trip',
+        'gps_points' => 'Trip route',
+        'maintenance_records' => 'Service record',
+        'odometer_readings' => 'Odometer',
+        _ => table,
+      };
 
   /// Attaches refills logged for a trip once the trip itself is on the server. The server finds
   /// the trip by the client id the phone gave it, and silently ignores one it has not seen, so

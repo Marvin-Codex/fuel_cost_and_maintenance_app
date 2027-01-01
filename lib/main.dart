@@ -1,6 +1,7 @@
 // lib/main.dart
 import 'dart:async';
 import 'dart:io';
+import 'package:http/http.dart' as http;
 
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
@@ -189,6 +190,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final ApiService _api = ApiService();
   late final SyncService _sync = SyncService(_api, _appDatabase);
   bool _syncing = false;
+  List<String> _syncProblems = const [];
   bool _hasSession = false;
   int _inboxTicks = 0;
   String? _userName;
@@ -420,6 +422,7 @@ class _DashboardPageState extends State<DashboardPage> {
         maintenanceStore: _maintenanceStore,
       );
       _lastSyncedAt = DateTime.now();
+      _syncProblems = List.of(_sync.problems);
       if (_sync.planBlockedVehicles > 0 && !_planBlockShown && mounted) {
         _planBlockShown = true;
         unawaited(showUpgradePrompt(
@@ -445,7 +448,11 @@ class _DashboardPageState extends State<DashboardPage> {
       }
       unawaited(_loadDashboardOverview());
       unawaited(_refreshReminderNotifications());
-    } catch (_) {
+    } catch (e) {
+      // Offline is expected; anything else is shown on the sync icon instead of vanishing.
+      if (e is! SocketException && e is! TimeoutException && e is! http.ClientException) {
+        _syncProblems = ['Sync stopped: ${e.toString().length > 140 ? e.toString().substring(0, 140) : e}'];
+      }
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -2548,11 +2555,14 @@ class _DashboardPageState extends State<DashboardPage> {
           ValueListenableBuilder<int>(
             valueListenable: MediaOutbox.instance.waiting,
             builder: (_, uploads, __) => SyncStatusButton(
+              problems: _syncProblems,
               state: _syncing
                   ? SyncState.syncing
                   : !_isOnline
                       ? SyncState.offline
-                      : (_pendingSyncCount > 0 || uploads > 0)
+                      : _syncProblems.isNotEmpty
+                          ? SyncState.problem
+                          : (_pendingSyncCount > 0 || uploads > 0)
                           ? SyncState.pending
                           : SyncState.synced,
               pendingRecords: _pendingSyncCount,

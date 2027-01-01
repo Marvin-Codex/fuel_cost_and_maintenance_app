@@ -13,6 +13,7 @@ class SyncStatusButton extends StatelessWidget {
     required this.lastSynced,
     required this.signedIn,
     required this.onSync,
+    this.problems = const [],
   });
 
   final SyncState state;
@@ -22,6 +23,9 @@ class SyncStatusButton extends StatelessWidget {
   final bool signedIn;
   final VoidCallback onSync;
 
+  /// Why the last sync failed, one line each (empty when it went well).
+  final List<String> problems;
+
   static const _offlineColor = Color(0xFFD64545);
   static const _syncingColor = Color(0xFF2F7DE1);
 
@@ -30,6 +34,7 @@ class SyncStatusButton extends StatelessWidget {
         SyncState.syncing => _syncingColor,
         SyncState.pending => AppColors.warn,
         SyncState.offline => _offlineColor,
+        SyncState.problem => _offlineColor,
       };
 
   IconData get _icon => switch (state) {
@@ -37,6 +42,7 @@ class SyncStatusButton extends StatelessWidget {
         SyncState.syncing => Icons.sync,
         SyncState.pending => Icons.cloud_upload_outlined,
         SyncState.offline => Icons.cloud_off_outlined,
+        SyncState.problem => Icons.sync_problem_outlined,
       };
 
   String get _title => switch (state) {
@@ -44,6 +50,7 @@ class SyncStatusButton extends StatelessWidget {
         SyncState.syncing => 'Syncing...',
         SyncState.pending => 'Waiting to upload',
         SyncState.offline => 'Offline',
+        SyncState.problem => 'Sync problem',
       };
 
   String get _hint => switch (state) {
@@ -51,6 +58,7 @@ class SyncStatusButton extends StatelessWidget {
         SyncState.syncing => 'Uploading your changes now.',
         SyncState.pending => 'Changes upload automatically when you are online.',
         SyncState.offline => 'You can keep working. Changes upload when you are back online.',
+        SyncState.problem => 'The server refused some changes. They stay on this phone and are retried.',
       };
 
   String _ago(DateTime? t) {
@@ -113,6 +121,16 @@ class SyncStatusButton extends StatelessWidget {
                   row(Icons.photo_library_outlined, 'Pictures and videos', '$pendingUploads'),
                   const SizedBox(height: 8),
                   row(Icons.schedule, 'Last synced', signedIn ? _ago(lastSynced) : 'Sign in to sync'),
+                  if (problems.isNotEmpty) ...[
+                    const Divider(height: 18),
+                    for (final line in problems.take(4))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(line, style: TextStyle(fontSize: 12, color: color)),
+                      ),
+                    if (problems.length > 4)
+                      Text('+${problems.length - 4} more', style: TextStyle(fontSize: 12, color: muted)),
+                  ],
                 ]),
               ),
             ),
