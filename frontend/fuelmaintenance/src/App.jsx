@@ -10,6 +10,7 @@ const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Legal = lazy(() => import('./pages/Legal'))
 const ChangePassword = lazy(() => import('./pages/ChangePassword'))
 const SharedTrip = lazy(() => import('./pages/SharedTrip'))
 const SuperAdminManage = lazy(() => import('./pages/SuperAdminManage'))
@@ -97,6 +98,7 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/legal/:slug?" element={<Legal />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 

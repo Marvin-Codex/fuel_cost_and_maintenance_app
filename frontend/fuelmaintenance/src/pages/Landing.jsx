@@ -525,6 +525,7 @@ export default function Landing() {
           </div>
           <nav aria-label="Product"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#offline">Offline</a></li><li><a href="#packages">Packages</a></li></ul></nav>
           <nav aria-label="Account"><h3>Account</h3><ul><li><Link to="/register">Create account</Link></li><li><Link to="/login">Sign in</Link></li><li><Link to="/dashboard">Open dashboard</Link></li></ul></nav>
+          <nav aria-label="Legal"><h3>Legal</h3><ul><li><Link to="/legal/terms">Terms of Service</Link></li><li><Link to="/legal/privacy">Privacy Policy</Link></li><li><Link to="/legal/community">Community Guidelines</Link></li></ul></nav>
         </div>
         <div className="fm-wrap fm-footer-base">
           <p>{APP_NAME} · Sample data is labelled wherever shown.</p>

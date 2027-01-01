@@ -334,6 +334,8 @@ class ApiService {
         'username': username,
         'email': email,
         'password': password,
+        // The sign-up screen only gets here after the person ticked the box.
+        'accept_terms': true,
       }),
     );
     return res.statusCode >= 200 && res.statusCode < 300;

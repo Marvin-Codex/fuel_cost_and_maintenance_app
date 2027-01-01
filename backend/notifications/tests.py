@@ -177,7 +177,7 @@ class InboxTests(APITestCase):
     def test_register_sends_welcome(self):
         from .models import Notification
         res = self.client.post('/api/v1/auth/register/', {
-            'username': 'newbie', 'email': 'n@example.com', 'password': 'Str0ng-pass-99'}, format='json')
+            'username': 'newbie', 'email': 'n@example.com', 'password': 'Str0ng-pass-99', 'accept_terms': True}, format='json')
         self.assertEqual(res.status_code, 201, res.content)
         self.assertTrue(Notification.objects.filter(user__username='newbie', kind='welcome').exists())
 

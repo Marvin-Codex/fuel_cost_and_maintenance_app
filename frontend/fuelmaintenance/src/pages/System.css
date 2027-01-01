@@ -80,8 +80,8 @@
 .about-meta strong { color: #e5f3ff; font-weight: 400; }
 .about-copyright { margin-top: 12px; color: #9aa8c5; font-size: 8px; }
 .about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.about-links button { padding: 7px 9px; border: 1px solid #35425b; border-radius: 4px; color: var(--cyan); background: #101a2d; font: 8px 'Space Mono', monospace; cursor: pointer; }
-.about-links button:hover { border-color: var(--cyan); background: #1b2b41; }
+.about-links button, .about-links a { text-decoration: none; padding: 7px 9px; border: 1px solid #35425b; border-radius: 4px; color: var(--cyan); background: #101a2d; font: 8px 'Space Mono', monospace; cursor: pointer; }
+.about-links button:hover, .about-links a:hover { border-color: var(--cyan); background: #1b2b41; }
 .about-document { margin-top: 10px; padding: 10px; border-radius: 5px; color: #c4cede; background: #101a2d; font-size: 8px; line-height: 1.6; }
 .system-demo-note { margin-top: 12px; padding-top: 10px; border-top: 1px solid #27344d; color: #8391aa; font-size: 8px; line-height: 1.5; }
 .system-notice { padding: 10px 12px; border: 1px solid #2d624e; border-radius: 6px; color: #71e5ad; background: #142820; font-size: 9px; line-height: 1.5; }

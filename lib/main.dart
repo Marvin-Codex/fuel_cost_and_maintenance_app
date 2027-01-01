@@ -48,6 +48,7 @@ import 'services/sync_service.dart';
 import 'screens/notifications_page.dart';
 import 'widgets/sync_status_button.dart';
 import 'widgets/force_password_dialog.dart';
+import 'screens/legal_page.dart';
 import 'screens/contributions_page.dart';
 import 'services/notification_inbox.dart';
 import 'widgets/cost_dashboard.dart';
@@ -2898,6 +2899,7 @@ class _AccountDialogState extends State<_AccountDialog> {
   final _confirmation = TextEditingController();
   bool _registering = false;
   Uint8List? _pictureBytes;
+  bool _acceptedTerms = false;
   String _pictureName = 'avatar.jpg';
   bool _submitting = false;
   bool _obscurePassword = true;
@@ -2918,6 +2920,11 @@ class _AccountDialogState extends State<_AccountDialog> {
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
       setState(() => _error = 'Enter your username and password.');
+      return;
+    }
+    if (_registering && !_acceptedTerms) {
+      setState(() => _error =
+          'Please accept the Terms of Service, Privacy Policy and Community Guidelines to continue.');
       return;
     }
     if (_registering &&
@@ -3069,6 +3076,23 @@ class _AccountDialogState extends State<_AccountDialog> {
                   'New accounts start on the Free package. You can upgrade any time.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  dense: true,
+                  value: _acceptedTerms,
+                  onChanged: _submitting ? null : (v) => setState(() => _acceptedTerms = v ?? false),
+                  title: const Text('I have read and accept the documents below.'),
+                ),
+                Wrap(spacing: 4, children: [
+                  for (final (slug, title) in legalDocuments)
+                    TextButton(
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      onPressed: () => openLegal(context, widget.api, slug),
+                      child: Text(title),
+                    ),
+                ]),
               ],
               if (_error != null) ...[
                 const SizedBox(height: 10),

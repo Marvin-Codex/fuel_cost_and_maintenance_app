@@ -153,7 +153,6 @@ export default function System({ onBack, vehicle, vehicles = [], access, onVehic
   const [creatingVehicle, setCreatingVehicle] = useState(false)
   const [vehicleSaving, setVehicleSaving] = useState(false)
   const [notice, setNotice] = useState('')
-  const [aboutDocument, setAboutDocument] = useState('')
 
   const canEditVehicle = Boolean(access?.can('vehicles.edit'))
   const canAddVehicle = Boolean(access?.can('vehicles.add'))
@@ -719,16 +718,10 @@ export default function System({ onBack, vehicle, vehicles = [], access, onVehic
         <div className="about-meta"><span>Version</span><strong>1.0.0</strong></div>
         <p className="about-copyright">© 2026 FuelMaintenance</p>
         <div className="about-links">
-          <button type="button" onClick={() => setAboutDocument((current) => current === 'privacy' ? '' : 'privacy')}>Privacy Policy</button>
-          <button type="button" onClick={() => setAboutDocument((current) => current === 'terms' ? '' : 'terms')}>Terms of Service</button>
+          <a href="/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+          <a href="/legal/terms" target="_blank" rel="noopener">Terms of Service</a>
+          <a href="/legal/community" target="_blank" rel="noopener">Community Guidelines</a>
         </div>
-        {aboutDocument && (
-          <div className="about-document" role="region" aria-label={aboutDocument === 'privacy' ? 'Privacy policy' : 'Terms of service'}>
-            {aboutDocument === 'privacy'
-              ? 'Your vehicle, fuel, service and trip records stay inside your workspace. Exports are limited to members with the analytics.export permission.'
-              : 'Record only journeys and vehicles you are authorised to track. Service and fuel entries should reflect real vehicle activity.'}
-          </div>
-        )}
       </section>
     </section>
   )

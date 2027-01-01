@@ -39,6 +39,32 @@ class LoginView(TokenObtainPairView):
     throttle_classes = [LoginAddressThrottle, LoginUsernameThrottle]
 
 
+class LegalIndexView(APIView):
+    """GET /api/v1/auth/legal/ - the current version and the list of documents (public)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from .legal import index
+        return Response(index())
+
+
+class LegalDocumentView(APIView):
+    """GET /api/v1/auth/legal/<slug>/ - one document as sections (public)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, slug):
+        from django.http import Http404
+        from .legal import document
+        doc = document(slug)
+        if doc is None:
+            raise Http404
+        return Response(doc)
+
+
 class PublicPlanListView(generics.ListAPIView):
     """GET /api/v1/auth/plans/public/ — public access packages for registration."""
 

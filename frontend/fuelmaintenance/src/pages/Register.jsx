@@ -59,6 +59,7 @@ export default function Register() {
     return () => { cancelled = true }
   }, [accountType, preselectedPlan])
   function update(e) { setForm({ ...form, [e.target.name]: e.target.value }) }
+  const [accepted, setAccepted] = useState(false)
   async function submit(e) {
     e.preventDefault()
     setError('')
@@ -66,8 +67,9 @@ export default function Register() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) return setError('Enter a valid email address.')
     if (form.password.length < 8) return setError('Password must be at least 8 characters.')
     if (form.password !== form.confirmPassword) return setError('Passwords do not match.')
+    if (!accepted) return setError('Please accept the Terms of Service, Privacy Policy and Community Guidelines to continue.')
 
-    const options = { accountType }
+    const options = { accountType, acceptTerms: true }
     if (accountType === 'personal') {
       if (!planId) return setError('Choose a personal package.')
       options.planId = planId
@@ -223,7 +225,11 @@ export default function Register() {
             <div className="form-field"><label htmlFor="register-password">Password</label><div className="input-wrap"><input id="register-password" type={showPassword ? 'text' : 'password'} name="password" value={form.password} onChange={update} required placeholder="At least 8 characters" disabled={submitting} /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'Hide' : 'Show'}</button></div></div>
             <div className="form-field"><label htmlFor="register-confirm">Confirm password</label><input id="register-confirm" type={showPassword ? 'text' : 'password'} name="confirmPassword" value={form.confirmPassword} onChange={update} required placeholder="Repeat your password" disabled={submitting} /></div>
             {error && <p className="form-banner form-banner--error" role="alert">{error}</p>}
-            <button className="login-submit" disabled={submitting}>{submitting ? 'Creating account...' : 'Create account'}</button>
+            <label className="legal-accept">
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} disabled={submitting} />
+              <span>I have read and accept the <Link to="/legal/terms" target="_blank" rel="noopener">Terms of Service</Link>, the <Link to="/legal/privacy" target="_blank" rel="noopener">Privacy Policy</Link> and the <Link to="/legal/community" target="_blank" rel="noopener">Community Guidelines</Link>.</span>
+            </label>
+            <button className="login-submit" disabled={submitting || !accepted}>{submitting ? 'Creating account...' : 'Create account'}</button>
           </form>
           {offline && <p className="fm-offline-note" role="status">You appear to be offline. This page renders offline, but registration needs the network to reach the server.</p>}
           <p className="auth-switch">Already registered? <Link className="auth-link" to="/login">Sign in</Link></p>

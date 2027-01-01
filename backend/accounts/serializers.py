@@ -112,14 +112,21 @@ class RegisterSerializer(serializers.ModelSerializer):
     # an accounts.Plan UUID while older installations are being migrated.
     plan_id = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     organization = serializers.SerializerMethodField()
+    # Required: nobody registers without agreeing to the Terms, Privacy Policy and Community Guidelines.
+    accept_terms = serializers.BooleanField(write_only=True)
 
     class Meta:
         model = User
         fields = [
             'username', 'email', 'password',
             'account_type', 'organization_id', 'organization_name', 'plan_id',
-            'organization',
+            'organization', 'accept_terms',
         ]
+
+    def validate_accept_terms(self, value):
+        if value is not True:
+            raise serializers.ValidationError('You must accept the Terms of Service, Privacy Policy and Community Guidelines to create an account.')
+        return value
 
     @staticmethod
     def _access_plan_for(value, kinds=None):
@@ -203,8 +210,13 @@ class RegisterSerializer(serializers.ModelSerializer):
         organization_id = validated_data.pop('organization_id', None)
         organization_name = validated_data.pop('organization_name', '') or ''
         plan_id = validated_data.pop('plan_id', None)
+        validated_data.pop('accept_terms', None)
 
-        user = User.objects.create_user(**validated_data)
+        from django.utils import timezone
+        from .legal import LEGAL_VERSION
+        user = User.objects.create_user(
+            **validated_data, terms_version=LEGAL_VERSION, terms_accepted_at=timezone.now(),
+        )
         self._created_organization = None
 
         # The access post_save signal creates the personal workspace.

@@ -18,6 +18,10 @@ class User(AbstractUser):
     # before anything else works.
     must_change_password = models.BooleanField(default=False)
 
+    # The legal documents this person agreed to when registering (version + when).
+    terms_version = models.CharField(max_length=20, blank=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+
     suspended_until = models.DateTimeField(null=True, blank=True)
     suspended_indefinitely = models.BooleanField(default=False)
     suspension_reason = models.CharField(max_length=280, blank=True)

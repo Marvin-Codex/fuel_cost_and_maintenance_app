@@ -18,7 +18,7 @@ from vehicles.test_helpers import make_vehicle
 # itself, device keys, share links). Everything else must answer 401/403 to an anonymous caller.
 PUBLIC_PREFIXES = (
     'api/v1/auth/login', 'api/v1/auth/refresh', 'api/v1/auth/register',
-    'api/v1/auth/organizations/public', 'api/v1/auth/plans/public',
+    'api/v1/auth/organizations/public', 'api/v1/auth/plans/public', 'api/v1/auth/legal',
     'api/v1/place-categories', 'api/v1/place-specializations', 'api/v1/place-search',
     'api/v1/shared-trips', 'api/v1/trackers/osmand', 'api/v1/trackers/ingest',
     'api/v1/places', 'api/v1/road-reports',  # public reads; writes are checked separately
@@ -150,7 +150,7 @@ class PrivilegeEscalationTests(SecurityBase):
     def test_registration_cannot_create_staff_or_pick_a_paid_plan(self):
         r = APIClient().post('/api/v1/auth/register/', {
             'username': 'mallory', 'password': 'mallory-pass-123', 'email': 'm@x.com',
-            'is_staff': True, 'is_superuser': True, 'plan': 'enterprise', 'plan_id': 1}, format='json')
+            'is_staff': True, 'is_superuser': True, 'plan': 'enterprise', 'plan_id': 1, 'accept_terms': True}, format='json')
         self.assertIn(r.status_code, (200, 201, 400), r.content)
         user = User.objects.filter(username='mallory').first()
         if user:
@@ -253,7 +253,7 @@ class BruteForceTests(SecurityBase):
     def test_registration_is_rate_limited(self):
         c = APIClient()
         codes = [c.post('/api/v1/auth/register/', {'username': f'spam{i}', 'password': 'spam-pass-12345',
-                                                   'email': f's{i}@x.com'}, format='json').status_code
+                                                   'email': f's{i}@x.com', 'accept_terms': True}, format='json').status_code
                  for i in range(15)]
         self.assertIn(429, codes, 'Unlimited account creation is possible on /auth/register/.')
 
@@ -383,3 +383,30 @@ class PasswordResetTests(APITestCase):
         ok = self.client.post(f'/api/v1/access/users/{self.cl.pk}/reset-password/')
         self.assertEqual(ok.status_code, 200)
         self.assertIn('temporary_password', ok.data)
+
+
+class LegalTests(APITestCase):
+    def test_documents_are_public(self):
+        idx = APIClient().get('/api/v1/auth/legal/')
+        self.assertEqual(idx.status_code, 200)
+        self.assertEqual({d['slug'] for d in idx.data['documents']}, {'terms', 'privacy', 'community'})
+        doc = APIClient().get('/api/v1/auth/legal/privacy/')
+        self.assertEqual(doc.status_code, 200)
+        self.assertTrue(doc.data['sections'])
+        self.assertEqual(APIClient().get('/api/v1/auth/legal/nope/').status_code, 404)
+
+    def test_cannot_register_without_accepting(self):
+        body = {'username': 'noaccept', 'password': 'Str0ng-pass-99', 'email': 'n@x.io'}
+        for extra in ({}, {'accept_terms': False}):
+            r = APIClient().post('/api/v1/auth/register/', {**body, **extra}, format='json')
+            self.assertEqual(r.status_code, 400, r.content)
+        self.assertFalse(User.objects.filter(username='noaccept').exists())
+
+    def test_acceptance_is_recorded(self):
+        from .legal import LEGAL_VERSION
+        r = APIClient().post('/api/v1/auth/register/', {'username': 'yesaccept', 'password': 'Str0ng-pass-99',
+                                                        'email': 'y@x.io', 'accept_terms': True}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        u = User.objects.get(username='yesaccept')
+        self.assertEqual(u.terms_version, LEGAL_VERSION)
+        self.assertIsNotNone(u.terms_accepted_at)

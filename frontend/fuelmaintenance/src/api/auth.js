@@ -194,6 +194,16 @@ export function getPublicPlans() {
   return publicGet(PLANS_PUBLIC_PATH, 'Unable to load packages right now.')
 }
 
+/** The current legal version and the list of documents (public). */
+export function getLegalIndex() {
+  return publicGet('/api/v1/auth/legal/', 'Unable to load the legal documents right now.')
+}
+
+/** One legal document as sections (public). */
+export function getLegalDocument(slug) {
+  return publicGet(`/api/v1/auth/legal/${encodeURIComponent(slug)}/`, 'Unable to load this document right now.')
+}
+
 /** Return organizations selectable when joining during registration (no auth). */
 export function getPublicOrganizations() {
   return publicGet(ORGANIZATIONS_PUBLIC_PATH, 'Unable to load organizations right now.')
@@ -205,7 +215,7 @@ export function getPublicOrganizations() {
  * { accountType: 'organization', organizationName, planId } to create one.
  */
 export async function register(username, email, password, options = {}) {
-  const body = { username, email, password }
+  const body = { username, email, password, accept_terms: options.acceptTerms === true }
   if (options.accountType === 'organization') {
     body.account_type = 'organization'
     if (options.organizationId) body.organization_id = options.organizationId
