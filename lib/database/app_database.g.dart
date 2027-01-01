@@ -730,9 +730,41 @@ class $FuelRecordsTable extends FuelRecords
   late final GeneratedColumn<DateTime> filledAt = GeneratedColumn<DateTime>(
       'filled_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _stationMeta =
+      const VerificationMeta('station');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, vehicleId, litres, cost, odometer, filledAt];
+  late final GeneratedColumn<String> station = GeneratedColumn<String>(
+      'station', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _receiptReferenceMeta =
+      const VerificationMeta('receiptReference');
+  @override
+  late final GeneratedColumn<String> receiptReference = GeneratedColumn<String>(
+      'receipt_reference', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+      'notes', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        vehicleId,
+        litres,
+        cost,
+        odometer,
+        filledAt,
+        station,
+        receiptReference,
+        notes
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -778,6 +810,20 @@ class $FuelRecordsTable extends FuelRecords
     } else if (isInserting) {
       context.missing(_filledAtMeta);
     }
+    if (data.containsKey('station')) {
+      context.handle(_stationMeta,
+          station.isAcceptableOrUnknown(data['station']!, _stationMeta));
+    }
+    if (data.containsKey('receipt_reference')) {
+      context.handle(
+          _receiptReferenceMeta,
+          receiptReference.isAcceptableOrUnknown(
+              data['receipt_reference']!, _receiptReferenceMeta));
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+          _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
+    }
     return context;
   }
 
@@ -799,6 +845,12 @@ class $FuelRecordsTable extends FuelRecords
           .read(DriftSqlType.double, data['${effectivePrefix}odometer'])!,
       filledAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}filled_at'])!,
+      station: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}station'])!,
+      receiptReference: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}receipt_reference'])!,
+      notes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}notes'])!,
     );
   }
 
@@ -815,13 +867,19 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
   final double cost;
   final double odometer;
   final DateTime filledAt;
+  final String station;
+  final String receiptReference;
+  final String notes;
   const FuelRecord(
       {required this.id,
       required this.vehicleId,
       required this.litres,
       required this.cost,
       required this.odometer,
-      required this.filledAt});
+      required this.filledAt,
+      required this.station,
+      required this.receiptReference,
+      required this.notes});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -831,6 +889,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
     map['cost'] = Variable<double>(cost);
     map['odometer'] = Variable<double>(odometer);
     map['filled_at'] = Variable<DateTime>(filledAt);
+    map['station'] = Variable<String>(station);
+    map['receipt_reference'] = Variable<String>(receiptReference);
+    map['notes'] = Variable<String>(notes);
     return map;
   }
 
@@ -842,6 +903,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       cost: Value(cost),
       odometer: Value(odometer),
       filledAt: Value(filledAt),
+      station: Value(station),
+      receiptReference: Value(receiptReference),
+      notes: Value(notes),
     );
   }
 
@@ -855,6 +919,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       cost: serializer.fromJson<double>(json['cost']),
       odometer: serializer.fromJson<double>(json['odometer']),
       filledAt: serializer.fromJson<DateTime>(json['filledAt']),
+      station: serializer.fromJson<String>(json['station']),
+      receiptReference: serializer.fromJson<String>(json['receiptReference']),
+      notes: serializer.fromJson<String>(json['notes']),
     );
   }
   @override
@@ -867,6 +934,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       'cost': serializer.toJson<double>(cost),
       'odometer': serializer.toJson<double>(odometer),
       'filledAt': serializer.toJson<DateTime>(filledAt),
+      'station': serializer.toJson<String>(station),
+      'receiptReference': serializer.toJson<String>(receiptReference),
+      'notes': serializer.toJson<String>(notes),
     };
   }
 
@@ -876,7 +946,10 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           double? litres,
           double? cost,
           double? odometer,
-          DateTime? filledAt}) =>
+          DateTime? filledAt,
+          String? station,
+          String? receiptReference,
+          String? notes}) =>
       FuelRecord(
         id: id ?? this.id,
         vehicleId: vehicleId ?? this.vehicleId,
@@ -884,6 +957,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
         cost: cost ?? this.cost,
         odometer: odometer ?? this.odometer,
         filledAt: filledAt ?? this.filledAt,
+        station: station ?? this.station,
+        receiptReference: receiptReference ?? this.receiptReference,
+        notes: notes ?? this.notes,
       );
   FuelRecord copyWithCompanion(FuelRecordsCompanion data) {
     return FuelRecord(
@@ -893,6 +969,11 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       cost: data.cost.present ? data.cost.value : this.cost,
       odometer: data.odometer.present ? data.odometer.value : this.odometer,
       filledAt: data.filledAt.present ? data.filledAt.value : this.filledAt,
+      station: data.station.present ? data.station.value : this.station,
+      receiptReference: data.receiptReference.present
+          ? data.receiptReference.value
+          : this.receiptReference,
+      notes: data.notes.present ? data.notes.value : this.notes,
     );
   }
 
@@ -904,14 +985,17 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           ..write('litres: $litres, ')
           ..write('cost: $cost, ')
           ..write('odometer: $odometer, ')
-          ..write('filledAt: $filledAt')
+          ..write('filledAt: $filledAt, ')
+          ..write('station: $station, ')
+          ..write('receiptReference: $receiptReference, ')
+          ..write('notes: $notes')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, vehicleId, litres, cost, odometer, filledAt);
+  int get hashCode => Object.hash(id, vehicleId, litres, cost, odometer,
+      filledAt, station, receiptReference, notes);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -921,7 +1005,10 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           other.litres == this.litres &&
           other.cost == this.cost &&
           other.odometer == this.odometer &&
-          other.filledAt == this.filledAt);
+          other.filledAt == this.filledAt &&
+          other.station == this.station &&
+          other.receiptReference == this.receiptReference &&
+          other.notes == this.notes);
 }
 
 class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
@@ -931,6 +1018,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
   final Value<double> cost;
   final Value<double> odometer;
   final Value<DateTime> filledAt;
+  final Value<String> station;
+  final Value<String> receiptReference;
+  final Value<String> notes;
   final Value<int> rowid;
   const FuelRecordsCompanion({
     this.id = const Value.absent(),
@@ -939,6 +1029,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     this.cost = const Value.absent(),
     this.odometer = const Value.absent(),
     this.filledAt = const Value.absent(),
+    this.station = const Value.absent(),
+    this.receiptReference = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FuelRecordsCompanion.insert({
@@ -948,6 +1041,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     required double cost,
     required double odometer,
     required DateTime filledAt,
+    this.station = const Value.absent(),
+    this.receiptReference = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         vehicleId = Value(vehicleId),
@@ -962,6 +1058,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     Expression<double>? cost,
     Expression<double>? odometer,
     Expression<DateTime>? filledAt,
+    Expression<String>? station,
+    Expression<String>? receiptReference,
+    Expression<String>? notes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -971,6 +1070,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       if (cost != null) 'cost': cost,
       if (odometer != null) 'odometer': odometer,
       if (filledAt != null) 'filled_at': filledAt,
+      if (station != null) 'station': station,
+      if (receiptReference != null) 'receipt_reference': receiptReference,
+      if (notes != null) 'notes': notes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -982,6 +1084,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       Value<double>? cost,
       Value<double>? odometer,
       Value<DateTime>? filledAt,
+      Value<String>? station,
+      Value<String>? receiptReference,
+      Value<String>? notes,
       Value<int>? rowid}) {
     return FuelRecordsCompanion(
       id: id ?? this.id,
@@ -990,6 +1095,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       cost: cost ?? this.cost,
       odometer: odometer ?? this.odometer,
       filledAt: filledAt ?? this.filledAt,
+      station: station ?? this.station,
+      receiptReference: receiptReference ?? this.receiptReference,
+      notes: notes ?? this.notes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1015,6 +1123,15 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     if (filledAt.present) {
       map['filled_at'] = Variable<DateTime>(filledAt.value);
     }
+    if (station.present) {
+      map['station'] = Variable<String>(station.value);
+    }
+    if (receiptReference.present) {
+      map['receipt_reference'] = Variable<String>(receiptReference.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1030,6 +1147,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
           ..write('cost: $cost, ')
           ..write('odometer: $odometer, ')
           ..write('filledAt: $filledAt, ')
+          ..write('station: $station, ')
+          ..write('receiptReference: $receiptReference, ')
+          ..write('notes: $notes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3957,6 +4077,9 @@ typedef $$FuelRecordsTableCreateCompanionBuilder = FuelRecordsCompanion
   required double cost,
   required double odometer,
   required DateTime filledAt,
+  Value<String> station,
+  Value<String> receiptReference,
+  Value<String> notes,
   Value<int> rowid,
 });
 typedef $$FuelRecordsTableUpdateCompanionBuilder = FuelRecordsCompanion
@@ -3967,6 +4090,9 @@ typedef $$FuelRecordsTableUpdateCompanionBuilder = FuelRecordsCompanion
   Value<double> cost,
   Value<double> odometer,
   Value<DateTime> filledAt,
+  Value<String> station,
+  Value<String> receiptReference,
+  Value<String> notes,
   Value<int> rowid,
 });
 
@@ -4013,6 +4139,16 @@ class $$FuelRecordsTableFilterComposer
   ColumnFilters<DateTime> get filledAt => $composableBuilder(
       column: $table.filledAt, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get station => $composableBuilder(
+      column: $table.station, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get receiptReference => $composableBuilder(
+      column: $table.receiptReference,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnFilters(column));
+
   $$VehiclesTableFilterComposer get vehicleId {
     final $$VehiclesTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -4058,6 +4194,16 @@ class $$FuelRecordsTableOrderingComposer
   ColumnOrderings<DateTime> get filledAt => $composableBuilder(
       column: $table.filledAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get station => $composableBuilder(
+      column: $table.station, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get receiptReference => $composableBuilder(
+      column: $table.receiptReference,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnOrderings(column));
+
   $$VehiclesTableOrderingComposer get vehicleId {
     final $$VehiclesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -4102,6 +4248,15 @@ class $$FuelRecordsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get filledAt =>
       $composableBuilder(column: $table.filledAt, builder: (column) => column);
+
+  GeneratedColumn<String> get station =>
+      $composableBuilder(column: $table.station, builder: (column) => column);
+
+  GeneratedColumn<String> get receiptReference => $composableBuilder(
+      column: $table.receiptReference, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
 
   $$VehiclesTableAnnotationComposer get vehicleId {
     final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
@@ -4153,6 +4308,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             Value<double> cost = const Value.absent(),
             Value<double> odometer = const Value.absent(),
             Value<DateTime> filledAt = const Value.absent(),
+            Value<String> station = const Value.absent(),
+            Value<String> receiptReference = const Value.absent(),
+            Value<String> notes = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               FuelRecordsCompanion(
@@ -4162,6 +4320,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             cost: cost,
             odometer: odometer,
             filledAt: filledAt,
+            station: station,
+            receiptReference: receiptReference,
+            notes: notes,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -4171,6 +4332,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             required double cost,
             required double odometer,
             required DateTime filledAt,
+            Value<String> station = const Value.absent(),
+            Value<String> receiptReference = const Value.absent(),
+            Value<String> notes = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               FuelRecordsCompanion.insert(
@@ -4180,6 +4344,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             cost: cost,
             odometer: odometer,
             filledAt: filledAt,
+            station: station,
+            receiptReference: receiptReference,
+            notes: notes,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
