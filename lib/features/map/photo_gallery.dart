@@ -7,6 +7,7 @@ import 'map_api.dart';
 import 'map_models.dart';
 import 'media_outbox.dart';
 import 'video_prep.dart';
+import 'video_recorder.dart';
 
 /// A Google-Maps style row of pictures for a place or road report: thumbnails you can swipe,
 /// an "Add photo" tile, and a full-screen viewer. Pictures from other people are reviewed by
@@ -114,8 +115,7 @@ class _PhotoStripState extends State<PhotoStrip> {
       setState(() => _message = 'Sign in to add videos.');
       return;
     }
-    final file = await ImagePicker().pickVideo(
-        source: ImageSource.camera, maxDuration: const Duration(seconds: VideoPrep.maxSeconds));
+    final file = await recordClip(context);
     if (file == null || !mounted) return;
     setState(() {
       _uploading = true;

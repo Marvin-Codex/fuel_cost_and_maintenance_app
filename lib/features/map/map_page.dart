@@ -6,6 +6,7 @@ import 'map_icon_size.dart';
 import 'photo_gallery.dart';
 import 'media_outbox.dart';
 import 'video_prep.dart';
+import 'video_recorder.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -1750,8 +1751,7 @@ class _AddReportSheetState extends State<_AddReportSheet> {
   }
 
   Future<void> _pickVideo() async {
-    final file = await ImagePicker().pickVideo(
-        source: ImageSource.camera, maxDuration: const Duration(seconds: VideoPrep.maxSeconds));
+    final file = await recordClip(context);
     if (file != null && mounted) setState(() => _video = file);
   }
 
