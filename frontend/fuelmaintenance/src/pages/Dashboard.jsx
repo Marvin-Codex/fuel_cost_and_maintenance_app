@@ -139,6 +139,8 @@ function DashboardContent() {
 
   const [activeTab, setActiveTab] = useState(() => {
     try {
+      const wanted = new URLSearchParams(window.location.search).get('tab')
+      if (wanted) return wanted
       return localStorage.getItem('fuelmaintenance.activeTab') || 'overview'
     } catch {
       return 'overview'

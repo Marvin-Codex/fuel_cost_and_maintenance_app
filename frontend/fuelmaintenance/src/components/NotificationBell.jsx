@@ -64,13 +64,16 @@ export default function NotificationBell() {
 
   /** Platform (super admin) pages have their own inbox route; everyone else switches dashboard tab. */
   function goTo(tab) {
-    if (tab === 'inbox' && (window.location.pathname.startsWith('/super-admin') || getStoredUser()?.is_superuser)) {
-      navigate('/super-admin/inbox')
+    const platform = window.location.pathname.startsWith('/super-admin') || getStoredUser()?.is_superuser
+    const PLATFORM_PAGE = { inbox: 'inbox', 'map-moderation': 'map-review', billing: 'payments', map: 'map' }
+    if (platform && PLATFORM_PAGE[tab]) {
+      navigate(`/super-admin/${PLATFORM_PAGE[tab]}`)
       return
     }
     try { localStorage.setItem('fuelmaintenance.activeTab', tab) } catch { /* optional */ }
     window.dispatchEvent(new CustomEvent('fm:goto-tab', { detail: tab }))
-    navigate('/dashboard')
+    // The tab also rides in the address, so it survives the page mounting after the event fired.
+    navigate(`/dashboard?tab=${encodeURIComponent(tab)}`)
   }
 
   async function readAll() {
