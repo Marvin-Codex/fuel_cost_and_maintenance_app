@@ -1476,6 +1476,10 @@ class _DashboardPageState extends State<DashboardPage> {
             case 'appeals':
               setState(() => _selectedIndex = 7);
               break;
+            case 'moderation':
+              // Only moderators have the Map review screen; everyone else stays on the map.
+              setState(() => _selectedIndex = _canModerateMap ? 8 : 7);
+              break;
           }
         },
       ),
