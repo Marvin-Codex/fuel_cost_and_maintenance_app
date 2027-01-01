@@ -172,22 +172,55 @@ class _ContributionsPageState extends State<ContributionsPage> {
         k: TextEditingController(text: suggest ? '' : (k == 'name' ? '${item['label']}' : k == 'note' ? '${item['detail'] ?? ''}' : ''))
     };
     final why = TextEditingController();
-    final go = await showDialog<bool>(
+    final theme = Theme.of(context);
+    final go = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(suggest ? 'Suggest an edit' : 'Edit'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (suggest) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Leave a field blank to keep it as is.')),
-            for (final e in fields.entries)
-              TextField(controller: controllers[e.key], decoration: InputDecoration(labelText: e.value), maxLines: e.key == 'description' ? 3 : 1),
-            if (suggest) TextField(controller: why, maxLength: 280, decoration: const InputDecoration(labelText: 'Why? (optional)')),
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(suggest ? 'Suggest an edit' : 'Edit', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 6),
+            Text(
+              suggest
+                  ? 'Leave a field blank to keep it as it is. A moderator reviews your suggestion.'
+                  : 'Changes are saved right away while this is waiting for review.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 20),
+            for (final e in fields.entries) ...[
+              TextField(
+                controller: controllers[e.key],
+                textCapitalization: e.key == 'phone' ? TextCapitalization.none : TextCapitalization.sentences,
+                keyboardType: e.key == 'phone' ? TextInputType.phone : (e.key == 'description' || e.key == 'note') ? TextInputType.multiline : TextInputType.text,
+                minLines: e.key == 'description' || e.key == 'note' ? 3 : 1,
+                maxLines: e.key == 'description' || e.key == 'note' ? 5 : 1,
+                decoration: InputDecoration(labelText: e.value, alignLabelWithHint: true),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (suggest) ...[
+              TextField(
+                controller: why,
+                maxLength: 280,
+                minLines: 2,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Why? (optional)', alignLabelWithHint: true),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+              const SizedBox(width: 12),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(suggest ? 'Send suggestion' : 'Save'))),
+            ]),
           ]),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(suggest ? 'Send suggestion' : 'Save')),
-        ],
       ),
     );
     if (go != true) return;
